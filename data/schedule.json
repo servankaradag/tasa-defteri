@@ -1,0 +1,52 @@
+[
+  {
+    "id": "pub_1794415066319",
+    "episodeId": "episode_01",
+    "scheduledAt": "2026-11-11T16:37:46.319Z",
+    "displayTime": "2026-11-11 17:37",
+    "title": "Bütün gün hiçbir şey yapmadın ama neden bu kadar yorgunsun?",
+    "caption": "Bütün gün yataktan çıkmadın. Ağır bir iş yapmadın. Ama sanki tonlarca yük taşımış gibi yorgunsun. Psikolojide buna karar yorgunluğu ve mikro stres birikimi denir. Ekranda kaydırdığın her video, beynine bitmemiş küçük bir görev gibi yüklenir. Bedenin dinleniyordu belki ama zihnin bin parçaya bölündü. Suçluluk hissetmeyi bırak. Sadece ekranı kapat ve zihninin yere inmesine izin ver.\n\nBunu bugün yorgun hisseden birine gönder.",
+    "hashtags": "#tasadefteri #felsefe #psikoloji #zihin #tükenmişlik #shorts",
+    "platforms": [
+      "youtube"
+    ],
+    "isScheduled": false,
+    "status": "YAYINDA",
+    "results": {
+      "youtube": {
+        "mode": "live",
+        "status": "YAYINDA",
+        "postId": "P13LJrYw_Yk",
+        "url": "https://youtube.com/shorts/P13LJrYw_Yk"
+      }
+    },
+    "error": null,
+    "createdAt": "2026-11-11T16:37:46.319Z",
+    "publishedAt": "2026-11-11T16:37:48.451Z"
+  },
+  {
+    "id": "pub_1794415059107",
+    "episodeId": "episode_01",
+    "scheduledAt": "2026-11-11T16:37:39.107Z",
+    "displayTime": "2026-11-11 17:37",
+    "title": "Bütün gün hiçbir şey yapmadın ama neden bu kadar yorgunsun?",
+    "caption": "Bütün gün yataktan çıkmadın. Ağır bir iş yapmadın. Ama sanki tonlarca yük taşımış gibi yorgunsun. Psikolojide buna karar yorgunluğu ve mikro stres birikimi denir. Ekranda kaydırdığın her video, beynine bitmemiş küçük bir görev gibi yüklenir. Bedenin dinleniyordu belki ama zihnin bin parçaya bölündü. Suçluluk hissetmeyi bırak. Sadece ekranı kapat ve zihninin yere inmesine izin ver.\n\nBunu bugün yorgun hisseden birine gönder.",
+    "hashtags": "#tasadefteri #felsefe #psikoloji #zihin #tükenmişlik #shorts",
+    "platforms": [
+      "youtube"
+    ],
+    "isScheduled": false,
+    "status": "YAYINDA",
+    "results": {
+      "youtube": {
+        "mode": "live",
+        "status": "YAYINDA",
+        "postId": "LbURx00sW2M",
+        "url": "https://youtube.com/shorts/LbURx00sW2M"
+      }
+    },
+    "error": null,
+    "createdAt": "2026-11-11T16:37:39.107Z",
+    "publishedAt": "2026-11-11T16:37:41.398Z"
+  }
+]

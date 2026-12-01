@@ -1,0 +1,72 @@
+[
+  {
+    "id": "idea_10",
+    "filename": "ambient_01.mp3",
+    "name": "Gibran Alcocer – Idea 10 (Slowed)",
+    "startTime": 30,
+    "volume": 0.06
+  },
+  {
+    "id": "idea_22",
+    "filename": "ambient_02.mp3",
+    "name": "Gibran Alcocer – Idea 22",
+    "startTime": 30,
+    "volume": 0.055
+  },
+  {
+    "id": "agape",
+    "filename": "ambient_03.mp3",
+    "name": "Nicholas Britell – Agape (Slowed)",
+    "startTime": 40,
+    "volume": 0.055
+  },
+  {
+    "id": "experience",
+    "filename": "ambient_04.mp3",
+    "name": "Ludovico Einaudi – Experience (Slowed + Reverb)",
+    "startTime": 70,
+    "volume": 0.095
+  },
+  {
+    "id": "snowfall",
+    "filename": "ambient_05.mp3",
+    "name": "Øneheart x reidenshi – snowfall (Slowed + Reverb)",
+    "startTime": 30,
+    "volume": 0.05
+  },
+  {
+    "id": "qkthr",
+    "filename": "ambient_06.mp3",
+    "name": "Aphex Twin – QKThr",
+    "startTime": 25,
+    "volume": 0.1
+  },
+  {
+    "id": "dark_beach",
+    "filename": "ambient_07.mp3",
+    "name": "Pastel Ghost – Dark Beach (Slowed + Reverb)",
+    "startTime": 30,
+    "volume": 0.045
+  },
+  {
+    "id": "jacob_and_the_stone",
+    "filename": "ambient_08.mp3",
+    "name": "Emile Mosseri – Jacob and the Stone (Slowed + Reverb)",
+    "startTime": 25,
+    "volume": 0.05
+  },
+  {
+    "id": "cornfield_chase",
+    "filename": "ambient_09.mp3",
+    "name": "Hans Zimmer – Cornfield Chase (Piano Ambient)",
+    "startTime": 45,
+    "volume": 0.045
+  },
+  {
+    "id": "after_dark",
+    "filename": "ambient_10.mp3",
+    "name": "Mr. Kitty – After Dark (Slowed Instrumental)",
+    "startTime": 38,
+    "volume": 0.045
+  }
+]

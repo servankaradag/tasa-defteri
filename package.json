@@ -1,0 +1,23 @@
+{
+  "name": "tasa-defteri-engine",
+  "version": "1.0.0",
+  "description": "Tasa Defteri - Felsefe ve psikoloji odakli 9:16 dikey otonom animasyon video uretim motoru",
+  "type": "module",
+  "main": "src/render.js",
+  "scripts": {
+    "generate-audio": "node src/services/elevenlabs.js",
+    "preview": "node src/render.js --preview",
+    "build-video": "node src/render.js",
+    "admin": "node src/server.js",
+    "auth:youtube": "node src/services/social/auth-youtube.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^16.4.5",
+    "express": "^5.3.0",
+    "googleapis": "^178.0.0",
+    "node-cron": "^4.6.0",
+    "node-fetch": "^3.3.2",
+    "playwright": "^1.49.0"
+  }
+}

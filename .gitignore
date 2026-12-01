@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Generated Outputs & Temp Frames
+output/
+frames/
+tmp/
+*.log
+
+# Large Media Files (Audio / Video / Images)
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.mp3
+*.wav
+*.m4a
+*.png
+*.jpg
+*.jpeg
+
+# OS / Editor
+.DS_Store
+Thumbs.db

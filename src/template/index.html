@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tasa Defteri — Karanlık Gece Defteri</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      background-color: #0a0a0b;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: #eaeaea;
+      overflow: hidden;
+    }
+
+    body.preview-mode {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 16px 88px;
+    }
+
+    body.render-mode {
+      background-color: #131416;
+      display: block;
+      padding: 0;
+    }
+
+    .stage-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+    }
+
+    body.preview-mode #stage {
+      height: calc(100vh - 110px);
+      max-height: 1920px;
+      width: auto;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      border-radius: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+      background: #131416;
+    }
+
+    body.render-mode #stage {
+      width: 1080px;
+      height: 1920px;
+      display: block;
+    }
+
+    #controls {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: min(760px, calc(100vw - 32px));
+      padding: 12px 18px;
+      background: rgba(19, 20, 22, 0.94);
+      border: 1px solid rgba(255, 170, 0, 0.35);
+      border-radius: 14px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+      z-index: 20;
+    }
+
+    body.render-mode #controls {
+      display: none !important;
+    }
+
+    #playPauseBtn {
+      appearance: none;
+      border: none;
+      background: #ffaa00;
+      color: #0a0a0b;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 9px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      min-width: 96px;
+      transition: background 0.15s ease;
+    }
+
+    #playPauseBtn:hover {
+      background: #ffc038;
+    }
+
+    #timelineSlider {
+      flex: 1;
+      accent-color: #ffaa00;
+      cursor: pointer;
+      height: 6px;
+    }
+
+    #timeDisplay {
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      color: #b0b4bc;
+      min-width: 112px;
+      text-align: right;
+    }
+
+    #sceneBadge {
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffaa00;
+      background: rgba(255, 170, 0, 0.14);
+      border: 1px solid rgba(255, 170, 0, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-wrapper">
+    <canvas id="stage" width="1080" height="1920"></canvas>
+  </div>
+
+  <div id="controls">
+    <button id="playPauseBtn" type="button">Oynat</button>
+    <input id="timelineSlider" type="range" min="0" max="28000" step="10" value="0" />
+    <span id="timeDisplay">00:00.0 / 00:28.0</span>
+    <span id="sceneBadge">Giriş</span>
+  </div>
+
+  <script src="./rough.min.js"></script>
+  <script type="module" src="./engine.js"></script>
+</body>
+</html>
