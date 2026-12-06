@@ -1,0 +1,287 @@
+{
+  "id": "episode_v2_02",
+  "engineVersion": "v2-hybrid",
+  "format": "16x9",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "fps": 30,
+  "category": "OTOMOBİL · GÜNDEM ANALİZİ",
+  "title": "Yeni 16:9 Bölüm (Kayıt (34))",
+  "defaultLanguage": "tr",
+  "audio": {
+    "voices": {
+      "tr": {
+        "mode": "local_file",
+        "file": "assets/voice/episode_v2_02_kayt_34_24166.m4a",
+        "alignmentStrategy": "manual",
+        "script": "Eskiden 'Alman tankı abi', 'Toyota ölümsüzdür' diye gezerdik. 2026'da o iş resmen yattı. BMW müşterilerine 'arabanızı garaja sokmayın, uzağa park edin' diye mesaj atıyor — sanki araba değil, patlamaya hazır bomba satmışlar. Toyota'nın motorları yolda pes ediyor, Ford zaten geri çağırmada şampiyonlar ligi kupasını kaldırdı. Peki bu dev markalar bir anda nasıl oldu da bu kadar dökülmeye başladı? Gelin, önce garajını yakma ihtimali olan BMW ile başlayalım."
+      }
+    },
+    "music": {
+      "trackId": "dark_beach",
+      "volumeDb": -26,
+      "duckingUnderVoiceDb": -6,
+      "fadeInSec": 1,
+      "fadeOutSec": 2
+    },
+    "sfx": [
+      {
+        "id": "sfx_intro_counter",
+        "file": "assets/sfx/counter_rise.mp3",
+        "atSec": 0.15,
+        "volumeDb": -13
+      },
+      {
+        "id": "sfx_meme_cut",
+        "file": "assets/sfx/whoosh_clean.mp3",
+        "atSec": 27.991,
+        "volumeDb": -12
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "id": "seg_01_broll",
+      "label": "Görüntü Sahnesi (B-Roll)",
+      "type": "broll",
+      "startSec": 0,
+      "durationSec": 1.379,
+      "source": "assets/broll/tank_157865.mp4",
+      "scriptExcerpt": "Eskiden 'Alman tankı",
+      "visual": {
+        "scaleMode": "cover",
+        "dimOverlay": 0.12
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      },
+      "searchHint": "car driving",
+      "userLockedType": true
+    },
+    {
+      "id": "seg_02_meme",
+      "label": "Tepki / Meme Sahnesi",
+      "type": "meme",
+      "startSec": 1.379,
+      "durationSec": 2.6,
+      "source": "assets/memes/season_2_omg_gif_by_friends.mp4",
+      "scriptExcerpt": "abi', 'Toyota ölümsüzdür' diye gezerdik.",
+      "visual": {
+        "style": "framed_card",
+        "blurSigma": 28,
+        "dimOverlay": 0.58,
+        "cardRadius": 28
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      },
+      "searchHint": "Toyota car",
+      "userLockedType": true
+    },
+    {
+      "id": "seg_03_meme",
+      "label": "Tepki / Meme Sahnesi",
+      "type": "meme",
+      "startSec": 3.979,
+      "durationSec": 2.487,
+      "source": "assets/memes/exit_leaving_gif.mp4",
+      "scriptExcerpt": "2026'da o iş resmen yattı.",
+      "visual": {
+        "style": "framed_card",
+        "blurSigma": 28,
+        "dimOverlay": 0.58,
+        "cardRadius": 28
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      },
+      "searchHint": "this is fine",
+      "userLockedType": true
+    },
+    {
+      "id": "seg_04_broll_broll_broll",
+      "label": "Görüntü Sahnesi (B-Roll)",
+      "type": "broll",
+      "startSec": 6.466,
+      "durationSec": 1.65,
+      "source": "assets/broll/car_72541.mp4",
+      "scriptExcerpt": "BMW müşterilerine 'arabanızı",
+      "visual": {
+        "scaleMode": "cover",
+        "dimOverlay": 0.12
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      },
+      "searchHint": "BMW car",
+      "userLockedType": true
+    },
+    {
+      "id": "seg_04_broll_broll",
+      "label": "Tepki / Meme Sahnesi",
+      "type": "meme",
+      "startSec": 8.116,
+      "durationSec": 2.6,
+      "source": "assets/memes/door_garage_gif.mp4",
+      "scriptExcerpt": "garaja sokmayın, uzağa park edin' diye",
+      "visual": {
+        "style": "framed_card",
+        "blurSigma": 28,
+        "dimOverlay": 0.58,
+        "cardRadius": 28
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      },
+      "searchHint": "explosion meme",
+      "userLockedType": true
+    },
+    {
+      "id": "seg_04_broll",
+      "label": "Görüntü Sahnesi (B-Roll)",
+      "type": "broll",
+      "startSec": 10.716,
+      "durationSec": 2.6,
+      "source": "assets/broll/car_184734.mp4",
+      "scriptExcerpt": "mesaj atıyor — sanki araba",
+      "visual": {
+        "scaleMode": "cover",
+        "dimOverlay": 0.12
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      },
+      "searchHint": "phone notification",
+      "userLockedType": true
+    },
+    {
+      "id": "seg_05_meme",
+      "label": "Tepki / Meme Sahnesi",
+      "type": "meme",
+      "startSec": 13.316,
+      "durationSec": 2.6,
+      "source": "assets/memes/instagram_explode_gif.mp4",
+      "scriptExcerpt": "değil, patlamaya hazır bomba satmışlar.",
+      "visual": {
+        "style": "framed_card",
+        "blurSigma": 28,
+        "dimOverlay": 0.58,
+        "cardRadius": 28
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      },
+      "searchHint": "explosion meme",
+      "userLockedType": true
+    },
+    {
+      "id": "seg_06_broll_broll",
+      "label": "Görüntü Sahnesi (B-Roll)",
+      "type": "broll",
+      "startSec": 15.916,
+      "durationSec": 1.266,
+      "source": "assets/broll/car_2165.mp4",
+      "scriptExcerpt": "Toyota'nın motorları yolda",
+      "visual": {
+        "scaleMode": "cover",
+        "dimOverlay": 0.12
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      },
+      "searchHint": "Toyota car",
+      "userLockedType": true
+    },
+    {
+      "id": "seg_06_broll",
+      "label": "Tepki / Meme Sahnesi",
+      "type": "meme",
+      "startSec": 17.182,
+      "durationSec": 2.6,
+      "source": "assets/memes/ford_truck_gif_by_autoblog.mp4",
+      "scriptExcerpt": "pes ediyor, Ford zaten geri",
+      "visual": {
+        "style": "framed_card",
+        "blurSigma": 28,
+        "dimOverlay": 0.58,
+        "cardRadius": 28
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      },
+      "searchHint": "Ford car",
+      "userLockedType": true
+    },
+    {
+      "id": "seg_07_meme",
+      "label": "Tepki / Meme Sahnesi",
+      "type": "meme",
+      "startSec": 19.782,
+      "durationSec": 2.6,
+      "source": "assets/memes/i_win_winner_winner_gif_by_the_original_donut_shop_coffee.mp4",
+      "scriptExcerpt": "çağırmada şampiyonlar ligi kupasını kaldırdı.",
+      "visual": {
+        "style": "framed_card",
+        "blurSigma": 28,
+        "dimOverlay": 0.58,
+        "cardRadius": 28
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      },
+      "searchHint": "trophy meme",
+      "userLockedType": true
+    },
+    {
+      "id": "seg_08_broll",
+      "label": "Görüntü Sahnesi (B-Roll)",
+      "type": "broll",
+      "startSec": 22.382,
+      "durationSec": 6.466,
+      "source": "assets/broll/traffic_181114.mp4",
+      "scriptExcerpt": "Peki bu dev markalar bir anda nasıl oldu da bu kadar dökülmeye başladı?",
+      "visual": {
+        "scaleMode": "cover",
+        "dimOverlay": 0.12
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      },
+      "searchHint": "car driving",
+      "userLockedType": true
+    },
+    {
+      "id": "seg_09_broll",
+      "label": "Görüntü Sahnesi (B-Roll)",
+      "type": "broll",
+      "startSec": 28.848,
+      "durationSec": 4.475,
+      "source": "assets/broll/gold_165407.mp4",
+      "scriptExcerpt": "Gelin, önce garajını yakma ihtimali olan BMW ile başlayalım.",
+      "visual": {
+        "scaleMode": "cover",
+        "dimOverlay": 0.12
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      },
+      "searchHint": "BMW car",
+      "userLockedType": true
+    }
+  ],
+  "script": "Eskiden 'Alman tankı abi', 'Toyota ölümsüzdür' diye gezerdik. 2026'da o iş resmen yattı. BMW müşterilerine 'arabanızı garaja sokmayın, uzağa park edin' diye mesaj atıyor — sanki araba değil, patlamaya hazır bomba satmışlar. Toyota'nın motorları yolda pes ediyor, Ford zaten geri çağırmada şampiyonlar ligi kupasını kaldırdı. Peki bu dev markalar bir anda nasıl oldu da bu kadar dökülmeye başladı? Gelin, önce garajını yakma ihtimali olan BMW ile başlayalım."
+}

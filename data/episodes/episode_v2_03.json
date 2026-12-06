@@ -1,0 +1,189 @@
+{
+  "id": "episode_v2_03",
+  "engineVersion": "v2-hybrid",
+  "format": "16x9",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "fps": 30,
+  "category": "OTOMOBİL · GÜNDEM ANALİZİ",
+  "title": "Yeni 16:9 Bölüm (Kayıt (34))",
+  "defaultLanguage": "tr",
+  "audio": {
+    "voices": {
+      "tr": {
+        "mode": "local_file",
+        "file": "assets/voice/episode_v2_03_kayt_34_06185.m4a",
+        "alignmentStrategy": "manual"
+      }
+    },
+    "music": {
+      "trackId": "dark_beach",
+      "volumeDb": -26,
+      "duckingUnderVoiceDb": -6,
+      "fadeInSec": 1,
+      "fadeOutSec": 2
+    },
+    "sfx": [
+      {
+        "id": "sfx_intro_counter",
+        "file": "assets/sfx/counter_rise.mp3",
+        "atSec": 0.15,
+        "volumeDb": -13
+      },
+      {
+        "id": "sfx_meme_cut",
+        "file": "assets/sfx/whoosh_clean.mp3",
+        "atSec": 27.991,
+        "volumeDb": -12
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "id": "seg_01_intro_counter",
+      "label": "Açılış Sayaç Grafiği",
+      "type": "motion_graphic",
+      "template": "rolling_counter",
+      "startSec": 0,
+      "durationSec": 4,
+      "props": {
+        "yearBadge": "2026",
+        "fromValue": 0,
+        "toValue": 32000000,
+        "countDurationMs": 3000,
+        "format": "comma",
+        "suffix": "",
+        "accentColor": "#FFAA00",
+        "icon": "car_alert",
+        "zeroText": true,
+        "roughEmphasis": {
+          "type": "circle",
+          "color": "#EF4444",
+          "delayMs": 2480
+        }
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      }
+    },
+    {
+      "id": "seg_02_opening_broll",
+      "label": "Giriş B-Roll Görüntüsü",
+      "searchHint": "highway traffic night",
+      "type": "broll",
+      "startSec": 4,
+      "durationSec": 7.795,
+      "source": "",
+      "visual": {
+        "scaleMode": "cover",
+        "dimOverlay": 0.15
+      },
+      "transitionOut": {
+        "type": "crossfade",
+        "durationSec": 0.35
+      }
+    },
+    {
+      "id": "seg_03_brand_alerts",
+      "label": "Marka Uyarı Kartları",
+      "type": "motion_graphic",
+      "template": "brand_alert_cards",
+      "startSec": 11.795,
+      "durationSec": 4.5,
+      "props": {
+        "subtleZoomTo": 1.07,
+        "items": [
+          {
+            "brand": "bmw",
+            "logo": "bmw",
+            "icon": "flame",
+            "severity": "danger",
+            "delayMs": 0
+          },
+          {
+            "brand": "toyota",
+            "logo": "toyota",
+            "icon": "check_engine",
+            "severity": "warning",
+            "delayMs": 650
+          },
+          {
+            "brand": "ford",
+            "logo": "ford",
+            "icon": "warning_exclamation",
+            "severity": "danger",
+            "delayMs": 1300
+          }
+        ]
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      }
+    },
+    {
+      "id": "seg_04_analysis_broll",
+      "label": "Analiz B-Roll Görüntüsü",
+      "searchHint": "car factory assembly",
+      "type": "broll",
+      "startSec": 16.295,
+      "durationSec": 7.196,
+      "source": "",
+      "visual": {
+        "scaleMode": "cover",
+        "dimOverlay": 0.15
+      },
+      "transitionOut": {
+        "type": "crossfade",
+        "durationSec": 0.35
+      }
+    },
+    {
+      "id": "seg_05_headline_card",
+      "label": "Kanıt / Küpür Kartı",
+      "type": "motion_graphic",
+      "template": "headline_card",
+      "startSec": 23.491,
+      "durationSec": 4.5,
+      "props": {
+        "source": "OTOMOTİV · RAPOR",
+        "date": "2026",
+        "badge": "KRİTİK",
+        "headline": "Küresel Otomotiv Pazarında Tarihi Kırılma Başladı",
+        "highlightText": "Tarihi Kırılma",
+        "excerpt": "Son veriler üreticiler için büyük bir güvenlik ve maliyet krizine işaret ediyor.",
+        "roughEmphasis": {
+          "type": "circle",
+          "color": "#EF4444",
+          "delayMs": 1400
+        }
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      }
+    },
+    {
+      "id": "seg_06_reaction_meme",
+      "label": "Tepki / Meme Kartı",
+      "searchHint": "this is fine shocked",
+      "type": "meme",
+      "startSec": 27.991,
+      "durationSec": 5.332,
+      "source": "",
+      "visual": {
+        "style": "framed_card",
+        "blurSigma": 28,
+        "dimOverlay": 0.58,
+        "cardRadius": 28
+      },
+      "transitionOut": {
+        "type": "cut",
+        "durationSec": 0
+      }
+    }
+  ]
+}

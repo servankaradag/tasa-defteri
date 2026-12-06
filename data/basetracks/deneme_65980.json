@@ -1,0 +1,181 @@
+{
+  "id": "deneme_65980",
+  "title": "Deneme",
+  "voiceFileName": "deneme_65980.m4a",
+  "voicePath": "assets/voice/deneme_65980.m4a",
+  "voiceUrl": "/assets/voice/deneme_65980.m4a",
+  "durationSec": 33.323,
+  "script": "Eskiden 'Alman tankı abi', 'Toyota ölümsüzdür' diye gezerdik. 2026'da o iş resmen yattı. BMW müşterilerine 'arabanızı garaja sokmayın, uzağa park edin' diye mesaj atıyor — sanki araba değil, patlamaya hazır bomba satmışlar. Toyota'nın motorları yolda pes ediyor, Ford zaten geri çağırmada şampiyonlar ligi kupasını kaldırdı. Peki bu dev markalar bir anda nasıl oldu da bu kadar dökülmeye başladı? Gelin, önce garajını yakma ihtimali olan BMW ile başlayalım.",
+  "scenes": [
+    {
+      "id": "scene_01",
+      "startSec": 0,
+      "endSec": 3.979,
+      "durationSec": 3.979,
+      "scriptExcerpt": "Eskiden 'Alman tankı abi', 'Toyota ölümsüzdür' diye gezerdik.",
+      "template": "brand_vs",
+      "props": {
+        "title": "TOYOTA VS MARKET",
+        "left": {
+          "logo": "toyota",
+          "brand": "TOYOTA",
+          "metricLabel": "FOCUS",
+          "metricValue": "#1",
+          "barPercent": 80,
+          "color": "#D93829",
+          "roughEmphasis": {
+            "type": "circle",
+            "color": "#D93829"
+          }
+        },
+        "right": {
+          "logo": "",
+          "brand": "MARKET",
+          "metricLabel": "BENCHMARK",
+          "metricValue": "AVG",
+          "barPercent": 45,
+          "color": "#E5A93C"
+        }
+      }
+    },
+    {
+      "id": "scene_02",
+      "startSec": 3.979,
+      "endSec": 6.466,
+      "durationSec": 2.487,
+      "scriptExcerpt": "2026'da o iş resmen yattı.",
+      "template": "timeline_strip",
+      "props": {
+        "title": "2022 — 2026",
+        "nodes": [
+          {
+            "year": "2022",
+            "value": "PREV",
+            "label": "",
+            "critical": false
+          },
+          {
+            "year": "2024",
+            "value": "RISE",
+            "label": "",
+            "critical": false
+          },
+          {
+            "year": "2026",
+            "value": "2026",
+            "label": "CRITICAL",
+            "critical": true
+          }
+        ],
+        "roughEmphasis": {
+          "type": "circle",
+          "color": "#D93829"
+        }
+      }
+    },
+    {
+      "id": "scene_03",
+      "startSec": 6.466,
+      "endSec": 15.916,
+      "durationSec": 9.45,
+      "scriptExcerpt": "BMW müşterilerine 'arabanızı garaja sokmayın, uzağa park edin' diye mesaj atıyor — sanki araba değil, patlamaya hazır bomba satmışlar.",
+      "template": "brand_vs",
+      "props": {
+        "title": "BMW VS MARKET",
+        "left": {
+          "logo": "bmw",
+          "brand": "BMW",
+          "metricLabel": "FOCUS",
+          "metricValue": "#1",
+          "barPercent": 80,
+          "color": "#D93829",
+          "roughEmphasis": {
+            "type": "circle",
+            "color": "#D93829"
+          }
+        },
+        "right": {
+          "logo": "",
+          "brand": "MARKET",
+          "metricLabel": "BENCHMARK",
+          "metricValue": "AVG",
+          "barPercent": 45,
+          "color": "#E5A93C"
+        }
+      }
+    },
+    {
+      "id": "scene_04",
+      "startSec": 15.916,
+      "endSec": 22.382,
+      "durationSec": 6.466,
+      "scriptExcerpt": "Toyota'nın motorları yolda pes ediyor, Ford zaten geri çağırmada şampiyonlar ligi kupasını kaldırdı.",
+      "template": "brand_vs",
+      "props": {
+        "title": "TOYOTA VS FORD",
+        "left": {
+          "logo": "toyota",
+          "brand": "TOYOTA",
+          "metricLabel": "FOCUS",
+          "metricValue": "#1",
+          "barPercent": 80,
+          "color": "#D93829",
+          "roughEmphasis": {
+            "type": "circle",
+            "color": "#D93829"
+          }
+        },
+        "right": {
+          "logo": "ford",
+          "brand": "FORD",
+          "metricLabel": "BENCHMARK",
+          "metricValue": "AVG",
+          "barPercent": 45,
+          "color": "#E5A93C"
+        }
+      }
+    },
+    {
+      "id": "scene_05",
+      "startSec": 22.382,
+      "endSec": 28.848,
+      "durationSec": 6.466,
+      "scriptExcerpt": "Peki bu dev markalar bir anda nasıl oldu da bu kadar dökülmeye başladı?",
+      "template": "broll_placeholder",
+      "props": {}
+    },
+    {
+      "id": "scene_06",
+      "startSec": 28.848,
+      "endSec": 33.323,
+      "durationSec": 4.475,
+      "scriptExcerpt": "Gelin, önce garajını yakma ihtimali olan BMW ile başlayalım.",
+      "template": "brand_vs",
+      "props": {
+        "title": "BMW VS MARKET",
+        "left": {
+          "logo": "bmw",
+          "brand": "BMW",
+          "metricLabel": "FOCUS",
+          "metricValue": "#1",
+          "barPercent": 80,
+          "color": "#D93829",
+          "roughEmphasis": {
+            "type": "circle",
+            "color": "#D93829"
+          }
+        },
+        "right": {
+          "logo": "",
+          "brand": "MARKET",
+          "metricLabel": "BENCHMARK",
+          "metricValue": "AVG",
+          "barPercent": 45,
+          "color": "#E5A93C"
+        }
+      }
+    }
+  ],
+  "createdAt": "2026-12-05T00:01:06.018Z",
+  "updatedAt": "2026-12-05T00:37:52.201Z"
+}

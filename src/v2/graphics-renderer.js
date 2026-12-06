@@ -1,0 +1,1028 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { CHROMIUM_LINUX_ARGS } from '../services/capture.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PROJECT_ROOT = path.resolve(__dirname, '../..');
+const TEMPLATE_DIR = path.join(__dirname, 'template');
+const ASSETS_DIR = path.join(PROJECT_ROOT, 'assets');
+const LOGOS_DIR = path.join(ASSETS_DIR, 'logos');
+const ROUGH_JS_PATH = path.join(PROJECT_ROOT, 'src', 'template', 'rough.min.js');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+};
+
+function startGraphicsServer() {
+  const server = http.createServer(async (req, res) => {
+    try {
+      const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+      const pathname = reqUrl.pathname === '/' ? '/index.html' : decodeURIComponent(reqUrl.pathname);
+
+      let target;
+      let allowedRoot;
+      if (pathname === '/rough.min.js') {
+        target = ROUGH_JS_PATH;
+        allowedRoot = path.dirname(ROUGH_JS_PATH);
+      } else if (pathname.startsWith('/logos/')) {
+        target = path.resolve(path.join(LOGOS_DIR, pathname.slice('/logos/'.length)));
+        allowedRoot = LOGOS_DIR;
+      } else if (pathname.startsWith('/assets/')) {
+        target = path.resolve(path.join(ASSETS_DIR, pathname.slice('/assets/'.length)));
+        allowedRoot = ASSETS_DIR;
+      } else {
+        target = path.resolve(path.join(TEMPLATE_DIR, pathname.slice(1)));
+        allowedRoot = TEMPLATE_DIR;
+      }
+
+      if (!target.startsWith(allowedRoot)) {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+      }
+      const data = await fs.readFile(target);
+      const ext = path.extname(target).toLowerCase();
+      res.writeHead(200, {
+        'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+        'Cache-Control': 'no-store',
+      });
+      res.end(data);
+    } catch {
+      res.writeHead(404);
+      res.end('Not Found');
+    }
+  });
+
+  return new Promise((resolve, reject) => {
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      resolve({ server, port: server.address().port });
+    });
+  });
+}
+
+function isTransparentSegment(seg) {
+  return Boolean(seg.background?.source || seg.props?.transparent);
+}
+
+function hashSegment(seg, width, height, fps) {
+  return crypto
+    .createHash('sha256')
+    .update(
+      JSON.stringify({
+        engineRev: 'v2.2-grain-spring-rough',
+        template: seg.template,
+        props: seg.props,
+        transparent: isTransparentSegment(seg),
+        durationSec: seg.durationSec,
+        width,
+        height,
+        fps,
+      })
+    )
+    .digest('hex')
+    .slice(0, 16);
+}
+
+async function fileExists(p) {
+  try {
+    await fs.access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pipes sequential PNG buffers directly to FFmpeg stdin (image2pipe).
+ * Uses lossless RGBA PNG-in-MOV when alpha transparency is required for B-roll overlay,
+ * or H.264 MP4 for opaque motion graphics.
+ */
+function createClipEncoder({ outputPath, fps = 30, transparent = false, codecMode = 'auto' }) {
+  const args = [
+    '-y',
+    '-f',
+    'image2pipe',
+    '-vcodec',
+    'png',
+    '-framerate',
+    String(fps),
+    '-i',
+    'pipe:0',
+    '-an',
+  ];
+
+  if (codecMode === 'prores_4444') {
+    args.push(
+      '-c:v',
+      'prores_ks',
+      '-profile:v',
+      '4444',
+      '-pix_fmt',
+      'yuva444p10le',
+      '-alpha_bits',
+      '16',
+      '-r',
+      String(fps),
+      outputPath
+    );
+  } else if (transparent) {
+    args.push('-c:v', 'png', '-pix_fmt', 'rgba', '-r', String(fps), outputPath);
+  } else if (codecMode === 'h264_basetrack') {
+    args.push(
+      '-c:v',
+      'libx264',
+      '-preset',
+      'medium',
+      '-crf',
+      '20',
+      '-maxrate',
+      '8M',
+      '-bufsize',
+      '16M',
+      '-pix_fmt',
+      'yuv420p',
+      '-r',
+      String(fps),
+      '-video_track_timescale',
+      '15360',
+      '-movflags',
+      '+faststart',
+      outputPath
+    );
+  } else {
+    args.push(
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-crf',
+      '17',
+      '-preset',
+      'fast',
+      '-r',
+      String(fps),
+      '-video_track_timescale',
+      '15360',
+      '-movflags',
+      '+faststart',
+      outputPath
+    );
+  }
+
+  const proc = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'pipe'] });
+  let stderr = '';
+  proc.stderr.on('data', (chunk) => {
+    stderr += chunk.toString();
+  });
+
+  const done = new Promise((resolve, reject) => {
+    proc.on('error', (err) => reject(new Error(`FFmpeg grafik kodlayici hatasi: ${err.message}`)));
+    proc.on('close', (code) => {
+      if (code === 0) resolve(outputPath);
+      else reject(new Error(`FFmpeg grafik cikis kodu ${code}:\n${stderr.slice(-600)}`));
+    });
+  });
+
+  const writeFrame = (buffer) =>
+    new Promise((resolve, reject) => {
+      const ok = proc.stdin.write(buffer, (err) => {
+        if (err) reject(err);
+      });
+      if (ok) resolve();
+      else proc.stdin.once('drain', resolve);
+    });
+
+  const finish = () => {
+    proc.stdin.end();
+    return done;
+  };
+
+  return { writeFrame, finish };
+}
+
+/**
+ * Renders ONLY short 3-5 second 1920x1080 Canvas data-visualization clips via Playwright + FFmpeg pipe.
+ */
+export async function renderMotionGraphicClips({
+  episode,
+  forceGraphics = false,
+  onProgress = () => {},
+}) {
+  const width = episode.resolution?.width || 1920;
+  const height = episode.resolution?.height || 1080;
+  const fps = episode.fps || 30;
+
+  const clipsDir = path.join(PROJECT_ROOT, 'output', 'v2', episode.id, 'clips');
+  await fs.mkdir(clipsDir, { recursive: true });
+
+  const graphicSegments = (episode.timeline || []).filter(
+    (seg) => seg.type === 'motion_graphic'
+  );
+
+  if (graphicSegments.length === 0) {
+    return [];
+  }
+
+  // Determine which clips need fresh rendering vs. cache hits
+  const pending = [];
+  const results = [];
+
+  for (const seg of graphicSegments) {
+    const transparent = isTransparentSegment(seg);
+    const clipExt = transparent ? '.mov' : '.mp4';
+    const clipPath = path.join(clipsDir, `${seg.id}${clipExt}`);
+    const hashPath = path.join(clipsDir, `${seg.id}.hash`);
+    const sig = hashSegment(seg, width, height, fps);
+
+    let cached = false;
+    if (!forceGraphics && (await fileExists(clipPath)) && (await fileExists(hashPath))) {
+      const storedSig = (await fs.readFile(hashPath, 'utf-8')).trim();
+      if (storedSig === sig) {
+        cached = true;
+      }
+    }
+
+    if (cached) {
+      console.log(`[V2 Grafik] Onbellekten kullanildi: ${seg.id} (${seg.template}${transparent ? ', alpha' : ''})`);
+      results.push({ segmentId: seg.id, template: seg.template, clipPath, transparent, cached: true });
+    } else {
+      pending.push({ seg, clipPath, hashPath, sig, transparent });
+    }
+  }
+
+  if (pending.length === 0) {
+    return results;
+  }
+
+  const { server, port } = await startGraphicsServer();
+  let browser;
+
+  try {
+    browser = await chromium.launch({
+      headless: true,
+      args: CHROMIUM_LINUX_ARGS,
+    });
+
+    const context = await browser.newContext({
+      viewport: { width, height },
+      deviceScaleFactor: 1,
+    });
+    const page = await context.newPage();
+    page.on('pageerror', (err) => {
+      console.error(`\n[V2 Grafik Browser Hatasi] ${err.message}`);
+    });
+
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__V2_GRAPHICS_READY__ === true, { timeout: 15000 });
+    await page.evaluate(async () => {
+      try {
+        await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
+      } catch {
+        // Offline fallback font
+      }
+    });
+
+    for (let idx = 0; idx < pending.length; idx++) {
+      const { seg, clipPath, hashPath, sig, transparent } = pending[idx];
+      const durationMs = Math.max(1000, Math.round((Number(seg.durationSec) || 4) * 1000));
+      const totalFrames = Math.ceil((durationMs / 1000) * fps);
+      const deltaMs = 1000 / fps;
+
+      // Preload any external SVG/PNG brand logos referenced in segment props
+      const logoIds = new Set();
+      if (Array.isArray(seg.props?.items)) {
+        for (const it of seg.props.items) {
+          if (it.logo || it.brand) logoIds.add(String(it.logo || it.brand).toLowerCase());
+        }
+      }
+      if (seg.props?.left?.logo) logoIds.add(String(seg.props.left.logo).toLowerCase());
+      if (seg.props?.right?.logo) logoIds.add(String(seg.props.right.logo).toLowerCase());
+      if (logoIds.size > 0) {
+        await page.evaluate((ids) => window.preloadLogos?.(ids), Array.from(logoIds));
+      }
+
+      // Preload optional evidence/article image for headline_card or custom templates
+      if (seg.props?.image) {
+        const rawImg = String(seg.props.image).replace(/\\/g, '/');
+        const imgUrl = rawImg.startsWith('http://') || rawImg.startsWith('https://') || rawImg.startsWith('/')
+          ? rawImg
+          : rawImg.startsWith('assets/')
+            ? `/${rawImg}`
+            : `/assets/${rawImg}`;
+        await page.evaluate(
+          ({ key, url }) => window.preloadImages?.([{ key, url }]),
+          { key: seg.props.image, url: imgUrl }
+        );
+      }
+
+      console.log(
+        `[V2 Grafik] (${idx + 1}/${pending.length}) Render ediliyor: ${seg.id} [${seg.template}${transparent ? ' + ALPHA' : ''}, ${seg.durationSec}s, ${totalFrames} kare]`
+      );
+
+      const startTime = Date.now();
+      const encoder = createClipEncoder({ outputPath: clipPath, fps, transparent });
+      const effectiveProps = { ...(seg.props || {}), transparent };
+
+      for (let f = 0; f < totalFrames; f++) {
+        const currentMs = f * deltaMs;
+        await page.evaluate(
+          ({ template, props, ms, dur }) => window.renderGraphic(template, props, ms, dur),
+          { template: seg.template, props: effectiveProps, ms: currentMs, dur: durationMs }
+        );
+        const pngBuf = await page.screenshot({ type: 'png', omitBackground: transparent });
+        await encoder.writeFrame(pngBuf);
+
+        if ((f + 1) % 15 === 0 || f + 1 === totalFrames) {
+          onProgress({
+            segmentId: seg.id,
+            frame: f + 1,
+            totalFrames,
+            pct: Math.round(((f + 1) / totalFrames) * 100),
+          });
+        }
+      }
+
+      await encoder.finish();
+      await fs.writeFile(hashPath, sig, 'utf-8');
+      const sec = ((Date.now() - startTime) / 1000).toFixed(1);
+      console.log(`[V2 Grafik] Hazir: ${path.basename(clipPath)} (${sec}s)`);
+
+      results.push({ segmentId: seg.id, template: seg.template, clipPath, transparent, cached: false });
+    }
+
+    return results;
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+// ============================================================================
+// CAPCUT STANDALONE INFOGRAPHIC FACTORY (ProRes 4444 / Chroma Green / Full MP4 + Beat SFX)
+// ============================================================================
+
+const SFX_DIR = path.join(PROJECT_ROOT, 'assets', 'sfx');
+const CAPCUT_CLIPS_DIR = path.join(PROJECT_ROOT, 'output', 'capcut_clips');
+
+function buildTemplateSfxCues(template, props = {}, durationSec = 4.5) {
+  const cues = [];
+  const durMs = Math.max(1000, Math.round(durationSec * 1000));
+
+  if (template === 'rolling_counter') {
+    const spinMs = Number(props.countDurationMs) || Math.min(3200, Math.max(900, durMs * 0.72));
+    cues.push({ file: 'counter_rise.mp3', atSec: 0.1, volumeDb: -8 });
+    cues.push({ file: 'pop_hit.mp3', atSec: Number((spinMs * 0.75 / 1000).toFixed(2)), volumeDb: -6 });
+  } else if (template === 'timeline_strip') {
+    const nodes = Array.isArray(props.nodes) && props.nodes.length >= 2 ? props.nodes : [0, 1, 2];
+    const beatStepMs = Math.min(680, Math.max(380, (durMs * 0.48) / Math.max(1, nodes.length)));
+    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.14, volumeDb: -10 });
+    nodes.forEach((n, idx) => {
+      const tSec = Number(((280 + idx * beatStepMs) / 1000).toFixed(2));
+      cues.push({ file: 'pop_hit.mp3', atSec: tSec, volumeDb: n?.critical ? -5 : -8 });
+      if (n?.critical) {
+        cues.push({ file: 'whoosh_clean.mp3', atSec: Number((tSec + 0.34).toFixed(2)), volumeDb: -8 });
+      }
+    });
+  } else if (template === 'brand_vs' || template === 'brand_comparison') {
+    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.08, volumeDb: -9 });
+    cues.push({ file: 'pop_hit.mp3', atSec: 0.36, volumeDb: -7 });
+    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.54, volumeDb: -9 });
+  } else if (template === 'brand_alert_cards' || template === 'brand_alert_trio') {
+    const items = Array.isArray(props.items) ? props.items : [{}, {}, {}];
+    items.forEach((it, idx) => {
+      const tSec = Number(((Number(it.delayMs ?? idx * 650)) / 1000).toFixed(2));
+      cues.push({ file: idx === 0 ? 'whoosh_clean.mp3' : 'pop_hit.mp3', atSec: tSec, volumeDb: -8 });
+    });
+  } else if (template === 'headline_card' || template === 'evidence_card') {
+    const hlDelay = Number(props.highlightDelayMs ?? 620) / 1000;
+    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.08, volumeDb: -9 });
+    cues.push({ file: 'counter_rise.mp3', atSec: Number(hlDelay.toFixed(2)), volumeDb: -12 });
+    cues.push({ file: 'pop_hit.mp3', atSec: Number((hlDelay + 0.52).toFixed(2)), volumeDb: -7 });
+  } else if (template === 'bar_chart') {
+    const bars = Array.isArray(props.bars) ? props.bars : [{}, {}, {}, {}];
+    bars.forEach((b, idx) => {
+      const tSec = Number(((200 + idx * 170) / 1000).toFixed(2));
+      cues.push({ file: 'pop_hit.mp3', atSec: tSec, volumeDb: b?.highlight ? -6 : -10 });
+    });
+  }
+
+  return cues.filter((c) => c.atSec < durationSec - 0.15);
+}
+
+async function muxEmbeddedSfx({ videoPath, outputPath, cues, durationSec, isMov = false }) {
+  const existingCues = [];
+  for (const cue of cues) {
+    const abs = path.join(SFX_DIR, cue.file);
+    if (await fileExists(abs)) {
+      existingCues.push({ ...cue, absPath: abs });
+    }
+  }
+  if (existingCues.length === 0) {
+    if (videoPath !== outputPath) {
+      await fs.rename(videoPath, outputPath);
+    }
+    return 0;
+  }
+
+  const durStr = durationSec.toFixed(3);
+  const args = ['-y', '-i', videoPath];
+  const filterChains = [];
+  const mixInputs = [];
+
+  existingCues.forEach((cue, idx) => {
+    args.push('-i', cue.absPath);
+    const inIdx = idx + 1;
+    const delayMs = Math.max(0, Math.round(cue.atSec * 1000));
+    const volDb = Number.isFinite(Number(cue.volumeDb)) ? Number(cue.volumeDb) : -8;
+    const tag = `[sfx_${idx}]`;
+    filterChains.push(
+      `[${inIdx}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,volume=${volDb}dB,adelay=${delayMs}|${delayMs},apad=whole_dur=${durStr}${tag}`
+    );
+    mixInputs.push(tag);
+  });
+
+  if (mixInputs.length === 1) {
+    filterChains.push(`${mixInputs[0]}loudnorm=I=-14:TP=-1.5:LRA=11[aout]`);
+  } else {
+    filterChains.push(
+      `${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=first:dropout_transition=0:normalize=0[mixed]`
+    );
+    filterChains.push(`[mixed]loudnorm=I=-14:TP=-1.5:LRA=11[aout]`);
+  }
+
+  args.push(
+    '-filter_complex',
+    filterChains.join(';'),
+    '-map',
+    '0:v:0',
+    '-map',
+    '[aout]',
+    '-c:v',
+    'copy',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '192k',
+    '-ar',
+    '48000',
+    '-t',
+    durStr
+  );
+  if (!isMov) {
+    args.push('-movflags', '+faststart');
+  }
+  args.push(outputPath);
+
+  await new Promise((resolve, reject) => {
+    const proc = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    proc.stderr.on('data', (c) => {
+      stderr += c.toString();
+    });
+    proc.on('error', (err) => reject(new Error(`FFmpeg SFX miksaj hatasi: ${err.message}`)));
+    proc.on('close', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`FFmpeg SFX cikis kodu ${code}:\n${stderr.slice(-600)}`));
+    });
+  });
+
+  if (videoPath !== outputPath) {
+    await fs.unlink(videoPath).catch(() => {});
+  }
+  return existingCues.length;
+}
+
+/**
+ * Renders a standalone CapCut-ready 1920x1080 motion graphic clip with optional ProRes 4444 alpha,
+ * Chroma Green background, and beat-synced embedded SFX.
+ */
+export async function renderStandaloneGraphicClip({
+  template = 'rolling_counter',
+  props = {},
+  durationSec = 4.5,
+  fps = 30,
+  format = 'mp4_full',
+  includeSfx = true,
+  clipName = '',
+  outputDir = CAPCUT_CLIPS_DIR,
+  onProgress = () => {},
+} = {}) {
+  const width = 1920;
+  const height = 1080;
+  const safeFps = Number(fps) === 60 ? 60 : 30;
+  const safeDurSec = Math.max(2.0, Math.min(12.0, Number(durationSec) || 4.5));
+  const durationMs = Math.round(safeDurSec * 1000);
+  const totalFrames = Math.ceil(safeDurSec * safeFps);
+  const deltaMs = 1000 / safeFps;
+
+  const isOverlay = format === 'capcut_overlay';
+  const isChroma = format === 'chroma_green';
+  const ext = isOverlay ? '.mov' : '.mp4';
+  const formatTag = isOverlay ? 'prores4444' : isChroma ? 'chroma' : 'full';
+
+  const safeSlug = String(clipName || `${template}_${formatTag}_${Date.now().toString().slice(-6)}`)
+    .trim()
+    .toLowerCase()
+    .replace(/\.(mp4|mov)$/i, '')
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 60);
+
+  await fs.mkdir(outputDir, { recursive: true });
+  const fileName = `${safeSlug}${ext}`;
+  const finalPath = path.join(outputDir, fileName);
+  const rawVideoPath = includeSfx ? path.join(outputDir, `${safeSlug}.silent${ext}`) : finalPath;
+  const previewName = `${safeSlug}.preview.png`;
+  const previewPath = path.join(outputDir, previewName);
+  const metaPath = path.join(outputDir, `${safeSlug}.meta.json`);
+
+  const { server, port } = await startGraphicsServer();
+  let browser;
+
+  try {
+    browser = await chromium.launch({
+      headless: true,
+      args: CHROMIUM_LINUX_ARGS,
+    });
+
+    const context = await browser.newContext({
+      viewport: { width, height },
+      deviceScaleFactor: 1,
+    });
+    const page = await context.newPage();
+    page.on('pageerror', (err) => {
+      console.error(`\n[CapCut Klip Browser Hatasi] ${err.message}`);
+    });
+
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__V2_GRAPHICS_READY__ === true, { timeout: 15000 });
+    await page.evaluate(async () => {
+      try {
+        await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
+      } catch {
+        // Offline fallback
+      }
+    });
+
+    // Preload any referenced logos
+    const logoIds = new Set();
+    if (Array.isArray(props.items)) {
+      for (const it of props.items) {
+        if (it.logo || it.brand) logoIds.add(String(it.logo || it.brand).toLowerCase());
+      }
+    }
+    if (props.left?.logo) logoIds.add(String(props.left.logo).toLowerCase());
+    if (props.right?.logo) logoIds.add(String(props.right.logo).toLowerCase());
+    if (logoIds.size > 0) {
+      await page.evaluate((ids) => window.preloadLogos?.(ids), Array.from(logoIds));
+    }
+
+    if (props.image) {
+      const rawImg = String(props.image).replace(/\\/g, '/');
+      const imgUrl =
+        rawImg.startsWith('http://') || rawImg.startsWith('https://') || rawImg.startsWith('/')
+          ? rawImg
+          : rawImg.startsWith('assets/')
+            ? `/${rawImg}`
+            : `/assets/${rawImg}`;
+      await page.evaluate(
+        ({ key, url }) => window.preloadImages?.([{ key, url }]),
+        { key: props.image, url: imgUrl }
+      );
+    }
+
+    const effectiveProps = {
+      ...props,
+      transparent: isOverlay,
+      chromaGreen: isChroma,
+      backgroundMode: format,
+    };
+
+    const startTime = Date.now();
+    console.log(
+      `[CapCut Klip] Uretiliyor: ${fileName} [${template}, ${formatTag}, ${safeDurSec}s @ ${safeFps}fps, ${totalFrames} kare]`
+    );
+
+    const encoder = createClipEncoder({
+      outputPath: rawVideoPath,
+      fps: safeFps,
+      transparent: isOverlay,
+      codecMode: isOverlay ? 'prores_4444' : 'h264',
+    });
+
+    const previewFrameIdx = Math.min(totalFrames - 1, Math.round(totalFrames * 0.78));
+
+    for (let f = 0; f < totalFrames; f++) {
+      const currentMs = f * deltaMs;
+      await page.evaluate(
+        ({ tpl, p, ms, dur }) => window.renderGraphic(tpl, p, ms, dur),
+        { tpl: template, p: effectiveProps, ms: currentMs, dur: durationMs }
+      );
+      const pngBuf = await page.screenshot({ type: 'png', omitBackground: isOverlay });
+      if (f === previewFrameIdx) {
+        await fs.writeFile(previewPath, pngBuf);
+      }
+      await encoder.writeFrame(pngBuf);
+
+      if ((f + 1) % 10 === 0 || f + 1 === totalFrames) {
+        onProgress({
+          frame: f + 1,
+          totalFrames,
+          pct: Math.round(((f + 1) / totalFrames) * 100),
+        });
+      }
+    }
+
+    await encoder.finish();
+
+    let sfxCount = 0;
+    if (includeSfx) {
+      console.log('[CapCut Klip] Vuruslu SFX sesleri klibe gomuluyor...');
+      const cues = buildTemplateSfxCues(template, effectiveProps, safeDurSec);
+      sfxCount = await muxEmbeddedSfx({
+        videoPath: rawVideoPath,
+        outputPath: finalPath,
+        cues,
+        durationSec: safeDurSec,
+        isMov: isOverlay,
+      });
+    }
+
+    const st = await fs.stat(finalPath);
+    const elapsedSec = Number(((Date.now() - startTime) / 1000).toFixed(1));
+    const meta = {
+      fileName,
+      baseName: safeSlug,
+      template,
+      format,
+      durationSec: safeDurSec,
+      fps: safeFps,
+      includeSfx: Boolean(includeSfx && sfxCount > 0),
+      sfxCount,
+      size: st.size,
+      fileUrl: `/output/capcut_clips/${encodeURIComponent(fileName)}`,
+      previewUrl: `/output/capcut_clips/${encodeURIComponent(previewName)}`,
+      createdAt: new Date().toISOString(),
+      elapsedSec,
+    };
+    await fs.writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf-8');
+
+    console.log(
+      `[CapCut Klip] Hazir: ${fileName} (${(st.size / (1024 * 1024)).toFixed(2)} MB, ${sfxCount} SFX, ${elapsedSec}s)`
+    );
+    return { ...meta, outputPath: finalPath };
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+// ============================================================================
+// VOICE-SYNCED BASE TRACK RENDERER (Single Hard-Cut 16:9 Stream + -14 LUFS Voice + Beat SFX)
+// ============================================================================
+
+const BASE_TRACKS_OUT_DIR = path.join(PROJECT_ROOT, 'output', 'base_tracks');
+
+async function muxVoiceAndSfx({ videoPath, voicePath, outputPath, cues = [], durationSec }) {
+  const durStr = Number(durationSec).toFixed(3);
+  const existingCues = [];
+  for (const cue of cues) {
+    const abs = path.join(SFX_DIR, cue.file);
+    if (await fileExists(abs)) {
+      existingCues.push({ ...cue, absPath: abs });
+    }
+  }
+
+  const args = ['-y', '-i', videoPath, '-i', voicePath];
+  const filterChains = [
+    `[1:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=11,apad=whole_dur=${durStr}[voice_norm]`,
+  ];
+  const mixInputs = ['[voice_norm]'];
+
+  existingCues.forEach((cue, idx) => {
+    args.push('-i', cue.absPath);
+    const inIdx = idx + 2;
+    const delayMs = Math.max(0, Math.round(cue.atSec * 1000));
+    // Balance graphic SFX cleanly beneath the -14 LUFS voiceover
+    const volDb = Number.isFinite(Number(cue.volumeDb)) ? Number(cue.volumeDb) - 5 : -13;
+    const tag = `[sfx_${idx}]`;
+    filterChains.push(
+      `[${inIdx}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,volume=${volDb}dB,adelay=${delayMs}|${delayMs},apad=whole_dur=${durStr}${tag}`
+    );
+    mixInputs.push(tag);
+  });
+
+  if (mixInputs.length === 1) {
+    filterChains.push(`[voice_norm]atrim=duration=${durStr}[aout]`);
+  } else {
+    filterChains.push(
+      `${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95,atrim=duration=${durStr}[aout]`
+    );
+  }
+
+  args.push(
+    '-filter_complex',
+    filterChains.join(';'),
+    '-map',
+    '0:v:0',
+    '-map',
+    '[aout]',
+    '-c:v',
+    'copy',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '192k',
+    '-ar',
+    '48000',
+    '-t',
+    durStr,
+    '-movflags',
+    '+faststart',
+    outputPath
+  );
+
+  await new Promise((resolve, reject) => {
+    const proc = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    proc.stderr.on('data', (c) => {
+      stderr += c.toString();
+    });
+    proc.on('error', (err) => reject(new Error(`FFmpeg Ana Video ses miksaj hatasi: ${err.message}`)));
+    proc.on('close', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`FFmpeg Ana Video cikis kodu ${code}:\n${stderr.slice(-700)}`));
+    });
+  });
+
+  if (videoPath !== outputPath) {
+    await fs.unlink(videoPath).catch(() => {});
+  }
+  return existingCues.length;
+}
+
+/**
+ * Renders a single continuous, hard-cut, frame-exact 1920x1080 CapCut Base Track MP4
+ * synchronized to the user's voiceover (-14 LUFS) with per-sentence graphics and beat-synced SFX.
+ */
+export async function renderBaseTrackVideo({
+  project,
+  fps = 30,
+  includeSfx = true,
+  outputName = '',
+  outputDir = BASE_TRACKS_OUT_DIR,
+  onProgress = () => {},
+} = {}) {
+  if (!project || !project.voicePath) {
+    throw new Error('Ana video uretimi icin ses dosyasi (voicePath) gerekli.');
+  }
+
+  const absVoicePath = path.isAbsolute(project.voicePath)
+    ? project.voicePath
+    : path.resolve(PROJECT_ROOT, project.voicePath);
+  if (!(await fileExists(absVoicePath))) {
+    throw new Error(`Ses dosyasi bulunamadi: ${project.voicePath}`);
+  }
+
+  const width = 1920;
+  const height = 1080;
+  const safeFps = Number(fps) === 60 ? 60 : 30;
+  const totalDurationSec = Math.max(1.5, Number(project.durationSec) || 5);
+  const totalFrames = Math.ceil(totalDurationSec * safeFps);
+  const deltaSec = 1 / safeFps;
+
+  const rawScenes = Array.isArray(project.scenes) && project.scenes.length > 0
+    ? project.scenes
+    : [
+        {
+          id: 'scene_01',
+          startSec: 0,
+          endSec: totalDurationSec,
+          durationSec: totalDurationSec,
+          template: 'broll_placeholder',
+          props: {},
+        },
+      ];
+
+  // Guarantee contiguous frame-exact boundaries with zero black gaps
+  const scenes = rawScenes.map((s, idx) => {
+    const startSec = Number(s.startSec) || 0;
+    const isLast = idx === rawScenes.length - 1;
+    const endSec = isLast
+      ? totalDurationSec
+      : Math.max(startSec + 0.2, Number(s.endSec ?? startSec + (Number(s.durationSec) || 1)));
+    return {
+      ...s,
+      startSec,
+      endSec,
+      durationSec: Math.max(0.2, endSec - startSec),
+      template: s.template || 'broll_placeholder',
+      props: s.props && typeof s.props === 'object' ? s.props : {},
+    };
+  });
+
+  const safeSlug = String(outputName || project.id || `basetrack_${Date.now().toString().slice(-6)}`)
+    .trim()
+    .toLowerCase()
+    .replace(/\.mp4$/i, '')
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 64);
+
+  await fs.mkdir(outputDir, { recursive: true });
+  const fileName = `${safeSlug}.mp4`;
+  const finalPath = path.join(outputDir, fileName);
+  const silentVideoPath = path.join(outputDir, `${safeSlug}.silent.mp4`);
+  const previewName = `${safeSlug}.preview.png`;
+  const previewPath = path.join(outputDir, previewName);
+  const metaPath = path.join(outputDir, `${safeSlug}.meta.json`);
+
+  const { server, port } = await startGraphicsServer();
+  let browser;
+
+  try {
+    browser = await chromium.launch({
+      headless: true,
+      args: CHROMIUM_LINUX_ARGS,
+    });
+
+    const context = await browser.newContext({
+      viewport: { width, height },
+      deviceScaleFactor: 1,
+    });
+    const page = await context.newPage();
+    page.on('pageerror', (err) => {
+      console.error(`\n[Ana Video Browser Hatasi] ${err.message}`);
+    });
+
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__V2_GRAPHICS_READY__ === true, { timeout: 15000 });
+    await page.evaluate(async () => {
+      try {
+        await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
+      } catch {
+        // Offline fallback
+      }
+    });
+
+    // Preload all logos & images referenced across all scenes
+    const logoIds = new Set();
+    const imageSpecs = [];
+    for (const sc of scenes) {
+      const p = sc.props || {};
+      if (Array.isArray(p.items)) {
+        for (const it of p.items) {
+          if (it.logo || it.brand) logoIds.add(String(it.logo || it.brand).toLowerCase());
+        }
+      }
+      if (p.left?.logo) logoIds.add(String(p.left.logo).toLowerCase());
+      if (p.right?.logo) logoIds.add(String(p.right.logo).toLowerCase());
+      if (p.image) {
+        const rawImg = String(p.image).replace(/\\/g, '/');
+        const imgUrl =
+          rawImg.startsWith('http://') || rawImg.startsWith('https://') || rawImg.startsWith('/')
+            ? rawImg
+            : rawImg.startsWith('assets/')
+              ? `/${rawImg}`
+              : `/assets/${rawImg}`;
+        imageSpecs.push({ key: p.image, url: imgUrl });
+      }
+    }
+    if (logoIds.size > 0) {
+      await page.evaluate((ids) => window.preloadLogos?.(ids), Array.from(logoIds));
+    }
+    if (imageSpecs.length > 0) {
+      await page.evaluate((imgs) => window.preloadImages?.(imgs), imageSpecs);
+    }
+
+    // Choose representative preview frame (prefer first graphic scene at ~75%, else 50% of video)
+    const firstGraphicScene = scenes.find((s) => s.template !== 'broll_placeholder');
+    const previewTimeSec = firstGraphicScene
+      ? firstGraphicScene.startSec + firstGraphicScene.durationSec * 0.75
+      : totalDurationSec * 0.5;
+    const previewFrameIdx = Math.min(totalFrames - 1, Math.max(0, Math.round(previewTimeSec * safeFps)));
+
+    const startTime = Date.now();
+    const graphicCount = scenes.filter((s) => s.template !== 'broll_placeholder').length;
+    console.log(
+      `[Ana Video] Uretiliyor: ${fileName} [${scenes.length} sahne (${graphicCount} grafik), ${totalDurationSec.toFixed(2)}s @ ${safeFps}fps, ${totalFrames} kare]`
+    );
+
+    const encoder = createClipEncoder({
+      outputPath: silentVideoPath,
+      fps: safeFps,
+      transparent: false,
+      codecMode: 'h264_basetrack',
+    });
+
+    let activeSceneIdx = 0;
+    for (let f = 0; f < totalFrames; f++) {
+      const tSec = f * deltaSec;
+      while (activeSceneIdx < scenes.length - 1 && tSec >= scenes[activeSceneIdx].endSec) {
+        activeSceneIdx++;
+      }
+      const sc = scenes[activeSceneIdx];
+      const localMs = Math.max(0, (tSec - sc.startSec) * 1000);
+      const sceneDurMs = Math.max(200, sc.durationSec * 1000);
+
+      await page.evaluate(
+        ({ tpl, p, ms, dur }) => window.renderGraphic(tpl, p, ms, dur),
+        {
+          tpl: sc.template,
+          p: { ...sc.props, transparent: false, backgroundMode: 'mp4_full' },
+          ms: localMs,
+          dur: sceneDurMs,
+        }
+      );
+
+      const pngBuf = await page.screenshot({ type: 'png', omitBackground: false });
+      if (f === previewFrameIdx) {
+        await fs.writeFile(previewPath, pngBuf);
+      }
+      await encoder.writeFrame(pngBuf);
+
+      if ((f + 1) % 15 === 0 || f + 1 === totalFrames) {
+        onProgress({
+          frame: f + 1,
+          totalFrames,
+          pct: Math.round(((f + 1) / totalFrames) * 100),
+          sceneIdx: activeSceneIdx + 1,
+          sceneCount: scenes.length,
+        });
+      }
+    }
+
+    await encoder.finish();
+
+    // Collect timeline-aligned beat SFX across all non-placeholder graphic scenes
+    const timelineCues = [];
+    if (includeSfx) {
+      for (const sc of scenes) {
+        if (sc.template === 'broll_placeholder') continue;
+        const localCues = buildTemplateSfxCues(sc.template, sc.props, sc.durationSec);
+        for (const c of localCues) {
+          const globalAt = Number((sc.startSec + c.atSec).toFixed(3));
+          if (globalAt < totalDurationSec - 0.1) {
+            timelineCues.push({ ...c, atSec: globalAt });
+          }
+        }
+      }
+    }
+
+    console.log(
+      `[Ana Video] Ses (-14 LUFS) + ${timelineCues.length} SFX miksleniyor...`
+    );
+    const sfxCount = await muxVoiceAndSfx({
+      videoPath: silentVideoPath,
+      voicePath: absVoicePath,
+      outputPath: finalPath,
+      cues: timelineCues,
+      durationSec: totalDurationSec,
+    });
+
+    const st = await fs.stat(finalPath);
+    const elapsedSec = Number(((Date.now() - startTime) / 1000).toFixed(1));
+    const meta = {
+      fileName,
+      baseName: safeSlug,
+      projectId: project.id,
+      title: project.title || safeSlug,
+      durationSec: Number(totalDurationSec.toFixed(2)),
+      fps: safeFps,
+      sceneCount: scenes.length,
+      graphicCount,
+      includeSfx: Boolean(includeSfx && sfxCount > 0),
+      sfxCount,
+      size: st.size,
+      fileUrl: `/output/base_tracks/${encodeURIComponent(fileName)}`,
+      previewUrl: `/output/base_tracks/${encodeURIComponent(previewName)}`,
+      createdAt: new Date().toISOString(),
+      elapsedSec,
+    };
+    await fs.writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf-8');
+
+    console.log(
+      `[Ana Video] Hazir: ${fileName} (${(st.size / (1024 * 1024)).toFixed(2)} MB, ${scenes.length} sahne, ${sfxCount} SFX, ${elapsedSec}s)`
+    );
+    return { ...meta, outputPath: finalPath };
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    await new Promise((resolve) => server.close(resolve));
+  }
+}

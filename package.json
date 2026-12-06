@@ -8,6 +8,7 @@
     "generate-audio": "node src/services/elevenlabs.js",
     "preview": "node src/render.js --preview",
     "build-video": "node src/render.js",
+    "build-v2": "node src/v2/render-v2.js",
     "admin": "node src/server.js",
     "auth:youtube": "node src/services/social/auth-youtube.js"
   },

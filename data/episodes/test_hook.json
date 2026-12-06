@@ -1,0 +1,134 @@
+{
+  "id": "test_hook",
+  "engineVersion": "v2-hybrid",
+  "format": "16x9",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "fps": 30,
+  "category": "AUTOMOTIVE · GLOBAL",
+  "title": "2026 Global Recall Crisis — 32,000,000",
+  "defaultLanguage": "tr",
+  "audio": {
+    "voices": {
+      "tr": {
+        "mode": "local_file",
+        "file": "assets/voice/ses-1.m4a",
+        "alignmentStrategy": "manual"
+      }
+    },
+    "music": {
+      "trackId": "dark_beach",
+      "volumeDb": -26,
+      "duckingUnderVoiceDb": -6,
+      "fadeInSec": 1.0,
+      "fadeOutSec": 1.8
+    },
+    "sfx": [
+      {
+        "id": "sfx_counter_rise",
+        "file": "assets/sfx/counter_rise.mp3",
+        "atSec": 0.15,
+        "volumeDb": -13
+      },
+      {
+        "id": "sfx_card_bmw",
+        "file": "assets/sfx/whoosh_clean.mp3",
+        "atSec": 4.0,
+        "volumeDb": -11
+      },
+      {
+        "id": "sfx_card_toyota",
+        "file": "assets/sfx/pop_hit.mp3",
+        "atSec": 4.65,
+        "volumeDb": -11
+      },
+      {
+        "id": "sfx_card_ford",
+        "file": "assets/sfx/pop_hit.mp3",
+        "atSec": 5.3,
+        "volumeDb": -11
+      },
+      {
+        "id": "sfx_meme_cut",
+        "file": "assets/sfx/whoosh_clean.mp3",
+        "atSec": 8.0,
+        "volumeDb": -12
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "id": "seg_01_counter_32m",
+      "type": "motion_graphic",
+      "template": "rolling_counter",
+      "startSec": 0.0,
+      "durationSec": 4.0,
+      "background": {
+        "source": "assets/broll/cars_bg.mp4",
+        "trim": { "inSec": 0 },
+        "dimOverlay": 0.65,
+        "blurSigma": 8
+      },
+      "props": {
+        "transparent": true,
+        "yearBadge": "2026",
+        "fromValue": 0,
+        "toValue": 32000000,
+        "countDurationMs": 3200,
+        "format": "comma",
+        "suffix": "",
+        "accentColor": "#FFAA00",
+        "icon": "car_alert",
+        "zeroText": true
+      },
+      "transitionOut": { "type": "cut", "durationSec": 0 }
+    },
+    {
+      "id": "seg_02_brand_alerts",
+      "type": "motion_graphic",
+      "template": "brand_alert_cards",
+      "startSec": 4.0,
+      "durationSec": 4.0,
+      "props": {
+        "subtleZoomTo": 1.07,
+        "items": [
+          {
+            "brand": "bmw",
+            "logo": "bmw",
+            "icon": "flame",
+            "severity": "danger",
+            "delayMs": 0
+          },
+          {
+            "brand": "toyota",
+            "logo": "toyota",
+            "icon": "check_engine",
+            "severity": "warning",
+            "delayMs": 650
+          },
+          {
+            "brand": "ford",
+            "logo": "ford",
+            "icon": "warning_exclamation",
+            "severity": "danger",
+            "delayMs": 1300
+          }
+        ]
+      },
+      "transitionOut": { "type": "cut", "durationSec": 0 }
+    },
+    {
+      "id": "seg_03_hook_meme",
+      "type": "meme",
+      "startSec": 8.0,
+      "durationSec": 5.013,
+      "source": "assets/memes/hook_meme.gif",
+      "visual": {
+        "scaleMode": "cover"
+      },
+      "transitionOut": { "type": "cut", "durationSec": 0 }
+    }
+  ]
+}

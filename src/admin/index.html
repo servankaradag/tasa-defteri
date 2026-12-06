@@ -734,6 +734,1593 @@
     .toast.show {
       opacity: 1;
     }
+
+    /* --- Studio Mode Tabs & V2 (16:9) Responsive Studio --- */
+    .studio-tabs {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .studio-tab {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 13px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .studio-tab:hover {
+      color: var(--text);
+    }
+
+    .studio-tab.active {
+      background: var(--amber);
+      color: #0a0a0b;
+    }
+
+    .v2-view {
+      display: none;
+    }
+
+    .v2-view.active {
+      display: block;
+    }
+
+    .v1-hidden {
+      display: none !important;
+    }
+
+    /* --- V2 Creator 3-Step Wizard --- */
+    .v2-wizard-shell {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 26px 22px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .v2-stepper {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px;
+    }
+
+    .v2-step-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      padding: 12px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      transition: all 0.16s ease;
+    }
+
+    .v2-step-btn:hover {
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+    }
+
+    .v2-step-btn.active {
+      background: var(--amber-soft);
+      border-color: rgba(255, 170, 0, 0.45);
+      color: var(--text);
+    }
+
+    .v2-step-btn.completed .v2-step-num {
+      background: rgba(34, 197, 94, 0.18);
+      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+
+    .v2-step-num {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .v2-step-btn.active .v2-step-num {
+      background: var(--amber);
+      color: #0a0a0b;
+      border-color: var(--amber);
+    }
+
+    .v2-step-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .v2-step-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+
+    .v2-step-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .v2-step-panel {
+      display: none;
+    }
+
+    .v2-step-panel.active {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Step 1: Dropzone & Ready Banner */
+    .v2-dropzone {
+      border: 2px dashed #343840;
+      border-radius: 16px;
+      background: radial-gradient(circle at top, rgba(255, 170, 0, 0.06), rgba(10, 10, 11, 0.9) 65%);
+      padding: 42px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .v2-dropzone:hover,
+    .v2-dropzone.dragover {
+      border-color: var(--amber);
+      background: radial-gradient(circle at top, rgba(255, 170, 0, 0.13), rgba(10, 10, 11, 0.94) 70%);
+    }
+
+    .v2-dropzone.uploading {
+      pointer-events: none;
+      opacity: 0.78;
+      border-color: var(--amber);
+      border-style: solid;
+    }
+
+    .v2-upload-progress {
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid rgba(255, 170, 0, 0.35);
+    }
+
+    .v2-upload-progress.show {
+      display: flex;
+    }
+
+    .v2-ep-pick-wrap {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+    }
+
+    .v2-ep-pick-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 42px 13px 14px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      text-align: left;
+      color: var(--text);
+      font-family: inherit;
+      transition: all 0.15s ease;
+      width: 100%;
+    }
+
+    .v2-ep-delete-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      transition: all 0.15s ease;
+    }
+
+    .v2-ep-delete-btn:hover {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .v2-scene-excerpt {
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #e5e7eb;
+      background: rgba(255, 170, 0, 0.06);
+      border-left: 3px solid rgba(255, 170, 0, 0.78);
+      padding: 8px 12px;
+      border-radius: 0 9px 9px 0;
+      margin-top: 6px;
+      font-style: italic;
+    }
+
+    .v2-scene-rec-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .v2-rec-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--passive);
+    }
+
+    .v2-rec-pill.rec-meme {
+      background: rgba(168, 85, 247, 0.14);
+      border-color: rgba(168, 85, 247, 0.42);
+      color: #e9d5ff;
+    }
+
+    .v2-rec-pill.rec-broll {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.38);
+      color: #bae6fd;
+    }
+
+    .v2-type-switch {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .v2-type-opt {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .v2-type-opt:hover {
+      color: var(--text);
+    }
+
+    .v2-type-opt.active-broll {
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+    }
+
+    .v2-type-opt.active-meme {
+      background: rgba(168, 85, 247, 0.24);
+      color: #e9d5ff;
+    }
+
+    .v2-graphic-select {
+      appearance: none;
+      background: var(--surface);
+      color: var(--amber);
+      border: 1px solid rgba(255, 170, 0, 0.35);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .v2-graphic-select option {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .v2-suggestions-box {
+      background: rgba(255, 170, 0, 0.06);
+      border: 1px solid rgba(255, 170, 0, 0.28);
+      border-radius: 12px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .v2-suggestions-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fde68a;
+    }
+
+    .v2-suggestion-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .v2-suggest-chip {
+      appearance: none;
+      border: 1px solid rgba(255, 170, 0, 0.45);
+      background: rgba(255, 170, 0, 0.12);
+      color: #fef3c7;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .v2-suggest-chip:hover {
+      background: var(--amber);
+      color: #0a0a0b;
+      border-color: var(--amber);
+    }
+
+    .v2-card-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 9, 11, 0.78);
+      backdrop-filter: blur(2px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      z-index: 4;
+      color: var(--amber);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .v2-media-card.assigning .v2-card-overlay {
+      display: flex;
+    }
+
+    .v2-spinner {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 170, 0, 0.25);
+      border-top-color: var(--amber);
+      animation: v2spin 0.75s linear infinite;
+    }
+
+    @keyframes v2spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .v2-drop-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: var(--amber-soft);
+      border: 1px solid rgba(255, 170, 0, 0.35);
+      color: var(--amber);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      margin-bottom: 4px;
+    }
+
+    .v2-drop-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .v2-drop-sub {
+      font-size: 13px;
+      color: var(--muted);
+      max-width: 460px;
+    }
+
+    .v2-voice-ready-box {
+      background: rgba(34, 197, 94, 0.07);
+      border: 1px solid rgba(34, 197, 94, 0.36);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .v2-voice-ready-box.show {
+      display: flex;
+    }
+
+    .v2-voice-ready-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .v2-voice-ready-msg {
+      font-size: 15px;
+      font-weight: 700;
+      color: #dcfce7;
+    }
+
+    .v2-voice-ready-box audio {
+      width: 100%;
+      height: 40px;
+      border-radius: 8px;
+    }
+
+    .v2-existing-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 10px;
+    }
+
+    .v2-ep-pick-card:hover {
+      border-color: #464b55;
+      background: #14161a;
+    }
+
+    .v2-ep-pick-card.active {
+      border-color: var(--amber);
+      background: rgba(255, 170, 0, 0.07);
+    }
+
+    /* Step 2: Clean Scene List */
+    .v2-scene-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .v2-scene-row {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      transition: border-color 0.15s ease;
+    }
+
+    .v2-scene-row.ok {
+      border-color: rgba(34, 197, 94, 0.32);
+    }
+
+    .v2-scene-row.missing {
+      border-color: rgba(239, 68, 68, 0.5);
+      background: rgba(239, 68, 68, 0.04);
+    }
+
+    .v2-scene-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .v2-scene-index {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--passive);
+      flex-shrink: 0;
+    }
+
+    .v2-scene-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .v2-scene-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .v2-scene-time {
+      font-size: 12.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .v2-scene-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .badge-ok {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.38);
+      white-space: nowrap;
+    }
+
+    .badge-missing {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      white-space: nowrap;
+    }
+
+    .badge-warn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid rgba(255, 170, 0, 0.4);
+      white-space: nowrap;
+    }
+
+    .v2-type-tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+
+    .v2-type-broll {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--info);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .v2-type-meme {
+      background: rgba(168, 85, 247, 0.16);
+      color: #d8b4fe;
+      border: 1px solid rgba(168, 85, 247, 0.4);
+    }
+
+    .v2-type-motion_graphic {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid rgba(255, 170, 0, 0.4);
+    }
+
+    /* Smart Media Drawer (Right Slide-Over) */
+    .v2-drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(4px);
+      z-index: 60;
+      display: none;
+      justify-content: flex-end;
+    }
+
+    .v2-drawer-backdrop.open {
+      display: flex;
+    }
+
+    .v2-drawer {
+      width: min(560px, 100vw);
+      height: 100vh;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      box-shadow: -16px 0 48px rgba(0, 0, 0, 0.6);
+    }
+
+    .v2-drawer-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .v2-drawer-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .v2-drawer-search {
+      display: flex;
+      gap: 8px;
+    }
+
+    .v2-drawer-search input {
+      flex: 1;
+    }
+
+    .v2-api-warning {
+      background: rgba(255, 170, 0, 0.1);
+      border: 1px solid rgba(255, 170, 0, 0.35);
+      color: #fcd34d;
+      padding: 10px 13px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      display: none;
+    }
+
+    .v2-api-warning.show {
+      display: block;
+    }
+
+    .v2-media-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .v2-media-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+
+    .v2-media-card:hover {
+      border-color: var(--amber);
+      transform: translateY(-2px);
+    }
+
+    .v2-media-card.assigning {
+      pointer-events: none;
+      opacity: 0.72;
+      border-color: var(--amber);
+    }
+
+    .v2-media-thumb {
+      aspect-ratio: 16 / 9;
+      background: #08090b;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .v2-media-thumb video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .v2-media-footer {
+      padding: 9px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .v2-media-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .v2-media-pick-badge {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--amber);
+      white-space: nowrap;
+    }
+
+    /* Step 3: Approval & Production Hero */
+    .v2-approval-hero {
+      border-radius: 16px;
+      padding: 26px 24px;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.08), rgba(255, 170, 0, 0.06));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .v2-approval-hero.incomplete {
+      border-color: rgba(239, 68, 68, 0.42);
+      background: rgba(239, 68, 68, 0.06);
+    }
+
+    .v2-approval-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .v2-progress-card {
+      background: var(--bg);
+      border: 1px solid rgba(255, 170, 0, 0.38);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .v2-progress-card.show {
+      display: flex;
+    }
+
+    .v2-progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+
+    .v2-progress-fill {
+      height: 100%;
+      width: 12%;
+      background: var(--amber);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .video-frame-16x9 {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #08090b;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .video-frame-16x9 video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #000;
+    }
+
+    .btn-info {
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.45);
+      padding: 12px 18px;
+      font-size: 14px;
+    }
+
+    .btn-info:hover:not(:disabled) {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: #38bdf8;
+    }
+
+    .btn-force {
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.4);
+      padding: 9px 14px;
+      font-size: 12.5px;
+    }
+
+    .btn-force:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: #ef4444;
+    }
+
+    .v2-lang-pills {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .v2-lang-pill {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .v2-lang-pill.active {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: var(--amber-soft);
+    }
+
+    /* Collapsed Developer Accordion */
+    .dev-accordion {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .dev-accordion summary {
+      padding: 13px 18px;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muted);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+    }
+
+    .dev-accordion summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .dev-accordion summary:hover {
+      color: var(--text);
+    }
+
+    .dev-accordion-body {
+      padding: 0 18px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-top: 14px;
+    }
+
+    /* --- CapCut Infographic Clip Factory --- */
+    .cf-layout {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 1040px) {
+      .cf-layout {
+        grid-template-columns: 1fr;
+        padding: 16px;
+      }
+    }
+
+    .cf-template-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 720px) {
+      .cf-template-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .cf-tpl-btn {
+      appearance: none;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 8px;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+
+    .cf-tpl-btn:hover {
+      border-color: #464b55;
+      color: var(--text);
+    }
+
+    .cf-tpl-btn.active {
+      border-color: var(--amber);
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .cf-tpl-icon {
+      font-size: 19px;
+      line-height: 1;
+    }
+
+    .cf-dynamic-form {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .cf-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .cf-form-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 680px) {
+      .cf-form-grid,
+      .cf-form-grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .cf-row-list,
+    .cf-node-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cf-node-row {
+      display: grid;
+      grid-template-columns: 82px 98px 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .cf-bar-row {
+      display: grid;
+      grid-template-columns: 1fr 100px auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    @media (max-width: 640px) {
+      .cf-node-row,
+      .cf-bar-row {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .cf-format-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 640px) {
+      .cf-format-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .cf-format-opt {
+      appearance: none;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 11px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: all 0.15s ease;
+    }
+
+    .cf-format-opt:hover {
+      border-color: #464b55;
+    }
+
+    .cf-format-opt.active {
+      border-color: var(--amber);
+      background: var(--amber-soft);
+    }
+
+    .cf-format-opt strong {
+      font-size: 12.5px;
+    }
+
+    .cf-format-opt span {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .cf-checkerboard {
+      background-color: #181a1f;
+      background-image:
+        linear-gradient(45deg, #252830 25%, transparent 25%),
+        linear-gradient(-45deg, #252830 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #252830 75%),
+        linear-gradient(-45deg, transparent 75%, #252830 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+    }
+
+    .cf-preview-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+
+    .cf-preview-img.show {
+      display: block;
+    }
+
+    .cf-overlay-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 4;
+      background: rgba(18, 19, 22, 0.9);
+      border: 1px solid rgba(229, 169, 60, 0.55);
+      color: #f2efe9;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cf-overlay-badge.show {
+      display: inline-flex;
+    }
+
+    .cf-clip-thumb.checker {
+      background-color: #181a1f;
+      background-image:
+        linear-gradient(45deg, #252830 25%, transparent 25%),
+        linear-gradient(-45deg, #252830 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #252830 75%),
+        linear-gradient(-45deg, transparent 75%, #252830 75%);
+      background-size: 12px 12px;
+      background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+    }
+
+    .cf-clip-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .cf-clip-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cf-clip-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .cf-clip-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .cf-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+
+    .cf-badge.mp4 {
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .cf-badge.mov {
+      background: rgba(229, 169, 60, 0.16);
+      color: #f3c86b;
+      border: 1px solid rgba(229, 169, 60, 0.45);
+    }
+
+    .cf-badge.chroma {
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    .cf-badge.sfx {
+      background: rgba(242, 239, 233, 0.08);
+      color: #e4e4e7;
+      border: 1px solid rgba(242, 239, 233, 0.16);
+    }
+
+    .cf-folder-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      overflow-x: auto;
+    }
+
+    .cf-clip-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+
+    .cf-clip-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: 116px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      transition: border-color 0.15s ease;
+    }
+
+    .cf-clip-item.active {
+      border-color: var(--amber);
+      background: rgba(255, 170, 0, 0.05);
+    }
+
+    @media (max-width: 600px) {
+      .cf-clip-item {
+        grid-template-columns: 84px 1fr;
+      }
+      .cf-clip-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+      }
+    }
+
+    .cf-clip-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0d0e11;
+      cursor: pointer;
+    }
+
+    .cf-clip-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .cf-clip-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cf-tag-prores {
+      background: rgba(168, 85, 247, 0.18);
+      color: #e9d5ff;
+      border: 1px solid rgba(168, 85, 247, 0.45);
+    }
+
+    /* --- V2 Sub-Tabs (Tekil Klip Fabrikası / Sese Senkronlu Ana Video) --- */
+    .v2-subtabs-wrap {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 18px 24px 0;
+    }
+
+    @media (max-width: 1040px) {
+      .v2-subtabs-wrap {
+        padding: 14px 16px 0;
+      }
+    }
+
+    .v2-subtabs {
+      display: inline-flex;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .v2-subtab-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 9px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.15s ease;
+    }
+
+    .v2-subtab-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .v2-subtab-btn.active {
+      background: var(--amber-soft);
+      border-color: rgba(255, 170, 0, 0.45);
+      color: var(--amber);
+    }
+
+    .v2-subpanel {
+      display: none;
+    }
+
+    .v2-subpanel.active {
+      display: block;
+    }
+
+    /* --- Base Track Studio Cards --- */
+    .bt-proj-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .bt-proj-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+
+    .bt-proj-chip:hover {
+      border-color: #464b55;
+    }
+
+    .bt-proj-chip.active {
+      border-color: var(--amber);
+      background: var(--amber-soft);
+    }
+
+    .bt-proj-del {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #fca5a5;
+      cursor: pointer;
+      font-size: 12px;
+      padding: 2px 4px;
+      border-radius: 5px;
+    }
+
+    .bt-proj-del:hover {
+      background: rgba(239, 68, 68, 0.2);
+    }
+
+    .bt-scene-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 760px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .bt-scene-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s ease;
+    }
+
+    .bt-scene-card.has-graphic {
+      border-color: rgba(229, 169, 60, 0.48);
+      background: rgba(229, 169, 60, 0.035);
+    }
+
+    .bt-scene-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .bt-scene-time-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bt-scene-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--amber);
+    }
+
+    .bt-scene-time {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bt-scene-quote {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #f4f4f5;
+      font-style: italic;
+      background: rgba(255, 255, 255, 0.025);
+      border-left: 3px solid var(--amber);
+      padding: 8px 12px;
+      border-radius: 0 8px 8px 0;
+    }
+
+    .bt-scene-props {
+      background: rgba(18, 19, 22, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bt-mini-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .bt-mini-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 640px) {
+      .bt-mini-grid-2,
+      .bt-mini-grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .bt-scene-props label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 3px;
+      display: block;
+    }
+
+    .bt-scene-props input,
+    .bt-scene-props select {
+      padding: 7px 10px;
+      font-size: 12.5px;
+    }
+
+    .cf-tag-chroma {
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.45);
+    }
+
+    .cf-tag-full {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid rgba(255, 170, 0, 0.4);
+    }
+
+    @media (max-width: 760px) {
+      .v2-wizard-shell {
+        padding: 16px 14px 36px;
+      }
+      .v2-stepper {
+        grid-template-columns: 1fr;
+      }
+      .v2-media-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .topbar-inner {
+        padding: 12px 14px;
+      }
+      .topbar-left {
+        width: 100%;
+        gap: 10px;
+      }
+      .studio-tabs {
+        width: 100%;
+      }
+      .studio-tab {
+        flex: 1;
+        text-align: center;
+      }
+      .episode-bar {
+        width: 100%;
+        max-width: 100%;
+        flex-wrap: wrap;
+      }
+      .episode-bar select {
+        min-width: 0;
+        flex: 1 1 140px;
+        width: 100%;
+      }
+      .card {
+        padding: 16px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -746,12 +2333,32 @@
           <span>VPS Stüdyo</span>
         </div>
 
-        <!-- Bölüm Seç / Yeni Bölüm Oluştur -->
-        <div class="episode-bar">
+        <!-- V1 / V2 Stüdyo Sekmeleri -->
+        <div class="studio-tabs" role="tablist" aria-label="Stüdyo Modu">
+          <button id="tabBtnV1" class="studio-tab active" type="button" data-studio="v1">
+            V1 · 9:16 Shorts
+          </button>
+          <button id="tabBtnV2" class="studio-tab" type="button" data-studio="v2">
+            V2 · CapCut İnfografik
+          </button>
+        </div>
+
+        <!-- V1: Bölüm Seç / Yeni Bölüm Oluştur -->
+        <div id="v1EpisodeBar" class="episode-bar">
           <label for="episodeSelect">Bölüm Seç:</label>
           <select id="episodeSelect"></select>
           <button id="newEpisodeBtn" class="btn" type="button" style="padding: 6px 11px; font-size: 12px;">
             + Yeni Bölüm Oluştur
+          </button>
+        </div>
+
+        <!-- V2: CapCut İnfografik Fabrikası Üst Çubuğu -->
+        <div id="v2EpisodeBar" class="episode-bar v1-hidden">
+          <span style="font-size: 12px; font-weight: 700; color: var(--amber); padding: 0 6px;">
+            🎬 CapCut Klip Fabrikası (16:9)
+          </span>
+          <button id="cfOpenMediaFinderBtn" class="btn" type="button" style="padding: 6px 11px; font-size: 12px;">
+            🔍 Opsiyonel: B-Roll / GIF İndir
           </button>
         </div>
       </div>
@@ -760,7 +2367,7 @@
     </div>
   </header>
 
-  <main class="container">
+  <main id="v1StudioView" class="container">
     <div class="stack">
       <!-- Senaryo Formu -->
       <section class="card">
@@ -973,6 +2580,415 @@
     </aside>
   </main>
 
+  <!-- ==================== V2: CAPCUT İNFOGRAFİK FABRİKASI (16:9) ==================== -->
+  <main id="v2StudioView" class="v2-view">
+    <!-- Üst Alt Sekmeler: Tekil Klip Fabrikası & Sese Senkronlu Ana Video -->
+    <div class="v2-subtabs-wrap">
+      <div class="v2-subtabs" role="tablist" aria-label="V2 Çalışma Modu">
+        <button id="v2SubTabBtnClips" class="v2-subtab-btn active" type="button" data-subtab="clips">
+          <span>🎬</span>
+          <span>Tekil Klip Fabrikası</span>
+        </button>
+        <button id="v2SubTabBtnBaseTrack" class="v2-subtab-btn" type="button" data-subtab="basetrack">
+          <span>🎙️</span>
+          <span>Sese Senkronlu Ana Video (Base Track)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ALT SEKME 1: MEVCUT TEKİL KLİP FABRİKASI (AYNEN KORUNDU) -->
+    <div id="v2SubClipFactory" class="v2-subpanel active">
+    <div class="cf-layout">
+      <!-- SOL SÜTUN: Şablon Seçici + Dinamik Form + Çıktı Ayarları -->
+      <div class="stack">
+        <section class="card">
+          <div class="card-header" style="margin-bottom: 14px;">
+            <div>
+              <div class="card-title">İnfografik Üretici (CapCut)</div>
+              <div class="card-sub">Editoryal sinematik hareket + 24 FPS mat film greyni + Rough.js el çizimi vurgu</div>
+            </div>
+            <span class="mini-pill" style="margin: 0;">1920×1080 · 16:9</span>
+          </div>
+
+          <!-- 5 Şablon Seçici -->
+          <div id="cfTemplateGrid" class="cf-template-grid" role="tablist">
+            <button class="cf-tpl-btn active" type="button" data-template="rolling_counter">
+              <span class="cf-tpl-icon">🔢</span>
+              <span>Sayaç</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="timeline_strip">
+              <span class="cf-tpl-icon">📈</span>
+              <span>Zaman Çizelgesi</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="brand_vs">
+              <span class="cf-tpl-icon">⚔️</span>
+              <span>Marka VS</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="headline_card">
+              <span class="cf-tpl-icon">📰</span>
+              <span>Küpür Kartı</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="bar_chart">
+              <span class="cf-tpl-icon">📊</span>
+              <span>Çubuk Grafik</span>
+            </button>
+          </div>
+
+          <!-- Dinamik Şablon Form Alanları -->
+          <div id="cfDynamicForm" class="cf-dynamic-form"></div>
+
+          <!-- Ortak Çıktı Ayarları -->
+          <div class="grid-3" style="margin-bottom: 14px;">
+            <div class="field" style="margin-bottom: 0;">
+              <label for="cfClipNameInput">Klip Adı (Opsiyonel)</label>
+              <input id="cfClipNameInput" type="text" placeholder="Örn: recall_32m" />
+            </div>
+
+            <div class="field" style="margin-bottom: 0;">
+              <label for="cfDurationRange">Süre: <strong id="cfDurationValue" style="color: var(--amber);">4.5 sn</strong></label>
+              <input id="cfDurationRange" type="range" min="3" max="8" step="0.5" value="4.5" style="margin-top: 10px; accent-color: var(--amber); cursor: pointer;" />
+            </div>
+
+            <div class="field" style="margin-bottom: 0;">
+              <label for="cfFpsSelect">Kare Hızı (FPS)</label>
+              <select id="cfFpsSelect" class="form-select">
+                <option value="30" selected>30 FPS (Hızlı)</option>
+                <option value="60">60 FPS (Ultra Akıcı)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field" style="margin-bottom: 14px;">
+            <label>Arka Plan / CapCut Format Modu</label>
+            <div id="cfFormatGrid" class="cf-format-grid">
+              <button class="cf-format-opt active" type="button" data-format="mp4_full">
+                <strong>Tam Ekran (.mp4)</strong>
+                <span>Mat Antrasit #121316 · H.264</span>
+              </button>
+              <button class="cf-format-opt" type="button" data-format="capcut_overlay">
+                <strong>CapCut Şeffaf (.mov)</strong>
+                <span>ProRes 4444 Alpha · Gerçek Şeffaf</span>
+              </button>
+              <button class="cf-format-opt" type="button" data-format="chroma_green">
+                <strong>Chroma Green (.mp4)</strong>
+                <span>Hafif #00FF00 Yeşil Perde</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="actions-bar" style="margin-top: 12px;">
+            <label class="checkbox-label">
+              <input id="cfIncludeSfxCheck" type="checkbox" checked />
+              <span><strong>SFX Göm</strong> (Vuruşa senkron sayaç / whoosh / pop)</span>
+            </label>
+
+            <button id="cfRenderBtn" class="btn btn-primary" type="button" style="padding: 13px 26px; font-size: 15px;">
+              ✨ Klibi Üret
+            </button>
+          </div>
+
+          <!-- Canlı Üretim İlerleme Çubuğu -->
+          <div id="cfProgressCard" class="v2-progress-card" style="margin-top: 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+              <strong id="cfProgressLabel" style="font-size: 13px; color: var(--amber);">Klip üretiliyor...</strong>
+              <span id="cfProgressPct" class="card-sub" style="font-weight: 700;">%0</span>
+            </div>
+            <div class="v2-progress-track">
+              <div id="cfProgressFill" class="v2-progress-fill" style="width: 6%;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Kapalı Geliştirici / Log Detayları Accordion -->
+        <details id="v2DevAccordion" class="dev-accordion">
+          <summary>
+            <span>⚙️ Geliştirici / Canlı SSE Logları & Kuyruk</span>
+            <span id="v2DevSummaryHint" class="card-sub">FIFO Concurrency: 1</span>
+          </summary>
+          <div class="dev-accordion-body">
+            <div class="queue-strip" style="margin-top: 0;">
+              <div class="queue-title">
+                <span>Ortak Render Kuyruğu</span>
+                <span id="v2QueueSummaryText">Boş</span>
+              </div>
+              <div id="v2QueueItemsBox" class="queue-items">
+                <span class="card-sub">Henüz iş eklenmedi.</span>
+              </div>
+            </div>
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span class="card-sub" style="font-weight: 700;">Canlı SSE Log Akışı</span>
+                <button id="v2ClearLogBtn" class="btn" type="button" style="padding: 5px 10px; font-size: 11.5px;">Temizle</button>
+              </div>
+              <div id="v2ConsoleBox" class="console-box" style="height: 200px;"></div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <!-- SAĞ SÜTUN: Anlık Önizleme & Üretilen Klipler Geçmişi -->
+      <aside class="stack preview-card">
+        <section class="card">
+          <div class="card-header" style="margin-bottom: 12px;">
+            <div>
+              <div class="card-title">Anlık Önizleme</div>
+              <div id="cfPreviewMeta" class="card-sub" style="margin-top: 2px;">Sol taraftan bir şablon seçip üretin</div>
+            </div>
+            <a id="cfDownloadBtn" class="btn btn-primary" href="#" download style="display: none; padding: 8px 15px; font-size: 13px;">
+              ⬇ İndir
+            </a>
+          </div>
+
+          <div id="cfPreviewFrame" class="video-frame-16x9">
+            <span id="cfOverlayBadge" class="cf-overlay-badge">ProRes 4444 Şeffaf · CapCut'a Sürükle</span>
+            <video id="cfPreviewVideo" controls autoplay loop playsinline style="display: none;"></video>
+            <img id="cfPreviewImg" class="cf-preview-img" alt="Şeffaf Klip Önizleme" />
+            <div id="cfEmptyPreview" class="empty-video">
+              Henüz önizlenecek klip seçilmedi.<br />
+              <strong>✨ Klibi Üret</strong> butonuna basarak ilk CapCut grafiğini oluştur.
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header" style="margin-bottom: 10px;">
+            <div>
+              <div class="card-title">
+                Üretilen Klipler
+                <span id="cfClipCountBadge" class="mini-pill" style="margin: 0;">0 klip</span>
+              </div>
+              <div class="card-sub" style="margin-top: 2px;">CapCut'a topluca sürüklemek için klasörü kullanabilirsin</div>
+            </div>
+            <button id="cfRefreshClipsBtn" class="btn" type="button" style="padding: 6px 11px; font-size: 12px;">
+              ↻ Yenile
+            </button>
+          </div>
+
+          <div class="cf-folder-strip">
+            <span id="cfFolderPathText">output/capcut_clips</span>
+            <button id="cfCopyFolderBtn" class="btn" type="button" style="padding: 4px 9px; font-size: 11px;">Kopyala</button>
+          </div>
+
+          <div id="cfClipList" class="cf-clip-list">
+            <div class="card-sub">Klipler yükleniyor...</div>
+          </div>
+        </section>
+      </aside>
+    </div>
+    </div>
+
+    <!-- ALT SEKME 2: SESE SENKRONLU ANA VİDEO (BASE TRACK) -->
+    <div id="v2SubBaseTrack" class="v2-subpanel">
+      <div class="cf-layout">
+        <!-- SOL SÜTUN: Ses + Gerçek Senaryo + Cümle Bazlı Grafik Seçimi + Üret -->
+        <div class="stack">
+          <section class="card">
+            <div class="card-header" style="margin-bottom: 12px;">
+              <div>
+                <div class="card-title">1. Ses Kaydı & Konuşma Metni</div>
+                <div class="card-sub">Sesini yükle ve gerçek metnini yapıştır — süre ffprobe ile ölçülüp cümlelere orantılanır</div>
+              </div>
+              <span class="mini-pill" style="margin: 0;">Base Track · -14 LUFS</span>
+            </div>
+
+            <div class="field" style="margin-bottom: 12px;">
+              <label for="btProjectTitleInput">Proje Adı (Opsiyonel)</label>
+              <input id="btProjectTitleInput" type="text" placeholder="Örn: bmw_recall_bolum_1" />
+            </div>
+
+            <div class="field" style="margin-bottom: 12px;">
+              <label for="btScriptInput">Gerçek Konuşma Metni / Senaryo</label>
+              <textarea
+                id="btScriptInput"
+                rows="4"
+                placeholder="Videoda gerçekten okuduğun metni buraya yapıştır. Nokta (.), ünlem (!) veya soru işareti (?) ile cümlelere bölünüp kelime sayısına göre ses süresine orantılanır..."
+              ></textarea>
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
+                <span id="btScriptStatus" class="card-sub">Önce metnini yapıştırıp sesini sürükleyebilir veya yükledikten sonra güncelleyebilirsin.</span>
+                <button id="btSyncScriptBtn" class="btn" type="button" style="padding: 7px 13px; font-size: 12.5px;">
+                  ✨ Metni Cümlelere Böl & Eşleştir
+                </button>
+              </div>
+            </div>
+
+            <!-- Sürükle-Bırak Ses Yükleme + Gerçek XHR İlerleme Çubuğu -->
+            <div id="btVoiceDropzone" class="v2-dropzone" role="button" tabindex="0" style="padding: 20px;">
+              <div class="v2-drop-icon" style="width: 46px; height: 46px; font-size: 22px;">🎙️</div>
+              <div id="btDropTitle" class="v2-drop-title" style="font-size: 15px;">Ses kaydını buraya sürükleyip bırak</div>
+              <div id="btDropSub" class="v2-drop-sub">veya seçmek için tıkla · <strong>.m4a, .mp3, .wav</strong></div>
+              <input id="btVoiceFileInput" type="file" accept=".m4a,.mp3,.wav,.aac,.ogg,.flac,audio/*" style="display: none;" />
+            </div>
+
+            <div id="btUploadProgressWrap" class="v2-upload-progress" style="margin-top: 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <strong id="btUploadProgressLabel" style="font-size: 12.5px; color: var(--amber);">Yükleniyor...</strong>
+                <span id="btUploadProgressPct" class="card-sub" style="font-weight: 700;">%0</span>
+              </div>
+              <div class="v2-progress-track">
+                <div id="btUploadProgressFill" class="v2-progress-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <div id="btActiveVoiceBar" style="display: none; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(34, 197, 94, 0.07); border: 1px solid rgba(34, 197, 94, 0.3);">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; flex-wrap: wrap;">
+                <strong id="btActiveVoiceInfo" style="font-size: 13px; color: #dcfce7;">Ses hazır</strong>
+                <span id="btActiveDurBadge" class="badge-ok" style="font-size: 11px; padding: 3px 8px;">0.0 sn</span>
+              </div>
+              <audio id="btVoicePlayer" controls style="width: 100%; height: 36px;"></audio>
+            </div>
+
+            <!-- Kayıtlı Base Track Projeleri -->
+            <div style="margin-top: 12px;">
+              <div class="card-sub" style="font-weight: 700; margin-bottom: 4px;">Kayıtlı Base Track Projeleri</div>
+              <div id="btProjectList" class="bt-proj-bar">
+                <span class="card-sub">Henüz proje yok.</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header" style="margin-bottom: 12px;">
+              <div>
+                <div id="btScenesHeading" class="card-title">2. Sese Senkronlu Sahneler</div>
+                <div class="card-sub">Her cümlede hangi infografiğin oynayacağını seç; B-Roll/meme gelecek yerleri koyu doku bırak</div>
+              </div>
+              <span id="btGraphicCountBadge" class="mini-pill" style="margin: 0;">0 sahne</span>
+            </div>
+
+            <div id="btSceneList" class="bt-scene-list">
+              <div class="card-sub" style="padding: 8px 2px;">
+                Yukarıdan bir ses dosyası yüklediğinde cümle bazlı sahne kartları burada otomatik oluşacak.
+              </div>
+            </div>
+
+            <!-- Üretim Kontrolleri -->
+            <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px;">
+              <div class="cf-form-grid-3" style="align-items: end;">
+                <div class="field" style="margin-bottom: 0;">
+                  <label for="btOutputNameInput">Çıktı Dosya Adı (Opsiyonel)</label>
+                  <input id="btOutputNameInput" type="text" placeholder="Örn: bolum_01_basetrack" />
+                </div>
+                <div class="field" style="margin-bottom: 0;">
+                  <label for="btFpsSelect">Kare Hızı (FPS)</label>
+                  <select id="btFpsSelect" class="form-select">
+                    <option value="30" selected>30 FPS (Hızlı & CapCut Standart)</option>
+                    <option value="60">60 FPS (Ultra Akıcı)</option>
+                  </select>
+                </div>
+                <label class="checkbox-label" style="padding-bottom: 8px;">
+                  <input id="btIncludeSfxCheck" type="checkbox" checked />
+                  <span><strong>SFX Göm</strong> (Grafik vuruşları)</span>
+                </label>
+              </div>
+
+              <div class="actions-bar" style="margin-top: 2px;">
+                <span id="btSaveHint" class="card-sub">Değişiklikler üretimde otomatik kaydedilir · Hard cut (sıfır siyah boşluk)</span>
+                <button id="btRenderBtn" class="btn btn-primary" type="button" disabled style="padding: 13px 22px; font-size: 14.5px;">
+                  🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)
+                </button>
+              </div>
+
+              <div id="btProgressCard" class="v2-progress-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                  <strong id="btProgressLabel" style="font-size: 13px; color: var(--amber);">Ana video üretiliyor...</strong>
+                  <span id="btProgressPct" class="card-sub" style="font-weight: 700;">%0</span>
+                </div>
+                <div class="v2-progress-track">
+                  <div id="btProgressFill" class="v2-progress-fill" style="width: 6%;"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- SAĞ SÜTUN: Anlık Ana Video Önizleme & Üretilen Base Track Geçmişi -->
+        <aside class="stack preview-card">
+          <section class="card">
+            <div class="card-header" style="margin-bottom: 12px;">
+              <div>
+                <div class="card-title">Ana Video Önizleme (Base Track)</div>
+                <div id="btPreviewMeta" class="card-sub" style="margin-top: 2px;">Tek parça CapCut ana katmanı burada oynatılır</div>
+              </div>
+              <a id="btDownloadBtn" class="btn btn-primary" href="#" download style="display: none; padding: 8px 15px; font-size: 13px;">
+                ⬇ İndir
+              </a>
+            </div>
+
+            <div class="video-frame-16x9">
+              <video id="btPreviewVideo" controls playsinline style="display: none;"></video>
+              <div id="btEmptyPreview" class="empty-video">
+                Henüz üretilmiş ana video seçilmedi.<br />
+                Sesini yükle, grafiklerini seç ve <strong>Sese Senkronlu Ana Videoyu Üret</strong> butonuna bas.
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header" style="margin-bottom: 10px;">
+              <div>
+                <div class="card-title">
+                  Üretilen Ana Videolar
+                  <span id="btOutputCountBadge" class="mini-pill" style="margin: 0;">0 video</span>
+                </div>
+                <div class="card-sub" style="margin-top: 2px;">CapCut ana timeline katmanına doğrudan sürükle</div>
+              </div>
+              <button id="btRefreshBtn" class="btn" type="button" style="padding: 6px 11px; font-size: 12px;">
+                ↻ Yenile
+              </button>
+            </div>
+
+            <div class="cf-folder-strip">
+              <span id="btFolderPathText">output/base_tracks</span>
+              <button id="btCopyFolderBtn" class="btn" type="button" style="padding: 4px 9px; font-size: 11px;">Kopyala</button>
+            </div>
+
+            <div id="btOutputList" class="cf-clip-list">
+              <div class="card-sub">Henüz ana video üretilmedi.</div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+
+    <!-- Opsiyonel Medya İndirici Çekmecesi (Giphy + Pixabay) -->
+    <div id="v2MediaDrawerBackdrop" class="v2-drawer-backdrop" aria-hidden="true">
+      <div class="v2-drawer" role="dialog" aria-modal="true" aria-labelledby="v2DrawerTitle">
+        <div class="v2-drawer-header">
+          <div>
+            <div id="v2DrawerTitle" class="card-title">Opsiyonel B-Roll / GIF İndirici</div>
+            <div class="card-sub" style="margin-top: 3px;">
+              Tıkladığın klip assets/broll/ veya assets/memes/ klasörüne MP4 olarak iner.
+            </div>
+          </div>
+          <button id="v2DrawerCloseBtn" class="btn" type="button" style="padding: 6px 12px;">✕</button>
+        </div>
+
+        <div class="v2-drawer-body">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+            <div class="studio-tabs">
+              <button id="v2ProviderPixabay" class="studio-tab active" type="button" data-provider="pixabay">
+                Pixabay (B-Roll)
+              </button>
+              <button id="v2ProviderGiphy" class="studio-tab" type="button" data-provider="giphy">
+                Giphy (Meme)
+              </button>
+            </div>
+            <span id="cfMediaTargetHint" class="card-sub">Hedef: assets/broll/</span>
+          </div>
+
+          <div id="v2ApiWarning" class="v2-api-warning"></div>
+
+          <div class="v2-drawer-search">
+            <input id="v2MediaQuery" type="text" placeholder="Örn: highway night, car fire, this is fine..." />
+            <button id="v2MediaSearchBtn" class="btn btn-primary" type="button" style="padding: 10px 18px;">Ara</button>
+          </div>
+
+          <div id="v2MediaGrid" class="v2-media-grid"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
   <script>
     const els = {
       statusPill: document.getElementById('statusPill'),
@@ -1021,6 +3037,7 @@
     let activeEpisodeId = 'episode_01';
     let tracksList = [];
     let progressLineEl = null;
+    let v2ProgressLineEl = null;
 
     function updateScriptStats() {
       const words = els.scriptInput.value.trim().split(/\s+/).filter(Boolean).length;
@@ -1043,7 +3060,17 @@
       els.statusPill.className = 'status-pill';
       if (activeJob) {
         els.statusPill.classList.add('building');
-        els.statusPill.textContent = `İşleniyor: ${activeJob.episodeId}` + (pendingCount ? ` (+${pendingCount} sırada)` : '');
+        const modeSuffix =
+          activeJob.mode === 'v2'
+            ? ` [${(activeJob.lang || 'tr').toUpperCase()}]`
+            : activeJob.mode === 'clip'
+              ? ' [CapCut Klip]'
+              : activeJob.mode === 'basetrack'
+                ? ' [Ana Video]'
+                : '';
+        els.statusPill.textContent =
+          `İşleniyor: ${activeJob.episodeId}${modeSuffix}` +
+          (pendingCount ? ` (+${pendingCount} sırada)` : '');
       } else if (pendingCount > 0) {
         els.statusPill.classList.add('building');
         els.statusPill.textContent = `Sırada: ${pendingCount}`;
@@ -1051,43 +3078,68 @@
         els.statusPill.textContent = 'Hazır';
       }
 
-      els.queueSummaryText.textContent = activeJob
-        ? `Aktif: ${activeJob.episodeId} · Bekleyen: ${pendingCount}`
+      const summaryTxt = activeJob
+        ? `Aktif: ${activeJob.episodeId}${activeJob.mode === 'v2' ? ` (${(activeJob.lang || 'tr').toUpperCase()})` : activeJob.mode === 'clip' ? ' (Klip)' : activeJob.mode === 'basetrack' ? ' (Ana Video)' : ''} · Bekleyen: ${pendingCount}`
         : jobs.length > 0
           ? `${jobs.length} iş geçmişi`
           : 'Boş';
 
-      if (jobs.length === 0) {
-        els.queueItemsBox.innerHTML = '<span class="card-sub">Henüz render işi eklenmedi.</span>';
-        return;
-      }
+      const chipsHtml =
+        jobs.length === 0
+          ? '<span class="card-sub">Henüz render işi eklenmedi.</span>'
+          : [...jobs]
+              .reverse()
+              .slice(0, 8)
+              .map((j) => {
+                const tag =
+                  j.mode === 'v2'
+                    ? `V2 ${(j.lang || 'tr').toUpperCase()} · `
+                    : j.mode === 'clip'
+                      ? 'CapCut · '
+                      : j.mode === 'basetrack'
+                        ? 'BaseTrack · '
+                        : '';
+                return `<span class="queue-chip ${escapeHtml(j.status)}"><strong>${escapeHtml(tag + j.episodeId)}</strong> · ${escapeHtml(j.status)}</span>`;
+              })
+              .join('');
 
-      els.queueItemsBox.innerHTML = [...jobs]
-        .reverse()
-        .slice(0, 8)
-        .map(
-          (j) =>
-            `<span class="queue-chip ${escapeHtml(j.status)}"><strong>${escapeHtml(j.episodeId)}</strong> · ${escapeHtml(j.status)}</span>`
-        )
-        .join('');
+      els.queueSummaryText.textContent = summaryTxt;
+      els.queueItemsBox.innerHTML = chipsHtml;
+
+      const v2Sum = document.getElementById('v2QueueSummaryText');
+      const v2Box = document.getElementById('v2QueueItemsBox');
+      if (v2Sum) v2Sum.textContent = summaryTxt;
+      if (v2Box) v2Box.innerHTML = chipsHtml;
     }
 
     function appendConsoleLine(text, kind = 'log') {
-      if (kind === 'progress') {
-        if (!progressLineEl) {
-          progressLineEl = document.createElement('div');
-          progressLineEl.className = 'console-line progress';
-          els.consoleBox.appendChild(progressLineEl);
+      const writeTo = (box, progRefSetter, progRefGetter) => {
+        if (!box) return;
+        if (kind === 'progress') {
+          let el = progRefGetter();
+          if (!el) {
+            el = document.createElement('div');
+            el.className = 'console-line progress';
+            box.appendChild(el);
+            progRefSetter(el);
+          }
+          el.textContent = text;
+        } else {
+          progRefSetter(null);
+          const div = document.createElement('div');
+          div.className = `console-line ${kind}`;
+          div.textContent = text;
+          box.appendChild(div);
         }
-        progressLineEl.textContent = text;
-      } else {
-        progressLineEl = null;
-        const div = document.createElement('div');
-        div.className = `console-line ${kind}`;
-        div.textContent = text;
-        els.consoleBox.appendChild(div);
-      }
-      els.consoleBox.scrollTop = els.consoleBox.scrollHeight;
+        box.scrollTop = box.scrollHeight;
+      };
+
+      writeTo(els.consoleBox, (v) => (progressLineEl = v), () => progressLineEl);
+      writeTo(
+        document.getElementById('v2ConsoleBox'),
+        (v) => (v2ProgressLineEl = v),
+        () => v2ProgressLineEl
+      );
     }
 
     function populateEpisodeDropdown(episodes, selectedId) {
@@ -1449,17 +3501,40 @@
         const data = JSON.parse(msg.data);
         if (data.type === 'queue_update') {
           renderQueueState(data);
+          updateCfQueueIndicators?.(data);
+          updateBtQueueIndicators?.(data);
         } else if (data.type === 'log' || data.type === 'stderr' || data.type === 'progress') {
           appendConsoleLine(data.text, data.type);
+          updateCfRenderProgress?.(data.text);
+          updateBtRenderProgress?.(data.text);
         } else if (data.type === 'error') {
           appendConsoleLine(data.text, 'error');
+          updateCfRenderProgress?.(data.text, true);
+          updateBtRenderProgress?.(data.text, true);
         } else if (data.type === 'done') {
-          appendConsoleLine(`[Tamamlandı] ${data.episodeId}.mp4 üretildi!`, 'done');
-          const epRes = await fetch('/api/episodes');
-          const epData = await epRes.json();
-          populateEpisodeDropdown(epData.episodes, activeEpisodeId);
-          if (data.episodeId === activeEpisodeId) {
-            loadVideoPreview(true, data.videoUrl, data.videoSize, data.videoModifiedAt, data.episodeId);
+          if (data.mode === 'basetrack') {
+            const fname = data.baseTrack?.fileName || 'ana_video.mp4';
+            appendConsoleLine(`[Ana Video Tamamlandı] ${fname} üretildi!`, 'done');
+            finishBtRenderProgress?.(data.baseTrack);
+            await refreshBaseTracks(null, data.baseTrack?.fileName || null, true);
+          } else if (data.mode === 'clip') {
+            const fname = data.clip?.fileName || 'klip';
+            appendConsoleLine(`[CapCut Klip Tamamlandı] ${fname} üretildi!`, 'done');
+            finishCfRenderProgress?.(data.clip);
+            await refreshCapcutClips(data.clip?.fileName || null, true);
+          } else if (data.mode === 'v2') {
+            appendConsoleLine(
+              `[V2 Tamamlandı] ${data.outputId || data.episodeId}_${data.lang || 'tr'}.mp4 üretildi!`,
+              'done'
+            );
+          } else {
+            appendConsoleLine(`[Tamamlandı] ${data.episodeId}.mp4 üretildi!`, 'done');
+            const epRes = await fetch('/api/episodes');
+            const epData = await epRes.json();
+            populateEpisodeDropdown(epData.episodes, activeEpisodeId);
+            if (data.episodeId === activeEpisodeId) {
+              loadVideoPreview(true, data.videoUrl, data.videoSize, data.videoModifiedAt, data.episodeId);
+            }
           }
         } else if (data.type === 'schedule_update') {
           renderScheduleTable(data.items);
@@ -1538,7 +3613,1971 @@
       els.consoleBox.innerHTML = '';
     });
 
-    init().catch((err) => appendConsoleLine(`[Başlatma Hatası] ${err.message}`, 'error'));
+    // =========================================================================
+    // V2 · CAPCUT İNFOGRAFİK KLİP FABRİKASI KONTROLCÜSÜ (Vanilla JS)
+    // =========================================================================
+    const cfEls = {
+      tabBtnV1: document.getElementById('tabBtnV1'),
+      tabBtnV2: document.getElementById('tabBtnV2'),
+      v1View: document.getElementById('v1StudioView'),
+      v2View: document.getElementById('v2StudioView'),
+      v1EpisodeBar: document.getElementById('v1EpisodeBar'),
+      v2EpisodeBar: document.getElementById('v2EpisodeBar'),
+      cfOpenMediaFinderBtn: document.getElementById('cfOpenMediaFinderBtn'),
+
+      // Left Column: Template Builder & Render Controls
+      cfTemplateGrid: document.getElementById('cfTemplateGrid'),
+      cfDynamicForm: document.getElementById('cfDynamicForm'),
+      cfClipNameInput: document.getElementById('cfClipNameInput'),
+      cfDurationRange: document.getElementById('cfDurationRange'),
+      cfDurationValue: document.getElementById('cfDurationValue'),
+      cfFpsSelect: document.getElementById('cfFpsSelect'),
+      cfFormatGrid: document.getElementById('cfFormatGrid'),
+      cfIncludeSfxCheck: document.getElementById('cfIncludeSfxCheck'),
+      cfRenderBtn: document.getElementById('cfRenderBtn'),
+      cfProgressCard: document.getElementById('cfProgressCard'),
+      cfProgressLabel: document.getElementById('cfProgressLabel'),
+      cfProgressPct: document.getElementById('cfProgressPct'),
+      cfProgressFill: document.getElementById('cfProgressFill'),
+
+      // Right Column: Live Preview & Clip History
+      cfPreviewMeta: document.getElementById('cfPreviewMeta'),
+      cfDownloadBtn: document.getElementById('cfDownloadBtn'),
+      cfPreviewFrame: document.getElementById('cfPreviewFrame'),
+      cfOverlayBadge: document.getElementById('cfOverlayBadge'),
+      cfPreviewVideo: document.getElementById('cfPreviewVideo'),
+      cfPreviewImg: document.getElementById('cfPreviewImg'),
+      cfEmptyPreview: document.getElementById('cfEmptyPreview'),
+      cfClipCountBadge: document.getElementById('cfClipCountBadge'),
+      cfRefreshClipsBtn: document.getElementById('cfRefreshClipsBtn'),
+      cfFolderPathText: document.getElementById('cfFolderPathText'),
+      cfCopyFolderBtn: document.getElementById('cfCopyFolderBtn'),
+      cfClipList: document.getElementById('cfClipList'),
+
+      // Dev Accordion
+      v2DevSummaryHint: document.getElementById('v2DevSummaryHint'),
+      v2ClearLogBtn: document.getElementById('v2ClearLogBtn'),
+      v2ConsoleBox: document.getElementById('v2ConsoleBox'),
+
+      // Optional B-Roll / GIF Downloader Drawer
+      v2MediaDrawerBackdrop: document.getElementById('v2MediaDrawerBackdrop'),
+      v2DrawerCloseBtn: document.getElementById('v2DrawerCloseBtn'),
+      v2ProviderPixabay: document.getElementById('v2ProviderPixabay'),
+      v2ProviderGiphy: document.getElementById('v2ProviderGiphy'),
+      cfMediaTargetHint: document.getElementById('cfMediaTargetHint'),
+      v2ApiWarning: document.getElementById('v2ApiWarning'),
+      v2MediaQuery: document.getElementById('v2MediaQuery'),
+      v2MediaSearchBtn: document.getElementById('v2MediaSearchBtn'),
+      v2MediaGrid: document.getElementById('v2MediaGrid'),
+    };
+
+    const CF_TEMPLATE_LABELS = {
+      rolling_counter: 'Sayaç',
+      timeline_strip: 'Zaman Çizelgesi',
+      brand_vs: 'Marka VS',
+      brand_comparison: 'Marka VS',
+      headline_card: 'Kanıt Kartı',
+      bar_chart: 'Bar Grafik',
+    };
+
+    const CF_FORMAT_BADGES = {
+      mp4_full: { label: 'MP4', cls: 'mp4' },
+      capcut_overlay: { label: 'ProRes 4444 .MOV', cls: 'mov' },
+      chroma_green: { label: 'Chroma .MP4', cls: 'chroma' },
+    };
+
+    let cfActiveTemplate = 'rolling_counter';
+    let cfActiveFormat = 'mp4_full';
+    let cfAvailableLogos = ['bmw', 'ford', 'toyota'];
+    let cfClips = [];
+    let cfSelectedFileName = null;
+    let cfFolderPath = 'output/capcut_clips';
+    let cfIsRendering = false;
+    let cfMediaProvider = 'pixabay';
+    let cfMediaApiStatus = { giphyConfigured: false, pixabayConfigured: false };
+
+    // Dynamic list state for timeline_strip and bar_chart
+    let cfTimelineNodes = [
+      { year: '2018', value: '8.2M', label: 'BASELINE', critical: false },
+      { year: '2022', value: '14.5M', label: 'ESCALATION', critical: false },
+      { year: '2026', value: '32.0M', label: 'CRISIS PEAK', critical: true },
+    ];
+
+    let cfBarRows = [
+      { label: 'BMW', value: 34.5, highlight: true },
+      { label: 'FORD', value: 26.0, highlight: false },
+      { label: 'TOYOTA', value: 19.5, highlight: false },
+      { label: 'OTHER', value: 20.0, highlight: false },
+    ];
+
+    function switchStudioTab(mode) {
+      const isV2 = mode === 'v2';
+      cfEls.tabBtnV1.classList.toggle('active', !isV2);
+      cfEls.tabBtnV2.classList.toggle('active', isV2);
+      cfEls.v1View.classList.toggle('v1-hidden', isV2);
+      cfEls.v2View.classList.toggle('active', isV2);
+      cfEls.v1EpisodeBar.classList.toggle('v1-hidden', isV2);
+      cfEls.v2EpisodeBar.classList.toggle('v1-hidden', !isV2);
+      try {
+        localStorage.setItem('td_active_studio', isV2 ? 'v2' : 'v1');
+      } catch {}
+      if (isV2) {
+        refreshCapcutClips(cfSelectedFileName).catch((e) =>
+          appendConsoleLine(`[CapCut Klip Hatası] ${e.message}`, 'error')
+        );
+      }
+    }
+
+    function buildLogoOptionsHtml(selectedId) {
+      const normalized = String(selectedId || '').toLowerCase();
+      const opts = ['<option value="">(Logo Yok)</option>'];
+      for (const logo of cfAvailableLogos) {
+        const sel = logo === normalized ? 'selected' : '';
+        opts.push(`<option value="${escapeHtml(logo)}" ${sel}>${escapeHtml(logo.toUpperCase())}</option>`);
+      }
+      return opts.join('');
+    }
+
+    function buildRoughOptionsHtml(selectedVal = 'circle') {
+      return `
+        <option value="circle" ${selectedVal === 'circle' ? 'selected' : ''}>El Çizimi Kırmızı Daire (Rough.js)</option>
+        <option value="both" ${selectedVal === 'both' ? 'selected' : ''}>Daire + El Çizimi Ok</option>
+        <option value="arrow" ${selectedVal === 'arrow' ? 'selected' : ''}>Sadece El Çizimi Ok</option>
+        <option value="none" ${selectedVal === 'none' ? 'selected' : ''}>Vurgu Yok</option>
+      `;
+    }
+
+    function renderTimelineNodesList() {
+      const box = document.getElementById('cfTimelineNodesList');
+      if (!box) return;
+      box.innerHTML = cfTimelineNodes
+        .map(
+          (n, idx) => `
+            <div class="cf-node-row" data-node-idx="${idx}">
+              <input type="text" class="cf-tn-year" value="${escapeHtml(n.year)}" placeholder="Yıl (2026)" />
+              <input type="text" class="cf-tn-val" value="${escapeHtml(n.value)}" placeholder="Veri (32.0M)" />
+              <input type="text" class="cf-tn-lbl" value="${escapeHtml(n.label)}" placeholder="Etiket (PEAK)" />
+              <label class="checkbox-label" style="font-size:12px;gap:6px;white-space:nowrap;">
+                <input type="checkbox" class="cf-tn-crit" ${n.critical ? 'checked' : ''} />
+                <span style="color:#fca5a5;">Kritik</span>
+              </label>
+              <button type="button" class="btn cf-del-node-btn" data-del-node="${idx}" style="padding:6px 9px;font-size:12px;" ${cfTimelineNodes.length <= 2 ? 'disabled' : ''}>✕</button>
+            </div>
+          `
+        )
+        .join('');
+    }
+
+    function syncTimelineNodesFromDom() {
+      const rows = document.querySelectorAll('#cfTimelineNodesList .cf-node-row');
+      if (!rows.length) return;
+      cfTimelineNodes = Array.from(rows).map((r) => ({
+        year: r.querySelector('.cf-tn-year')?.value.trim() || '',
+        value: r.querySelector('.cf-tn-val')?.value.trim() || '',
+        label: r.querySelector('.cf-tn-lbl')?.value.trim() || '',
+        critical: Boolean(r.querySelector('.cf-tn-crit')?.checked),
+      }));
+    }
+
+    function renderBarRowsList() {
+      const box = document.getElementById('cfBarRowsList');
+      if (!box) return;
+      box.innerHTML = cfBarRows
+        .map(
+          (b, idx) => `
+            <div class="cf-node-row" data-bar-idx="${idx}" style="grid-template-columns: 1.4fr 1fr auto auto;">
+              <input type="text" class="cf-bar-lbl" value="${escapeHtml(b.label)}" placeholder="Etiket (BMW)" />
+              <input type="number" step="0.5" class="cf-bar-val" value="${escapeHtml(b.value)}" placeholder="%" />
+              <label class="checkbox-label" style="font-size:12px;gap:6px;white-space:nowrap;">
+                <input type="checkbox" class="cf-bar-hl" ${b.highlight ? 'checked' : ''} />
+                <span style="color:var(--amber);">Vurgula</span>
+              </label>
+              <button type="button" class="btn cf-del-bar-btn" data-del-bar="${idx}" style="padding:6px 9px;font-size:12px;" ${cfBarRows.length <= 2 ? 'disabled' : ''}>✕</button>
+            </div>
+          `
+        )
+        .join('');
+    }
+
+    function syncBarRowsFromDom() {
+      const rows = document.querySelectorAll('#cfBarRowsList .cf-node-row');
+      if (!rows.length) return;
+      cfBarRows = Array.from(rows).map((r) => ({
+        label: r.querySelector('.cf-bar-lbl')?.value.trim() || '',
+        value: Number(r.querySelector('.cf-bar-val')?.value) || 0,
+        highlight: Boolean(r.querySelector('.cf-bar-hl')?.checked),
+      }));
+    }
+
+    function renderDynamicTemplateForm(template) {
+      cfActiveTemplate = template;
+      cfEls.cfTemplateGrid.querySelectorAll('.cf-tpl-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.template === template);
+      });
+
+      if (template === 'rolling_counter') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfRcStart">Başlangıç Sayısı</label>
+              <input id="cfRcStart" type="number" value="0" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfRcEnd">Hedef Sayı</label>
+              <input id="cfRcEnd" type="number" value="32000000" />
+            </div>
+          </div>
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfRcPrefix">Ön Ek (Opsiyonel)</label>
+              <input id="cfRcPrefix" type="text" placeholder="Örn: $" value="" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfRcSuffix">Son Ek (Opsiyonel)</label>
+              <input id="cfRcSuffix" type="text" placeholder="Örn: +, %, M" value="" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfRcBadge">Üst Rozet (Opsiyonel)</label>
+              <input id="cfRcBadge" type="text" placeholder="Örn: 2026 RECALLS" value="" />
+            </div>
+          </div>
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfRcAccent">Vurgu Rengi</label>
+              <select id="cfRcAccent" class="form-select">
+                <option value="#E5A93C" selected>Kehribar (#E5A93C)</option>
+                <option value="#D93829">Kiremit Kırmızısı (#D93829)</option>
+                <option value="#F2EFE9">Sıcak Kağıt (#F2EFE9)</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfRcIcon">Alt İkon</label>
+              <select id="cfRcIcon" class="form-select">
+                <option value="car_alert" selected>Araç + Uyarı Üçgeni</option>
+                <option value="none">İkonsuz (Sadece Sayaç)</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfRcRough">Rough.js El Çizimi</label>
+              <select id="cfRcRough" class="form-select">${buildRoughOptionsHtml('circle')}</select>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'timeline_strip') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfTlTitle">Üst Dönem Başlığı</label>
+              <input id="cfTlTitle" type="text" value="2018 — 2026" placeholder="Örn: 2018 — 2026" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfTlRough">Kritik Yıl El Çizimi</label>
+              <select id="cfTlRough" class="form-select">${buildRoughOptionsHtml('circle')}</select>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <label style="margin:0;">Zaman Düğümleri (Yıl · Veri · Etiket)</label>
+              <button id="cfAddNodeBtn" type="button" class="btn" style="padding:5px 10px;font-size:12px;">+ Yıl Ekle</button>
+            </div>
+            <div id="cfTimelineNodesList" class="cf-node-list"></div>
+          </div>
+        `;
+        renderTimelineNodesList();
+        return;
+      }
+
+      if (template === 'brand_vs') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfVsTitle">Üst Başlık (Opsiyonel)</label>
+              <input id="cfVsTitle" type="text" value="RECALL COMPARISON" placeholder="Örn: RECALL COMPARISON" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfVsRough">El Çizimi Vurgu (Sol Kart)</label>
+              <select id="cfVsRough" class="form-select">${buildRoughOptionsHtml('circle')}</select>
+            </div>
+          </div>
+          <div class="cf-form-grid">
+            <div style="padding:12px;border-radius:10px;background:rgba(217,56,41,0.06);border:1px solid rgba(217,56,41,0.22);display:flex;flex-direction:column;gap:8px;">
+              <strong style="font-size:12.5px;color:#fca5a5;">SOL MARKA KARTI</strong>
+              <div class="cf-form-grid" style="gap:8px;">
+                <select id="cfVsLeftLogo" class="form-select">${buildLogoOptionsHtml('bmw')}</select>
+                <input id="cfVsLeftBrand" type="text" value="BMW" placeholder="Marka Adı" />
+              </div>
+              <input id="cfVsLeftLabel" type="text" value="RECALLED UNITS" placeholder="Metrik Etiketi" />
+              <div class="cf-form-grid" style="gap:8px;">
+                <input id="cfVsLeftVal" type="text" value="1.5M" placeholder="Değer (1.5M)" />
+                <input id="cfVsLeftPct" type="number" min="5" max="100" value="84" placeholder="Bar %" />
+              </div>
+            </div>
+            <div style="padding:12px;border-radius:10px;background:rgba(229,169,60,0.06);border:1px solid rgba(229,169,60,0.22);display:flex;flex-direction:column;gap:8px;">
+              <strong style="font-size:12.5px;color:var(--amber);">SAĞ MARKA KARTI</strong>
+              <div class="cf-form-grid" style="gap:8px;">
+                <select id="cfVsRightLogo" class="form-select">${buildLogoOptionsHtml('toyota')}</select>
+                <input id="cfVsRightBrand" type="text" value="TOYOTA" placeholder="Marka Adı" />
+              </div>
+              <input id="cfVsRightLabel" type="text" value="RECALLED UNITS" placeholder="Metrik Etiketi" />
+              <div class="cf-form-grid" style="gap:8px;">
+                <input id="cfVsRightVal" type="text" value="420K" placeholder="Değer (420K)" />
+                <input id="cfVsRightPct" type="number" min="5" max="100" value="34" placeholder="Bar %" />
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'headline_card') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfHcSource">Kaynak / Belge Üst Başlık</label>
+              <input id="cfHcSource" type="text" value="NHTSA · OFFICIAL BULLETIN" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfHcDate">Tarih / Yıl</label>
+              <input id="cfHcDate" type="text" value="2026" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfHcBadge">Kırmızı Etiket</label>
+              <input id="cfHcBadge" type="text" value="URGENT" />
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfHcHeadline">Manşet Metni</label>
+            <input id="cfHcHeadline" type="text" value="32 Million Vehicles Recalled Over Critical Fire Risk" />
+          </div>
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfHcHighlight">Sarı Fosforlu Kalemle Çizilecek Kısım</label>
+              <input id="cfHcHighlight" type="text" value="Critical Fire Risk" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfHcRough">Rough.js El Çizimi</label>
+              <select id="cfHcRough" class="form-select">${buildRoughOptionsHtml('circle')}</select>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfHcExcerpt">Alt Alıntı (Opsiyonel)</label>
+            <input id="cfHcExcerpt" type="text" value="Owners advised to park outdoors until dealer inspection is completed." />
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'bar_chart') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfBcTitle">Grafik Başlığı</label>
+              <input id="cfBcTitle" type="text" value="GLOBAL RECALL SHARE" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfBcRough">Vurgulu Sütun El Çizimi</label>
+              <select id="cfBcRough" class="form-select">${buildRoughOptionsHtml('circle')}</select>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <label style="margin:0;">Veri Sütunları (Etiket · Yüzde %)</label>
+              <button id="cfAddBarBtn" type="button" class="btn" style="padding:5px 10px;font-size:12px;">+ Sütun Ekle</button>
+            </div>
+            <div id="cfBarRowsList" class="cf-node-list"></div>
+          </div>
+        `;
+        renderBarRowsList();
+      }
+    }
+
+    function buildRoughProp(val) {
+      if (!val || val === 'none') return false;
+      return { type: val, color: '#D93829', arrowFrom: 'top_left' };
+    }
+
+    function collectTemplateProps() {
+      if (cfActiveTemplate === 'rolling_counter') {
+        const iconChoice = document.getElementById('cfRcIcon')?.value || 'car_alert';
+        const roughChoice = document.getElementById('cfRcRough')?.value || 'circle';
+        const badge = document.getElementById('cfRcBadge')?.value.trim() || '';
+        return {
+          startValue: Number(document.getElementById('cfRcStart')?.value) || 0,
+          endValue: Number(document.getElementById('cfRcEnd')?.value) || 32000000,
+          prefix: document.getElementById('cfRcPrefix')?.value || '',
+          suffix: document.getElementById('cfRcSuffix')?.value || '',
+          topBadge: badge || undefined,
+          accentColor: document.getElementById('cfRcAccent')?.value || '#E5A93C',
+          icon: iconChoice === 'car_alert' ? 'car_alert' : undefined,
+          zeroText: iconChoice === 'car_alert',
+          roughEmphasis: buildRoughProp(roughChoice) || undefined,
+        };
+      }
+
+      if (cfActiveTemplate === 'timeline_strip') {
+        syncTimelineNodesFromDom();
+        const roughChoice = document.getElementById('cfTlRough')?.value || 'circle';
+        return {
+          title: document.getElementById('cfTlTitle')?.value.trim() || '2018 — 2026',
+          nodes: cfTimelineNodes.filter((n) => n.year || n.value),
+          roughEmphasis: buildRoughProp(roughChoice),
+        };
+      }
+
+      if (cfActiveTemplate === 'brand_vs') {
+        const roughChoice = document.getElementById('cfVsRough')?.value || 'circle';
+        return {
+          title: document.getElementById('cfVsTitle')?.value.trim() || '',
+          left: {
+            logo: document.getElementById('cfVsLeftLogo')?.value || '',
+            brand: document.getElementById('cfVsLeftBrand')?.value.trim() || 'BMW',
+            metricLabel: document.getElementById('cfVsLeftLabel')?.value.trim() || 'RECALLED UNITS',
+            metricValue: document.getElementById('cfVsLeftVal')?.value.trim() || '1.5M',
+            barPercent: Number(document.getElementById('cfVsLeftPct')?.value) || 84,
+            color: '#D93829',
+            roughEmphasis: buildRoughProp(roughChoice) || undefined,
+          },
+          right: {
+            logo: document.getElementById('cfVsRightLogo')?.value || '',
+            brand: document.getElementById('cfVsRightBrand')?.value.trim() || 'TOYOTA',
+            metricLabel: document.getElementById('cfVsRightLabel')?.value.trim() || 'RECALLED UNITS',
+            metricValue: document.getElementById('cfVsRightVal')?.value.trim() || '420K',
+            barPercent: Number(document.getElementById('cfVsRightPct')?.value) || 34,
+            color: '#E5A93C',
+          },
+        };
+      }
+
+      if (cfActiveTemplate === 'headline_card') {
+        const roughChoice = document.getElementById('cfHcRough')?.value || 'circle';
+        return {
+          source: document.getElementById('cfHcSource')?.value.trim() || 'DOCUMENT · ARCHIVE',
+          date: document.getElementById('cfHcDate')?.value.trim() || '2026',
+          badge: document.getElementById('cfHcBadge')?.value.trim() || '',
+          headline: document.getElementById('cfHcHeadline')?.value.trim() || '',
+          highlightText: document.getElementById('cfHcHighlight')?.value.trim() || '',
+          excerpt: document.getElementById('cfHcExcerpt')?.value.trim() || '',
+          roughEmphasis: buildRoughProp(roughChoice) || undefined,
+        };
+      }
+
+      if (cfActiveTemplate === 'bar_chart') {
+        syncBarRowsFromDom();
+        const roughChoice = document.getElementById('cfBcRough')?.value || 'circle';
+        return {
+          title: document.getElementById('cfBcTitle')?.value.trim() || 'GLOBAL RECALL SHARE',
+          bars: cfBarRows.filter((b) => b.label),
+          roughEmphasis: buildRoughProp(roughChoice) || undefined,
+        };
+      }
+
+      return {};
+    }
+
+    function showClipPreview(clip, forceReload = false) {
+      if (!clip) {
+        cfSelectedFileName = null;
+        cfEls.cfPreviewMeta.textContent = 'Sol taraftan bir şablon seçip üretin';
+        cfEls.cfDownloadBtn.style.display = 'none';
+        cfEls.cfPreviewFrame.classList.remove('cf-checkerboard');
+        cfEls.cfOverlayBadge.classList.remove('show');
+        cfEls.cfPreviewVideo.pause();
+        cfEls.cfPreviewVideo.removeAttribute('src');
+        cfEls.cfPreviewVideo.style.display = 'none';
+        cfEls.cfPreviewImg.classList.remove('show');
+        cfEls.cfEmptyPreview.style.display = 'block';
+        return;
+      }
+
+      cfSelectedFileName = clip.fileName;
+      const isMov = clip.format === 'capcut_overlay' || /.mov$/i.test(clip.fileName);
+      const tplLabel = CF_TEMPLATE_LABELS[clip.template] || clip.template;
+      const fmtMeta = CF_FORMAT_BADGES[clip.format] || { label: isMov ? 'MOV' : 'MP4' };
+      const sfxTxt = clip.includeSfx ? ' · SFX Gömülü' : ' · Sessiz';
+      const durTxt = clip.durationSec ? `${clip.durationSec} sn` : '';
+      cfEls.cfPreviewMeta.textContent = `${tplLabel} · ${fmtMeta.label} · ${durTxt} · ${clip.fps || 30} FPS${sfxTxt} · ${formatBytes(clip.size)}`;
+
+      cfEls.cfDownloadBtn.style.display = 'inline-flex';
+      cfEls.cfDownloadBtn.href = clip.fileUrl;
+      cfEls.cfDownloadBtn.download = clip.fileName;
+      cfEls.cfEmptyPreview.style.display = 'none';
+
+      const bust = forceReload ? Date.now() : encodeURIComponent(clip.createdAt || '');
+      if (isMov) {
+        // ProRes 4444 .mov is transparent: preview crisp alpha PNG over CSS checkerboard
+        cfEls.cfPreviewVideo.pause();
+        cfEls.cfPreviewVideo.removeAttribute('src');
+        cfEls.cfPreviewVideo.style.display = 'none';
+        cfEls.cfPreviewFrame.classList.add('cf-checkerboard');
+        cfEls.cfOverlayBadge.classList.add('show');
+        if (clip.previewUrl) {
+          cfEls.cfPreviewImg.src = `${clip.previewUrl}?t=${bust}`;
+          cfEls.cfPreviewImg.classList.add('show');
+        }
+      } else {
+        cfEls.cfPreviewFrame.classList.remove('cf-checkerboard');
+        cfEls.cfOverlayBadge.classList.remove('show');
+        cfEls.cfPreviewImg.classList.remove('show');
+        cfEls.cfPreviewVideo.style.display = 'block';
+        const nextUrl = `${clip.fileUrl}?t=${bust}`;
+        if (forceReload || !cfEls.cfPreviewVideo.src.includes(clip.fileUrl)) {
+          cfEls.cfPreviewVideo.src = nextUrl;
+          cfEls.cfPreviewVideo.load();
+          cfEls.cfPreviewVideo.play().catch(() => {});
+        }
+      }
+
+      // Update active selection in list
+      cfEls.cfClipList.querySelectorAll('.cf-clip-item').forEach((el) => {
+        el.classList.toggle('active', el.dataset.file === clip.fileName);
+      });
+    }
+
+    function renderCapcutClipList() {
+      cfEls.cfClipCountBadge.textContent = `${cfClips.length} klip`;
+      cfEls.cfFolderPathText.textContent = cfFolderPath;
+
+      if (cfClips.length === 0) {
+        cfEls.cfClipList.innerHTML =
+          '<div class="card-sub" style="padding:10px 2px;">Henüz CapCut klibi üretilmedi. Sol taraftan bir şablon seçip <strong>✨ Klibi Üret</strong> butonuna bas.</div>';
+        return;
+      }
+
+      cfEls.cfClipList.innerHTML = cfClips
+        .map((c) => {
+          const isSel = c.fileName === cfSelectedFileName;
+          const isMov = c.format === 'capcut_overlay' || /.mov$/i.test(c.fileName);
+          const fmt = CF_FORMAT_BADGES[c.format] || { label: isMov ? 'MOV' : 'MP4', cls: isMov ? 'mov' : 'mp4' };
+          const tpl = CF_TEMPLATE_LABELS[c.template] || c.template;
+          const thumbHtml = c.previewUrl
+            ? `<img src="${escapeHtml(c.previewUrl)}?t=${encodeURIComponent(c.createdAt || '')}" alt="" />`
+            : '<span class="card-sub">16:9</span>';
+          const sfxPill = c.includeSfx ? '<span class="cf-badge sfx">🔊 SFX</span>' : '';
+          return `
+            <div class="cf-clip-item ${isSel ? 'active' : ''}" data-file="${escapeHtml(c.fileName)}">
+              <div class="cf-clip-thumb ${isMov ? 'checker' : ''}">${thumbHtml}</div>
+              <div class="cf-clip-info">
+                <div class="cf-clip-name" title="${escapeHtml(c.fileName)}">${escapeHtml(c.fileName)}</div>
+                <div class="cf-clip-meta">
+                  <span class="cf-badge ${fmt.cls}">${fmt.label}</span>
+                  <span>${escapeHtml(tpl)}</span>
+                  <span>${c.durationSec || '?'}s</span>
+                  <span>${formatBytes(c.size)}</span>
+                  ${sfxPill}
+                </div>
+              </div>
+              <div class="cf-clip-actions">
+                <a class="btn" href="${escapeHtml(c.fileUrl)}" download="${escapeHtml(c.fileName)}" title="İndir" style="padding:6px 9px;font-size:12px;" onclick="event.stopPropagation()">⬇</a>
+                <button class="btn cf-del-clip-btn" type="button" data-del-file="${escapeHtml(c.fileName)}" title="Sil" style="padding:6px 9px;font-size:12px;color:#fca5a5;">🗑</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    async function refreshCapcutClips(preferredFileName = null, forcePreviewReload = false) {
+      const res = await fetch('/api/v2/clips');
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Klip listesi alınamadı.');
+
+      cfClips = data.clips || [];
+      cfFolderPath = data.folderPath || 'output/capcut_clips';
+      if (Array.isArray(data.logos) && data.logos.length > 0) {
+        const logosChanged = data.logos.join(',') !== cfAvailableLogos.join(',');
+        cfAvailableLogos = data.logos;
+        if (logosChanged && cfActiveTemplate === 'brand_vs') {
+          renderDynamicTemplateForm('brand_vs');
+        }
+      }
+      cfMediaApiStatus = data.mediaApiStatus || cfMediaApiStatus;
+      updateCfMediaProviderUI();
+      if (data.queueState) {
+        renderQueueState(data.queueState);
+        updateCfQueueIndicators(data.queueState);
+      }
+
+      renderCapcutClipList();
+
+      const chosen =
+        (preferredFileName && cfClips.find((c) => c.fileName === preferredFileName)) ||
+        (cfSelectedFileName && cfClips.find((c) => c.fileName === cfSelectedFileName)) ||
+        cfClips[0] ||
+        null;
+      showClipPreview(chosen, forcePreviewReload);
+    }
+
+    async function triggerCapcutClipRender() {
+      if (cfIsRendering) return;
+      const props = collectTemplateProps();
+      const durationSec = Number(cfEls.cfDurationRange.value) || 4.5;
+      const fps = Number(cfEls.cfFpsSelect.value) === 60 ? 60 : 30;
+      const includeSfx = Boolean(cfEls.cfIncludeSfxCheck.checked);
+      const clipName = cfEls.cfClipNameInput.value.trim();
+
+      cfIsRendering = true;
+      cfEls.cfRenderBtn.disabled = true;
+      cfEls.cfRenderBtn.textContent = 'Üretiliyor...';
+      cfEls.cfProgressCard.classList.add('show');
+      cfEls.cfProgressLabel.textContent = 'Klip üretim sırasına alındı...';
+      cfEls.cfProgressPct.textContent = '%5';
+      cfEls.cfProgressFill.style.width = '5%';
+
+      try {
+        const res = await fetch('/api/v2/clips/render', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            template: cfActiveTemplate,
+            props,
+            durationSec,
+            fps,
+            format: cfActiveFormat,
+            includeSfx,
+            clipName,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Klip üretimi başlatılamadı.');
+        }
+        if (data.queueState) renderQueueState(data.queueState);
+      } catch (err) {
+        cfIsRendering = false;
+        cfEls.cfRenderBtn.disabled = false;
+        cfEls.cfRenderBtn.textContent = '✨ Klibi Üret';
+        cfEls.cfProgressCard.classList.remove('show');
+        appendConsoleLine(`[CapCut Klip Hatası] ${err.message}`, 'error');
+        window.alert(`Klip üretilemedi: ${err.message}`);
+      }
+    }
+
+    async function deleteCapcutClip(fileName) {
+      if (!window.confirm(`"${fileName}" klibini silmek istediğine emin misin?`)) return;
+      try {
+        const res = await fetch(`/api/v2/clips/${encodeURIComponent(fileName)}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Klip silinemedi.');
+        if (cfSelectedFileName === fileName) cfSelectedFileName = null;
+        await refreshCapcutClips();
+      } catch (err) {
+        appendConsoleLine(`[Klip Silme Hatası] ${err.message}`, 'error');
+      }
+    }
+
+    function updateCfQueueIndicators(q) {
+      const activeClipJob = (q?.jobs || []).find((j) => j.status === 'PROCESSING' && j.mode === 'clip');
+      if (activeClipJob) {
+        cfIsRendering = true;
+        cfEls.cfRenderBtn.disabled = true;
+        cfEls.cfRenderBtn.textContent = 'Üretiliyor...';
+        cfEls.cfProgressCard.classList.add('show');
+        cfEls.v2DevSummaryHint.textContent = `Aktif üretim: ${activeClipJob.title || activeClipJob.episodeId}`;
+      } else {
+        cfIsRendering = false;
+        cfEls.cfRenderBtn.disabled = false;
+        cfEls.cfRenderBtn.textContent = '✨ Klibi Üret';
+        cfEls.v2DevSummaryHint.textContent = 'FIFO Concurrency: 1';
+      }
+    }
+
+    function updateCfRenderProgress(text, isError = false) {
+      if (!text) return;
+      if (isError && (text.includes('CapCut') || text.includes('Klip') || text.includes('render-clip'))) {
+        cfIsRendering = false;
+        cfEls.cfRenderBtn.disabled = false;
+        cfEls.cfRenderBtn.textContent = '✨ Klibi Üret';
+        cfEls.cfProgressLabel.textContent = 'Üretim sırasında hata oluştu (Geliştirici loglarına bakın)';
+        cfEls.cfProgressPct.textContent = 'Hata';
+        return;
+      }
+      if (text.includes('[CapCut Klip]')) {
+        cfEls.cfProgressCard.classList.add('show');
+        const pctMatch = text.match(/(\d{1,3})%/);
+        if (pctMatch) {
+          const pct = Math.min(99, Math.max(8, Number(pctMatch[1])));
+          cfEls.cfProgressFill.style.width = `${pct}%`;
+          cfEls.cfProgressPct.textContent = `%${pct}`;
+          cfEls.cfProgressLabel.textContent = 'Kareler çiziliyor ve kodlanıyor...';
+        } else if (text.includes('SFX')) {
+          cfEls.cfProgressFill.style.width = '94%';
+          cfEls.cfProgressPct.textContent = '%94';
+          cfEls.cfProgressLabel.textContent = 'Vuruşa senkron SFX miksleniyor...';
+        }
+      }
+    }
+
+    function finishCfRenderProgress(clip) {
+      cfIsRendering = false;
+      cfEls.cfRenderBtn.disabled = false;
+      cfEls.cfRenderBtn.textContent = '✨ Klibi Üret';
+      cfEls.cfProgressLabel.textContent = `✓ ${clip?.fileName || 'Klip'} hazır!`;
+      cfEls.cfProgressPct.textContent = '%100';
+      cfEls.cfProgressFill.style.width = '100%';
+      setTimeout(() => {
+        cfEls.cfProgressCard.classList.remove('show');
+      }, 2600);
+    }
+
+    // --- Optional B-Roll / GIF Downloader Drawer (Pixabay + Giphy) ---
+    function updateCfMediaProviderUI() {
+      const isGiphy = cfMediaProvider === 'giphy';
+      cfEls.v2ProviderGiphy.classList.toggle('active', isGiphy);
+      cfEls.v2ProviderPixabay.classList.toggle('active', !isGiphy);
+      cfEls.cfMediaTargetHint.textContent = isGiphy ? 'Hedef: assets/memes/' : 'Hedef: assets/broll/';
+      cfEls.v2MediaQuery.placeholder = isGiphy
+        ? 'Giphy meme ara (örn: this is fine, shocked, fire)...'
+        : 'Pixabay B-roll ara (örn: highway night, car engine, garage)...';
+
+      const configured = isGiphy ? cfMediaApiStatus.giphyConfigured : cfMediaApiStatus.pixabayConfigured;
+      if (!configured) {
+        cfEls.v2ApiWarning.textContent = isGiphy
+          ? '⚠️ GIPHY_API_KEY .env dosyasında tanımlı değil.'
+          : '⚠️ PIXABAY_API_KEY .env dosyasında tanımlı değil.';
+        cfEls.v2ApiWarning.classList.add('show');
+      } else {
+        cfEls.v2ApiWarning.classList.remove('show');
+      }
+    }
+
+    function openCfMediaDrawer() {
+      updateCfMediaProviderUI();
+      cfEls.v2MediaDrawerBackdrop.classList.add('open');
+      cfEls.v2MediaDrawerBackdrop.setAttribute('aria-hidden', 'false');
+      cfEls.v2MediaQuery.focus();
+    }
+
+    function closeCfMediaDrawer() {
+      cfEls.v2MediaDrawerBackdrop.classList.remove('open');
+      cfEls.v2MediaDrawerBackdrop.setAttribute('aria-hidden', 'true');
+    }
+
+    async function searchCfMedia() {
+      const q = cfEls.v2MediaQuery.value.trim();
+      if (!q) return;
+
+      cfEls.v2MediaSearchBtn.disabled = true;
+      cfEls.v2MediaSearchBtn.textContent = 'Aranıyor...';
+      cfEls.v2MediaGrid.innerHTML =
+        '<div class="card-sub" style="grid-column: 1 / -1;">Klipler getiriliyor...</div>';
+
+      try {
+        const res = await fetch(
+          `/api/v2/media/search?provider=${encodeURIComponent(cfMediaProvider)}&q=${encodeURIComponent(q)}&limit=12`
+        );
+        const data = await res.json();
+        if (data.warning) {
+          cfEls.v2ApiWarning.textContent = `⚠️ ${data.warning}`;
+          cfEls.v2ApiWarning.classList.add('show');
+          cfEls.v2MediaGrid.innerHTML = '';
+          return;
+        }
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Arama başarısız.');
+
+        const items = data.items || [];
+        if (items.length === 0) {
+          cfEls.v2MediaGrid.innerHTML =
+            '<div class="card-sub" style="grid-column: 1 / -1;">Sonuç bulunamadı.</div>';
+          return;
+        }
+
+        cfEls.v2MediaGrid.innerHTML = items
+          .map(
+            (item) => `
+            <div
+              class="v2-media-card"
+              data-url="${escapeHtml(item.downloadUrl)}"
+              data-target="${escapeHtml(item.target)}"
+              data-filename="${escapeHtml(item.suggestedFilename)}"
+            >
+              <div class="v2-card-overlay">
+                <span class="v2-spinner"></span>
+                <span>İndiriliyor...</span>
+              </div>
+              <div class="v2-media-thumb">
+                <video
+                  src="${escapeHtml(item.previewUrl)}"
+                  poster="${escapeHtml(item.thumbUrl)}"
+                  muted loop playsinline
+                  onmouseenter="this.play().catch(()=>{})"
+                  onmouseleave="this.pause()"
+                ></video>
+              </div>
+              <div class="v2-media-footer">
+                <span class="v2-media-title">${escapeHtml(item.title)}</span>
+                <span class="v2-media-pick-badge">İndir ⬇</span>
+              </div>
+            </div>
+          `
+          )
+          .join('');
+      } catch (err) {
+        cfEls.v2MediaGrid.innerHTML = `<div class="cell-error-msg" style="grid-column: 1 / -1;">${escapeHtml(err.message)}</div>`;
+      } finally {
+        cfEls.v2MediaSearchBtn.disabled = false;
+        cfEls.v2MediaSearchBtn.textContent = 'Ara';
+      }
+    }
+
+    async function downloadCfMediaCard(cardEl) {
+      if (cardEl.classList.contains('assigning')) return;
+      cardEl.classList.add('assigning');
+      const badge = cardEl.querySelector('.v2-media-pick-badge');
+      if (badge) badge.textContent = 'İndiriliyor...';
+      try {
+        const res = await fetch('/api/v2/media/download', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            url: cardEl.dataset.url,
+            target: cardEl.dataset.target,
+            filename: cardEl.dataset.filename,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'İndirilemedi.');
+        if (badge) {
+          badge.textContent = '✓ İndirildi';
+          badge.style.background = 'rgba(34, 197, 94, 0.2)';
+          badge.style.color = '#86efac';
+        }
+        appendConsoleLine(`[Medya İndirildi] ${data.relPath || cardEl.dataset.filename}`, 'done');
+      } catch (err) {
+        if (badge) badge.textContent = 'Tekrar Dene';
+        appendConsoleLine(`[Medya İndirme Hatası] ${err.message}`, 'error');
+      } finally {
+        cardEl.classList.remove('assigning');
+      }
+    }
+
+    // Event Bindings
+    cfEls.tabBtnV1.addEventListener('click', () => switchStudioTab('v1'));
+    cfEls.tabBtnV2.addEventListener('click', () => switchStudioTab('v2'));
+
+    cfEls.cfTemplateGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('.cf-tpl-btn');
+      if (!btn || !btn.dataset.template) return;
+      renderDynamicTemplateForm(btn.dataset.template);
+    });
+
+    cfEls.cfDynamicForm.addEventListener('click', (e) => {
+      if (e.target.id === 'cfAddNodeBtn') {
+        syncTimelineNodesFromDom();
+        if (cfTimelineNodes.length < 5) {
+          cfTimelineNodes.push({ year: '2027', value: '40.0M', label: 'FORECAST', critical: false });
+          renderTimelineNodesList();
+        }
+        return;
+      }
+      const delNode = e.target.closest('.cf-del-node-btn');
+      if (delNode) {
+        syncTimelineNodesFromDom();
+        const idx = Number(delNode.dataset.delNode);
+        if (cfTimelineNodes.length > 2) {
+          cfTimelineNodes.splice(idx, 1);
+          renderTimelineNodesList();
+        }
+        return;
+      }
+      if (e.target.id === 'cfAddBarBtn') {
+        syncBarRowsFromDom();
+        if (cfBarRows.length < 6) {
+          cfBarRows.push({ label: 'BRAND', value: 15.0, highlight: false });
+          renderBarRowsList();
+        }
+        return;
+      }
+      const delBar = e.target.closest('.cf-del-bar-btn');
+      if (delBar) {
+        syncBarRowsFromDom();
+        const idx = Number(delBar.dataset.delBar);
+        if (cfBarRows.length > 2) {
+          cfBarRows.splice(idx, 1);
+          renderBarRowsList();
+        }
+      }
+    });
+
+    cfEls.cfDurationRange.addEventListener('input', () => {
+      cfEls.cfDurationValue.textContent = `${Number(cfEls.cfDurationRange.value).toFixed(1)} sn`;
+    });
+
+    cfEls.cfFormatGrid.addEventListener('click', (e) => {
+      const opt = e.target.closest('.cf-format-opt');
+      if (!opt || !opt.dataset.format) return;
+      cfActiveFormat = opt.dataset.format;
+      cfEls.cfFormatGrid.querySelectorAll('.cf-format-opt').forEach((el) => {
+        el.classList.toggle('active', el.dataset.format === cfActiveFormat);
+      });
+    });
+
+    cfEls.cfRenderBtn.addEventListener('click', () => {
+      triggerCapcutClipRender();
+    });
+
+    cfEls.cfRefreshClipsBtn.addEventListener('click', () => {
+      refreshCapcutClips(cfSelectedFileName, true).catch((e) =>
+        appendConsoleLine(`[Yenileme Hatası] ${e.message}`, 'error')
+      );
+    });
+
+    cfEls.cfCopyFolderBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(cfFolderPath);
+        const orig = cfEls.cfCopyFolderBtn.textContent;
+        cfEls.cfCopyFolderBtn.textContent = '✓ Kopyalandı';
+        setTimeout(() => {
+          cfEls.cfCopyFolderBtn.textContent = orig;
+        }, 1600);
+      } catch {
+        window.prompt('Klasör yolu:', cfFolderPath);
+      }
+    });
+
+    cfEls.cfClipList.addEventListener('click', (e) => {
+      const delBtn = e.target.closest('.cf-del-clip-btn');
+      if (delBtn) {
+        e.stopPropagation();
+        deleteCapcutClip(delBtn.dataset.delFile);
+        return;
+      }
+      const row = e.target.closest('.cf-clip-item');
+      if (!row) return;
+      const found = cfClips.find((c) => c.fileName === row.dataset.file);
+      if (found) showClipPreview(found, false);
+    });
+
+    cfEls.v2ClearLogBtn.addEventListener('click', () => {
+      v2ProgressLineEl = null;
+      cfEls.v2ConsoleBox.innerHTML = '';
+    });
+
+    // Optional Media Drawer bindings
+    cfEls.cfOpenMediaFinderBtn.addEventListener('click', openCfMediaDrawer);
+    cfEls.v2DrawerCloseBtn.addEventListener('click', closeCfMediaDrawer);
+    cfEls.v2MediaDrawerBackdrop.addEventListener('click', (e) => {
+      if (e.target === cfEls.v2MediaDrawerBackdrop) closeCfMediaDrawer();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && cfEls.v2MediaDrawerBackdrop.classList.contains('open')) {
+        closeCfMediaDrawer();
+      }
+    });
+    cfEls.v2ProviderPixabay.addEventListener('click', () => {
+      cfMediaProvider = 'pixabay';
+      updateCfMediaProviderUI();
+      if (cfEls.v2MediaQuery.value.trim()) searchCfMedia();
+    });
+    cfEls.v2ProviderGiphy.addEventListener('click', () => {
+      cfMediaProvider = 'giphy';
+      updateCfMediaProviderUI();
+      if (cfEls.v2MediaQuery.value.trim()) searchCfMedia();
+    });
+    cfEls.v2MediaSearchBtn.addEventListener('click', searchCfMedia);
+    cfEls.v2MediaQuery.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') searchCfMedia();
+    });
+    cfEls.v2MediaGrid.addEventListener('click', (e) => {
+      const card = e.target.closest('.v2-media-card');
+      if (card) downloadCfMediaCard(card);
+    });
+
+    // Initial render of default rolling_counter template form
+    renderDynamicTemplateForm('rolling_counter');
+
+    // =========================================================================
+    // V2 ALT SEKME 2: SESE SENKRONLU ANA VİDEO (BASE TRACK) KONTROLCÜSÜ
+    // =========================================================================
+    const btEls = {
+      subBtnClips: document.getElementById('v2SubTabBtnClips'),
+      subBtnBaseTrack: document.getElementById('v2SubTabBtnBaseTrack'),
+      subPanelClips: document.getElementById('v2SubClipFactory'),
+      subPanelBaseTrack: document.getElementById('v2SubBaseTrack'),
+
+      titleInput: document.getElementById('btProjectTitleInput'),
+      scriptInput: document.getElementById('btScriptInput'),
+      scriptStatus: document.getElementById('btScriptStatus'),
+      syncScriptBtn: document.getElementById('btSyncScriptBtn'),
+      dropzone: document.getElementById('btVoiceDropzone'),
+      dropTitle: document.getElementById('btDropTitle'),
+      dropSub: document.getElementById('btDropSub'),
+      fileInput: document.getElementById('btVoiceFileInput'),
+      uploadProgressWrap: document.getElementById('btUploadProgressWrap'),
+      uploadProgressLabel: document.getElementById('btUploadProgressLabel'),
+      uploadProgressPct: document.getElementById('btUploadProgressPct'),
+      uploadProgressFill: document.getElementById('btUploadProgressFill'),
+      activeVoiceBar: document.getElementById('btActiveVoiceBar'),
+      activeVoiceInfo: document.getElementById('btActiveVoiceInfo'),
+      activeDurBadge: document.getElementById('btActiveDurBadge'),
+      voicePlayer: document.getElementById('btVoicePlayer'),
+      projectList: document.getElementById('btProjectList'),
+
+      scenesHeading: document.getElementById('btScenesHeading'),
+      graphicCountBadge: document.getElementById('btGraphicCountBadge'),
+      sceneList: document.getElementById('btSceneList'),
+      outputNameInput: document.getElementById('btOutputNameInput'),
+      fpsSelect: document.getElementById('btFpsSelect'),
+      includeSfxCheck: document.getElementById('btIncludeSfxCheck'),
+      saveHint: document.getElementById('btSaveHint'),
+      renderBtn: document.getElementById('btRenderBtn'),
+      progressCard: document.getElementById('btProgressCard'),
+      progressLabel: document.getElementById('btProgressLabel'),
+      progressPct: document.getElementById('btProgressPct'),
+      progressFill: document.getElementById('btProgressFill'),
+
+      previewMeta: document.getElementById('btPreviewMeta'),
+      downloadBtn: document.getElementById('btDownloadBtn'),
+      previewVideo: document.getElementById('btPreviewVideo'),
+      emptyPreview: document.getElementById('btEmptyPreview'),
+      outputCountBadge: document.getElementById('btOutputCountBadge'),
+      refreshBtn: document.getElementById('btRefreshBtn'),
+      folderPathText: document.getElementById('btFolderPathText'),
+      copyFolderBtn: document.getElementById('btCopyFolderBtn'),
+      outputList: document.getElementById('btOutputList'),
+    };
+
+    const BT_TEMPLATE_OPTIONS = [
+      { id: 'broll_placeholder', label: '🎞️ B-Roll Boşluğu (Koyu Doku)' },
+      { id: 'rolling_counter', label: '🔢 Sayaç (rolling_counter)' },
+      { id: 'timeline_strip', label: '📈 Zaman Çizelgesi (timeline_strip)' },
+      { id: 'brand_vs', label: '⚔️ Marka VS (brand_vs)' },
+      { id: 'bar_chart', label: '📊 Çubuk Grafik (bar_chart)' },
+      { id: 'headline_card', label: '📰 Küpür / Kanıt Kartı (headline_card)' },
+    ];
+
+    let btProjects = [];
+    let btOutputs = [];
+    let btLogos = ['bmw', 'ford', 'toyota'];
+    let btActiveProjectId = null;
+    let btSelectedOutputFile = null;
+    let btFolderPath = 'output/base_tracks';
+    let btIsUploading = false;
+    let btIsRendering = false;
+    let btSaveTimer = null;
+
+    function switchV2SubTab(sub) {
+      const isBt = sub === 'basetrack';
+      btEls.subBtnClips.classList.toggle('active', !isBt);
+      btEls.subBtnBaseTrack.classList.toggle('active', isBt);
+      btEls.subPanelClips.classList.toggle('active', !isBt);
+      btEls.subPanelBaseTrack.classList.toggle('active', isBt);
+      try {
+        localStorage.setItem('td_v2_subtab', isBt ? 'basetrack' : 'clips');
+      } catch {}
+      if (isBt) {
+        refreshBaseTracks(btActiveProjectId, btSelectedOutputFile).catch((e) =>
+          appendConsoleLine(`[Ana Video Hatası] ${e.message}`, 'error')
+        );
+      }
+    }
+
+    function getActiveBtProject() {
+      return btProjects.find((p) => p.id === btActiveProjectId) || btProjects[0] || null;
+    }
+
+    function buildBtLogoOptions(selected) {
+      const norm = String(selected || '').toLowerCase();
+      const opts = ['<option value="">(Logo Yok)</option>'];
+      for (const logo of btLogos) {
+        opts.push(
+          `<option value="${escapeHtml(logo)}" ${logo === norm ? 'selected' : ''}>${escapeHtml(logo.toUpperCase())}</option>`
+        );
+      }
+      return opts.join('');
+    }
+
+    function extractFirstNumberFromText(txt) {
+      const m = String(txt || '').match(/(\d+(?:[.,]\d+)?)/);
+      if (!m) return 100;
+      const num = Number(m[1].replace(',', '.'));
+      return Number.isFinite(num) && num > 0 ? Math.round(num) : 100;
+    }
+
+    function createDefaultPropsForBtTemplate(template, excerpt = '') {
+      if (template === 'rolling_counter') {
+        const detected = extractFirstNumberFromText(excerpt);
+        return {
+          fromValue: 0,
+          toValue: detected,
+          prefix: '',
+          suffix: '',
+          topBadge: '',
+          accentColor: '#E5A93C',
+          icon: 'car_alert',
+          zeroText: true,
+          roughEmphasis: { type: 'circle', color: '#D93829' },
+        };
+      }
+      if (template === 'timeline_strip') {
+        return {
+          title: 'TIMELINE',
+          nodes: [
+            { year: '2020', value: '10', label: 'STEP 1', critical: false },
+            { year: '2023', value: '25', label: 'STEP 2', critical: false },
+            { year: '2026', value: '50', label: 'PEAK', critical: true },
+          ],
+          roughEmphasis: { type: 'circle', color: '#D93829' },
+        };
+      }
+      if (template === 'brand_vs') {
+        return {
+          title: 'COMPARISON',
+          left: {
+            logo: btLogos[0] || '',
+            brand: (btLogos[0] || 'BRAND A').toUpperCase(),
+            metricLabel: 'METRIC',
+            metricValue: '80',
+            barPercent: 80,
+            color: '#D93829',
+            roughEmphasis: { type: 'circle', color: '#D93829' },
+          },
+          right: {
+            logo: btLogos[1] || '',
+            brand: (btLogos[1] || 'BRAND B').toUpperCase(),
+            metricLabel: 'METRIC',
+            metricValue: '40',
+            barPercent: 40,
+            color: '#E5A93C',
+          },
+        };
+      }
+      if (template === 'bar_chart') {
+        return {
+          title: 'DATA BREAKDOWN',
+          bars: [
+            { label: 'ITEM A', value: 45, highlight: true },
+            { label: 'ITEM B', value: 30, highlight: false },
+            { label: 'ITEM C', value: 25, highlight: false },
+          ],
+          roughEmphasis: { type: 'circle', color: '#D93829' },
+        };
+      }
+      if (template === 'headline_card') {
+        const cleanHeadline = String(excerpt || '').trim().slice(0, 90);
+        return {
+          source: 'REPORT · ARCHIVE',
+          date: '2026',
+          badge: 'NOTE',
+          headline: cleanHeadline,
+          highlightText: '',
+          excerpt: '',
+          roughEmphasis: { type: 'circle', color: '#D93829' },
+        };
+      }
+      return {};
+    }
+
+    function renderBtScenePropsHtml(scene, idx) {
+      const tpl = scene.template || 'broll_placeholder';
+      const p = scene.props || {};
+      if (tpl === 'broll_placeholder') return '';
+
+      if (tpl === 'rolling_counter') {
+        const roughType = typeof p.roughEmphasis === 'object' && p.roughEmphasis ? p.roughEmphasis.type : 'none';
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div>
+                <label>Hedef Sayı</label>
+                <input type="number" data-bt-field="toValue" value="${escapeHtml(p.toValue ?? p.endValue ?? 100)}" />
+              </div>
+              <div>
+                <label>Ön Ek / Son Ek (örn: % veya M)</label>
+                <input type="text" data-bt-field="suffix" value="${escapeHtml(p.suffix || '')}" placeholder="Örn: +, %, M" />
+              </div>
+              <div>
+                <label>Üst Rozet (Opsiyonel)</label>
+                <input type="text" data-bt-field="topBadge" value="${escapeHtml(p.topBadge || '')}" placeholder="Örn: 2026" />
+              </div>
+            </div>
+            <div class="bt-mini-grid-3">
+              <div>
+                <label>Vurgu Rengi</label>
+                <select class="form-select" data-bt-field="accentColor">
+                  <option value="#E5A93C" ${(p.accentColor || '#E5A93C') === '#E5A93C' ? 'selected' : ''}>Kehribar</option>
+                  <option value="#D93829" ${p.accentColor === '#D93829' ? 'selected' : ''}>Kiremit Kırmızısı</option>
+                  <option value="#F2EFE9" ${p.accentColor === '#F2EFE9' ? 'selected' : ''}>Sıcak Kağıt</option>
+                </select>
+              </div>
+              <div>
+                <label>Alt İkon</label>
+                <select class="form-select" data-bt-field="icon">
+                  <option value="car_alert" ${p.icon !== 'none' ? 'selected' : ''}>Araç + Uyarı</option>
+                  <option value="none" ${p.icon === 'none' ? 'selected' : ''}>İkonsuz</option>
+                </select>
+              </div>
+              <div>
+                <label>Rough.js El Çizimi</label>
+                <select class="form-select" data-bt-field="roughType">
+                  <option value="circle" ${roughType === 'circle' ? 'selected' : ''}>Kırmızı Daire</option>
+                  <option value="both" ${roughType === 'both' ? 'selected' : ''}>Daire + Ok</option>
+                  <option value="none" ${roughType === 'none' ? 'selected' : ''}>Yok</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (tpl === 'timeline_strip') {
+        const nodes = Array.isArray(p.nodes) && p.nodes.length >= 2
+          ? p.nodes
+          : [
+              { year: '2020', value: '10', label: 'STEP 1', critical: false },
+              { year: '2023', value: '25', label: 'STEP 2', critical: false },
+              { year: '2026', value: '50', label: 'PEAK', critical: true },
+            ];
+        const rowsHtml = nodes
+          .map(
+            (n, ni) => `
+            <div class="cf-node-row" style="grid-template-columns: 76px 88px 1fr auto;">
+              <input type="text" data-bt-node="${ni}" data-bt-nk="year" value="${escapeHtml(n.year)}" placeholder="Yıl" />
+              <input type="text" data-bt-node="${ni}" data-bt-nk="value" value="${escapeHtml(n.value)}" placeholder="Veri" />
+              <input type="text" data-bt-node="${ni}" data-bt-nk="label" value="${escapeHtml(n.label)}" placeholder="Etiket" />
+              <label class="checkbox-label" style="font-size:11.5px;gap:5px;margin:0;white-space:nowrap;">
+                <input type="checkbox" data-bt-node="${ni}" data-bt-nk="critical" ${n.critical ? 'checked' : ''} />
+                <span style="color:#fca5a5;">Kritik</span>
+              </label>
+            </div>
+          `
+          )
+          .join('');
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div>
+              <label>Üst Dönem Başlığı</label>
+              <input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" placeholder="Örn: 2020 — 2026" />
+            </div>
+            <div class="cf-node-list">${rowsHtml}</div>
+          </div>
+        `;
+      }
+
+      if (tpl === 'brand_vs') {
+        const L = p.left || {};
+        const R = p.right || {};
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div>
+              <label>Başlık (Opsiyonel)</label>
+              <input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" placeholder="Örn: COMPARISON" />
+            </div>
+            <div class="bt-mini-grid-2">
+              <div style="display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:8px;background:rgba(217,56,41,0.06);border:1px solid rgba(217,56,41,0.22);">
+                <label style="color:#fca5a5;">SOL MARKA</label>
+                <div class="bt-mini-grid-2">
+                  <select class="form-select" data-bt-side="left" data-bt-sk="logo">${buildBtLogoOptions(L.logo)}</select>
+                  <input type="text" data-bt-side="left" data-bt-sk="brand" value="${escapeHtml(L.brand || '')}" placeholder="Marka" />
+                </div>
+                <div class="bt-mini-grid-2">
+                  <input type="text" data-bt-side="left" data-bt-sk="metricValue" value="${escapeHtml(L.metricValue || '')}" placeholder="Değer" />
+                  <input type="number" min="5" max="100" data-bt-side="left" data-bt-sk="barPercent" value="${escapeHtml(L.barPercent ?? 80)}" placeholder="Bar %" />
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:8px;background:rgba(229,169,60,0.06);border:1px solid rgba(229,169,60,0.22);">
+                <label style="color:var(--amber);">SAĞ MARKA</label>
+                <div class="bt-mini-grid-2">
+                  <select class="form-select" data-bt-side="right" data-bt-sk="logo">${buildBtLogoOptions(R.logo)}</select>
+                  <input type="text" data-bt-side="right" data-bt-sk="brand" value="${escapeHtml(R.brand || '')}" placeholder="Marka" />
+                </div>
+                <div class="bt-mini-grid-2">
+                  <input type="text" data-bt-side="right" data-bt-sk="metricValue" value="${escapeHtml(R.metricValue || '')}" placeholder="Değer" />
+                  <input type="number" min="5" max="100" data-bt-side="right" data-bt-sk="barPercent" value="${escapeHtml(R.barPercent ?? 40)}" placeholder="Bar %" />
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (tpl === 'bar_chart') {
+        const bars = Array.isArray(p.bars) && p.bars.length >= 2
+          ? p.bars
+          : [
+              { label: 'ITEM A', value: 45, highlight: true },
+              { label: 'ITEM B', value: 30, highlight: false },
+              { label: 'ITEM C', value: 25, highlight: false },
+            ];
+        const rowsHtml = bars
+          .map(
+            (b, bi) => `
+            <div class="cf-bar-row" style="grid-template-columns: 1fr 90px auto;">
+              <input type="text" data-bt-bar="${bi}" data-bt-bk="label" value="${escapeHtml(b.label)}" placeholder="Etiket" />
+              <input type="number" step="0.5" data-bt-bar="${bi}" data-bt-bk="value" value="${escapeHtml(b.value)}" placeholder="%" />
+              <label class="checkbox-label" style="font-size:11.5px;gap:5px;margin:0;white-space:nowrap;">
+                <input type="checkbox" data-bt-bar="${bi}" data-bt-bk="highlight" ${b.highlight ? 'checked' : ''} />
+                <span style="color:var(--amber);">Vurgula</span>
+              </label>
+            </div>
+          `
+          )
+          .join('');
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div>
+              <label>Grafik Başlığı</label>
+              <input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" placeholder="Örn: DATA BREAKDOWN" />
+            </div>
+            <div class="cf-node-list">${rowsHtml}</div>
+          </div>
+        `;
+      }
+
+      if (tpl === 'headline_card') {
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div>
+                <label>Kaynak</label>
+                <input type="text" data-bt-field="source" value="${escapeHtml(p.source || '')}" placeholder="REPORT · ARCHIVE" />
+              </div>
+              <div>
+                <label>Tarih</label>
+                <input type="text" data-bt-field="date" value="${escapeHtml(p.date || '')}" placeholder="2026" />
+              </div>
+              <div>
+                <label>Kırmızı Etiket</label>
+                <input type="text" data-bt-field="badge" value="${escapeHtml(p.badge || '')}" placeholder="ALERT" />
+              </div>
+            </div>
+            <div class="bt-mini-grid-2">
+              <div>
+                <label>Manşet</label>
+                <input type="text" data-bt-field="headline" value="${escapeHtml(p.headline || '')}" placeholder="Küpür başlığı..." />
+              </div>
+              <div>
+                <label>Sarı Fosforlu Vurgu Kısmı</label>
+                <input type="text" data-bt-field="highlightText" value="${escapeHtml(p.highlightText || '')}" placeholder="Manşetten vurgulanacak kısım..." />
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return '';
+    }
+
+    function renderBtProjectAndScenes() {
+      // Project chips bar
+      if (btProjects.length === 0) {
+        btEls.projectList.innerHTML = '<span class="card-sub">Henüz kayıtlı ana video projesi yok.</span>';
+      } else {
+        btEls.projectList.innerHTML = btProjects
+          .map((p) => {
+            const isSel = p.id === btActiveProjectId;
+            return `
+              <div class="bt-proj-chip ${isSel ? 'active' : ''}" data-bt-proj="${escapeHtml(p.id)}">
+                <span><strong>${escapeHtml(p.title || p.id)}</strong> · ${Number(p.durationSec || 0).toFixed(1)}s (${(p.scenes || []).length} sahne)</span>
+                <button type="button" class="bt-proj-del" data-bt-del-proj="${escapeHtml(p.id)}" title="Projeyi sil">🗑</button>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      const proj = getActiveBtProject();
+      if (!proj) {
+        btEls.activeVoiceBar.style.display = 'none';
+        btEls.scenesHeading.textContent = '2. Sese Senkronlu Sahneler';
+        btEls.graphicCountBadge.textContent = '0 sahne';
+        btEls.sceneList.innerHTML =
+          '<div class="card-sub" style="padding:8px 2px;">Yukarıdan bir ses dosyası yüklediğinde gerçek konuşma metnin cümlelere bölünüp sahne kartları olarak burada listelenecek.</div>';
+        btEls.renderBtn.disabled = true;
+        return;
+      }
+
+      btEls.activeVoiceBar.style.display = 'block';
+      btEls.activeVoiceInfo.textContent = `${proj.title || proj.id} (${proj.voiceFileName || ''})`;
+      btEls.activeDurBadge.textContent = `${Number(proj.durationSec || 0).toFixed(2)} sn`;
+      if (proj.voiceUrl && !btEls.voicePlayer.src.endsWith(proj.voiceUrl)) {
+        btEls.voicePlayer.src = proj.voiceUrl;
+      }
+
+      const scenes = proj.scenes || [];
+      const graphicCount = scenes.filter((s) => s.template && s.template !== 'broll_placeholder').length;
+      btEls.scenesHeading.textContent = `2. Sese Senkronlu Sahneler — ${proj.title || proj.id}`;
+      btEls.graphicCountBadge.textContent = `${scenes.length} sahne · ${graphicCount} grafik`;
+      btEls.renderBtn.disabled = btIsRendering || !proj.voiceExists;
+
+      btEls.sceneList.innerHTML = scenes
+        .map((sc, idx) => {
+          const isGraphic = sc.template && sc.template !== 'broll_placeholder';
+          const optionsHtml = BT_TEMPLATE_OPTIONS.map(
+            (opt) => `<option value="${opt.id}" ${sc.template === opt.id ? 'selected' : ''}>${opt.label}</option>`
+          ).join('');
+          const quoteHtml = sc.scriptExcerpt
+            ? `<div class="bt-scene-quote">“${escapeHtml(sc.scriptExcerpt)}”</div>`
+            : `<div class="card-sub" style="font-style:italic;">Konuşma metni henüz girilmedi — yukarıdan yapıştırıp "Metni Cümlelere Böl & Eşleştir" butonuna basabilirsin.</div>`;
+
+          return `
+            <div class="bt-scene-card ${isGraphic ? 'has-graphic' : ''}" data-bt-scene-idx="${idx}">
+              <div class="bt-scene-head">
+                <div class="bt-scene-time-wrap">
+                  <span class="bt-scene-num">${idx + 1}</span>
+                  <span class="bt-scene-time">${Number(sc.startSec).toFixed(1)}s – ${Number(sc.endSec).toFixed(1)}s (${Number(sc.durationSec).toFixed(1)}s)</span>
+                </div>
+                <select class="form-select bt-tpl-select" data-bt-tpl-idx="${idx}" style="width:auto;min-width:255px;padding:7px 11px;font-size:12.5px;">
+                  ${optionsHtml}
+                </select>
+              </div>
+              ${quoteHtml}
+              ${renderBtScenePropsHtml(sc, idx)}
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function showBtOutputPreview(out, forceReload = false) {
+      if (!out) {
+        btSelectedOutputFile = null;
+        btEls.previewMeta.textContent = 'Tek parça CapCut ana katmanı burada oynatılır';
+        btEls.downloadBtn.style.display = 'none';
+        btEls.previewVideo.pause();
+        btEls.previewVideo.removeAttribute('src');
+        btEls.previewVideo.style.display = 'none';
+        btEls.emptyPreview.style.display = 'block';
+        return;
+      }
+
+      btSelectedOutputFile = out.fileName;
+      const sfxTxt = out.includeSfx ? ` · ${out.sfxCount || 0} SFX` : ' · Sessiz SFX';
+      btEls.previewMeta.textContent = `${out.durationSec || '?'}s · ${out.sceneCount || 0} sahne (${out.graphicCount || 0} grafik) · -14 LUFS${sfxTxt} · ${formatBytes(out.size)}`;
+      btEls.downloadBtn.style.display = 'inline-flex';
+      btEls.downloadBtn.href = out.fileUrl;
+      btEls.downloadBtn.download = out.fileName;
+      btEls.emptyPreview.style.display = 'none';
+      btEls.previewVideo.style.display = 'block';
+
+      const bust = forceReload ? Date.now() : encodeURIComponent(out.createdAt || '');
+      const nextUrl = `${out.fileUrl}?t=${bust}`;
+      if (forceReload || !btEls.previewVideo.src.includes(out.fileUrl)) {
+        btEls.previewVideo.src = nextUrl;
+        btEls.previewVideo.load();
+      }
+
+      btEls.outputList.querySelectorAll('.cf-clip-item').forEach((el) => {
+        el.classList.toggle('active', el.dataset.btOutFile === out.fileName);
+      });
+    }
+
+    function renderBtOutputsList() {
+      btEls.outputCountBadge.textContent = `${btOutputs.length} video`;
+      btEls.folderPathText.textContent = btFolderPath;
+
+      if (btOutputs.length === 0) {
+        btEls.outputList.innerHTML =
+          '<div class="card-sub" style="padding:8px 2px;">Henüz sese senkronlu ana video üretilmedi.</div>';
+        return;
+      }
+
+      btEls.outputList.innerHTML = btOutputs
+        .map((o) => {
+          const isSel = o.fileName === btSelectedOutputFile;
+          const thumbHtml = o.previewUrl
+            ? `<img src="${escapeHtml(o.previewUrl)}?t=${encodeURIComponent(o.createdAt || '')}" alt="" />`
+            : '<span class="card-sub">16:9</span>';
+          return `
+            <div class="cf-clip-item ${isSel ? 'active' : ''}" data-bt-out-file="${escapeHtml(o.fileName)}">
+              <div class="cf-clip-thumb">${thumbHtml}</div>
+              <div class="cf-clip-info">
+                <div class="cf-clip-name" title="${escapeHtml(o.fileName)}">${escapeHtml(o.fileName)}</div>
+                <div class="cf-clip-meta">
+                  <span class="cf-badge mp4">Base Track</span>
+                  <span>${o.durationSec || '?'}s</span>
+                  <span>${o.graphicCount || 0}/${o.sceneCount || 0} grafik</span>
+                  <span>${formatBytes(o.size)}</span>
+                  ${o.includeSfx ? '<span class="cf-badge sfx">🔊 SFX</span>' : ''}
+                </div>
+              </div>
+              <div class="cf-clip-actions">
+                <a class="btn" href="${escapeHtml(o.fileUrl)}" download="${escapeHtml(o.fileName)}" title="İndir" style="padding:6px 9px;font-size:12px;" onclick="event.stopPropagation()">⬇</a>
+                <button class="btn bt-del-out-btn" type="button" data-bt-del-out="${escapeHtml(o.fileName)}" title="Sil" style="padding:6px 9px;font-size:12px;color:#fca5a5;">🗑</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    async function refreshBaseTracks(preferredProjectId = null, preferredOutputFile = null, forcePreview = false, preserveScript = false) {
+      const res = await fetch('/api/v2/basetracks');
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Base Track verileri alınamadı.');
+
+      btProjects = data.projects || [];
+      btOutputs = data.outputs || [];
+      btFolderPath = data.folderPath || 'output/base_tracks';
+      if (Array.isArray(data.logos) && data.logos.length > 0) {
+        btLogos = data.logos;
+      }
+      if (data.queueState) {
+        renderQueueState(data.queueState);
+        updateBtQueueIndicators(data.queueState);
+      }
+
+      if (preferredProjectId && btProjects.some((p) => p.id === preferredProjectId)) {
+        btActiveProjectId = preferredProjectId;
+      } else if (!btActiveProjectId || !btProjects.some((p) => p.id === btActiveProjectId)) {
+        btActiveProjectId = btProjects[0]?.id || null;
+      }
+
+      const activeProj = getActiveBtProject();
+      if (!preserveScript && activeProj) {
+        btEls.scriptInput.value = activeProj.script || '';
+        btEls.scriptStatus.style.color = 'var(--muted)';
+        btEls.scriptStatus.textContent = activeProj.script
+          ? `Bu projenin gerçek metni yüklendi (${(activeProj.scenes || []).length} cümle / sahne).`
+          : 'Gerçek konuşma metnini yapıştırıp "Metni Cümlelere Böl & Eşleştir" butonuna basabilirsin.';
+      }
+
+      renderBtProjectAndScenes();
+      renderBtOutputsList();
+
+      const chosenOut =
+        (preferredOutputFile && btOutputs.find((o) => o.fileName === preferredOutputFile)) ||
+        (btSelectedOutputFile && btOutputs.find((o) => o.fileName === btSelectedOutputFile)) ||
+        btOutputs[0] ||
+        null;
+      showBtOutputPreview(chosenOut, forcePreview);
+    }
+
+    function scheduleBtScenesSave() {
+      const proj = getActiveBtProject();
+      if (!proj) return;
+      btEls.saveHint.textContent = 'Değişiklikler kaydediliyor...';
+      if (btSaveTimer) clearTimeout(btSaveTimer);
+      btSaveTimer = setTimeout(async () => {
+        try {
+          const res = await fetch(`/api/v2/basetracks/${encodeURIComponent(proj.id)}/scenes`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ scenes: proj.scenes }),
+          });
+          if (res.ok) {
+            btEls.saveHint.textContent = '✓ Sahne planı kaydedildi · Hard cut (sıfır siyah boşluk)';
+          }
+        } catch {
+          btEls.saveHint.textContent = 'Kaydetme bekleniyor (üretimde otomatik gönderilir)';
+        }
+      }, 450);
+    }
+
+    function uploadBtVoiceXhr(file, customTitle, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/v2/basetracks/upload-voice', true);
+        xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+        xhr.setRequestHeader('x-file-name', encodeURIComponent(file.name));
+        xhr.setRequestHeader('x-project-title', encodeURIComponent(customTitle));
+
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            onProgress(Math.min(100, Math.round((ev.loaded / ev.total) * 100)));
+          }
+        };
+        xhr.upload.onload = () => onProgress(100);
+        xhr.onload = () => {
+          try {
+            const parsed = JSON.parse(xhr.responseText || '{}');
+            if (xhr.status >= 200 && xhr.status < 300 && parsed.ok) resolve(parsed);
+            else reject(new Error(parsed.error || `Yükleme hatası (HTTP ${xhr.status})`));
+          } catch {
+            reject(new Error(`Sunucu yanıtı okunamadı (HTTP ${xhr.status})`));
+          }
+        };
+        xhr.onerror = () => reject(new Error('Ağ hatası: ses dosyası yüklenemedi.'));
+        xhr.send(file);
+      });
+    }
+
+    async function handleBtVoiceUpload(file) {
+      if (!file || btIsUploading) return;
+      btIsUploading = true;
+      btEls.dropzone.classList.add('uploading');
+      btEls.uploadProgressWrap.classList.add('show');
+      btEls.uploadProgressFill.style.width = '5%';
+      btEls.uploadProgressPct.textContent = '%0';
+      btEls.uploadProgressLabel.textContent = `"${file.name}" yükleniyor...`;
+
+      try {
+        const customTitle = btEls.titleInput.value.trim();
+        const pastedScript = btEls.scriptInput.value.trim();
+
+        const data = await uploadBtVoiceXhr(file, customTitle, (pct) => {
+          btEls.uploadProgressFill.style.width = `${Math.max(5, pct)}%`;
+          btEls.uploadProgressPct.textContent = `%${pct}`;
+          btEls.uploadProgressLabel.textContent =
+            pct >= 100
+              ? '%100 — ffprobe ile süre ölçülüyor...'
+              : `"${file.name}" yükleniyor...`;
+        });
+
+        const createdId = data.project.id;
+
+        // If user already pasted real script text, split it immediately across exact audio duration
+        if (pastedScript) {
+          btEls.uploadProgressLabel.textContent = 'Gerçek metin cümlelere bölünüyor...';
+          await fetch(`/api/v2/basetracks/${encodeURIComponent(createdId)}/script`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ script: pastedScript }),
+          });
+        }
+
+        btEls.titleInput.value = '';
+        await refreshBaseTracks(createdId, null, false, Boolean(pastedScript));
+        btEls.scriptStatus.style.color = '#4ade80';
+        btEls.scriptStatus.textContent = pastedScript
+          ? `✓ Ses (${data.durationSec.toFixed(1)}s) yüklendi ve gerçek metnin kelime sayısına göre orantılandı!`
+          : `✓ Ses (${data.durationSec.toFixed(1)}s) yüklendi. Şimdi konuşma metnini yapıştırıp "Metni Cümlelere Böl & Eşleştir" butonuna basabilirsin.`;
+      } catch (err) {
+        appendConsoleLine(`[Ana Video Ses Hatası] ${err.message}`, 'error');
+        window.alert(`Ses yüklenemedi: ${err.message}`);
+      } finally {
+        btIsUploading = false;
+        btEls.dropzone.classList.remove('uploading');
+        btEls.uploadProgressWrap.classList.remove('show');
+        btEls.fileInput.value = '';
+      }
+    }
+
+    async function syncBtScript() {
+      const proj = getActiveBtProject();
+      if (!proj) {
+        btEls.scriptStatus.style.color = '#fca5a5';
+        btEls.scriptStatus.textContent = 'Önce bir ses dosyası yükle veya kayıtlı bir proje seç.';
+        return;
+      }
+      const script = btEls.scriptInput.value.trim();
+      btEls.syncScriptBtn.disabled = true;
+      btEls.syncScriptBtn.textContent = 'Bölünüyor...';
+      try {
+        const res = await fetch(`/api/v2/basetracks/${encodeURIComponent(proj.id)}/script`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ script }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Metin eşleştirilemedi.');
+        await refreshBaseTracks(proj.id, btSelectedOutputFile, false, true);
+        btEls.scriptStatus.style.color = '#4ade80';
+        btEls.scriptStatus.textContent = script
+          ? `✓ Gerçek metnin ${(data.project?.scenes || []).length} cümleye bölünüp ${Number(proj.durationSec).toFixed(1)} sn sese orantılandı!`
+          : '✓ Metin temizlendi (nötr B-Roll boşlukları oluşturuldu).';
+      } catch (err) {
+        btEls.scriptStatus.style.color = '#fca5a5';
+        btEls.scriptStatus.textContent = `Hata: ${err.message}`;
+      } finally {
+        btEls.syncScriptBtn.disabled = false;
+        btEls.syncScriptBtn.textContent = '✨ Metni Cümlelere Böl & Eşleştir';
+      }
+    }
+
+    async function triggerBtRender() {
+      const proj = getActiveBtProject();
+      if (!proj || btIsRendering) return;
+
+      const graphicCount = (proj.scenes || []).filter(
+        (s) => s.template && s.template !== 'broll_placeholder'
+      ).length;
+      if (graphicCount === 0) {
+        const proceed = window.confirm(
+          'Hiç grafik seçmedin, sadece boş arka plan üretilecek. Yine de devam etmek istiyor musun?'
+        );
+        if (!proceed) return;
+      }
+
+      btIsRendering = true;
+      btEls.renderBtn.disabled = true;
+      btEls.renderBtn.textContent = 'Ana Video Üretiliyor...';
+      btEls.progressCard.classList.add('show');
+      btEls.progressLabel.textContent = 'Ana video üretim sırasına alındı...';
+      btEls.progressPct.textContent = '%4';
+      btEls.progressFill.style.width = '4%';
+
+      try {
+        const res = await fetch(`/api/v2/basetracks/${encodeURIComponent(proj.id)}/render`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            scenes: proj.scenes,
+            fps: Number(btEls.fpsSelect.value) === 60 ? 60 : 30,
+            includeSfx: Boolean(btEls.includeSfxCheck.checked),
+            outputName: btEls.outputNameInput.value.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Üretim başlatılamadı.');
+        if (data.queueState) renderQueueState(data.queueState);
+      } catch (err) {
+        btIsRendering = false;
+        btEls.renderBtn.disabled = false;
+        btEls.renderBtn.textContent = '🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)';
+        btEls.progressCard.classList.remove('show');
+        appendConsoleLine(`[Ana Video Hatası] ${err.message}`, 'error');
+        window.alert(`Ana video üretilemedi: ${err.message}`);
+      }
+    }
+
+    function updateBtQueueIndicators(q) {
+      const activeBtJob = (q?.jobs || []).find((j) => j.status === 'PROCESSING' && j.mode === 'basetrack');
+      if (activeBtJob) {
+        btIsRendering = true;
+        btEls.renderBtn.disabled = true;
+        btEls.renderBtn.textContent = 'Ana Video Üretiliyor...';
+        btEls.progressCard.classList.add('show');
+      } else {
+        btIsRendering = false;
+        const proj = getActiveBtProject();
+        btEls.renderBtn.disabled = !proj || !proj.voiceExists;
+        btEls.renderBtn.textContent = '🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)';
+      }
+    }
+
+    function updateBtRenderProgress(text, isError = false) {
+      if (!text) return;
+      if (isError && (text.includes('Ana Video') || text.includes('render-basetrack'))) {
+        btIsRendering = false;
+        btEls.renderBtn.disabled = false;
+        btEls.renderBtn.textContent = '🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)';
+        btEls.progressLabel.textContent = 'Ana video üretiminde hata oluştu (Loglara bakın)';
+        btEls.progressPct.textContent = 'Hata';
+        return;
+      }
+      if (text.includes('[Ana Video]')) {
+        btEls.progressCard.classList.add('show');
+        const pctMatch = text.match(/(\d{1,3})%/);
+        if (pctMatch) {
+          const pct = Math.min(95, Math.max(6, Math.round(Number(pctMatch[1]) * 0.92)));
+          btEls.progressFill.style.width = `${pct}%`;
+          btEls.progressPct.textContent = `%${pct}`;
+          btEls.progressLabel.textContent = text.replace(/^\[Ana Video\]\s*/, '').trim();
+        } else if (text.includes('miksleniyor')) {
+          btEls.progressFill.style.width = '96%';
+          btEls.progressPct.textContent = '%96';
+          btEls.progressLabel.textContent = 'Ses (-14 LUFS) + vuruşa senkron SFX miksleniyor...';
+        }
+      }
+    }
+
+    function finishBtRenderProgress(btMeta) {
+      btIsRendering = false;
+      const proj = getActiveBtProject();
+      btEls.renderBtn.disabled = !proj || !proj.voiceExists;
+      btEls.renderBtn.textContent = '🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)';
+      btEls.progressLabel.textContent = `✓ ${btMeta?.fileName || 'Ana video'} hazır!`;
+      btEls.progressPct.textContent = '%100';
+      btEls.progressFill.style.width = '100%';
+      setTimeout(() => {
+        btEls.progressCard.classList.remove('show');
+      }, 2800);
+    }
+
+    // Sub-tab bindings
+    btEls.subBtnClips.addEventListener('click', () => switchV2SubTab('clips'));
+    btEls.subBtnBaseTrack.addEventListener('click', () => switchV2SubTab('basetrack'));
+
+    // Upload & Script bindings
+    btEls.syncScriptBtn.addEventListener('click', syncBtScript);
+    btEls.dropzone.addEventListener('click', () => {
+      if (!btIsUploading) btEls.fileInput.click();
+    });
+    btEls.dropzone.addEventListener('keydown', (e) => {
+      if (!btIsUploading && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        btEls.fileInput.click();
+      }
+    });
+    btEls.fileInput.addEventListener('change', () => {
+      const f = btEls.fileInput.files?.[0];
+      if (f) handleBtVoiceUpload(f);
+    });
+    ['dragenter', 'dragover'].forEach((ev) => {
+      btEls.dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        if (!btIsUploading) btEls.dropzone.classList.add('dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach((ev) => {
+      btEls.dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        btEls.dropzone.classList.remove('dragover');
+      });
+    });
+    btEls.dropzone.addEventListener('drop', (e) => {
+      if (btIsUploading) return;
+      const f = e.dataTransfer?.files?.[0];
+      if (f) handleBtVoiceUpload(f);
+    });
+
+    // Project chips click / delete
+    btEls.projectList.addEventListener('click', async (e) => {
+      const del = e.target.closest('.bt-proj-del');
+      if (del) {
+        e.stopPropagation();
+        const id = del.dataset.btDelProj;
+        if (!window.confirm('Bu ana video projesini silmek istediğine emin misin?')) return;
+        const res = await fetch(`/api/v2/basetracks/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        if (res.ok) {
+          if (btActiveProjectId === id) btActiveProjectId = null;
+          await refreshBaseTracks();
+        }
+        return;
+      }
+      const chip = e.target.closest('.bt-proj-chip');
+      if (!chip) return;
+      btActiveProjectId = chip.dataset.btProj;
+      const proj = getActiveBtProject();
+      btEls.scriptInput.value = proj?.script || '';
+      renderBtProjectAndScenes();
+    });
+
+    // Per-scene template switch & inline quick props editing
+    btEls.sceneList.addEventListener('change', (e) => {
+      const proj = getActiveBtProject();
+      if (!proj) return;
+
+      const tplSel = e.target.closest('.bt-tpl-select');
+      if (tplSel) {
+        const idx = Number(tplSel.dataset.btTplIdx);
+        const sc = proj.scenes?.[idx];
+        if (!sc) return;
+        sc.template = tplSel.value;
+        sc.props = createDefaultPropsForBtTemplate(sc.template, sc.scriptExcerpt);
+        renderBtProjectAndScenes();
+        scheduleBtScenesSave();
+        return;
+      }
+
+      handleBtPropFieldMutation(e.target);
+    });
+
+    btEls.sceneList.addEventListener('input', (e) => {
+      if (e.target.closest('.bt-scene-props')) {
+        handleBtPropFieldMutation(e.target);
+      }
+    });
+
+    function handleBtPropFieldMutation(el) {
+      const proj = getActiveBtProject();
+      const propsBox = el.closest('.bt-scene-props');
+      if (!proj || !propsBox) return;
+      const idx = Number(propsBox.dataset.propsIdx);
+      const sc = proj.scenes?.[idx];
+      if (!sc) return;
+      sc.props = sc.props || {};
+
+      if (el.dataset.btField) {
+        const key = el.dataset.btField;
+        if (key === 'toValue') {
+          sc.props.toValue = Number(el.value) || 0;
+        } else if (key === 'roughType') {
+          sc.props.roughEmphasis = el.value === 'none' ? false : { type: el.value, color: '#D93829' };
+        } else if (key === 'icon') {
+          sc.props.icon = el.value;
+          sc.props.zeroText = el.value === 'car_alert';
+        } else {
+          sc.props[key] = el.value;
+        }
+        scheduleBtScenesSave();
+        return;
+      }
+
+      if (el.dataset.btNode !== undefined) {
+        const ni = Number(el.dataset.btNode);
+        const nk = el.dataset.btNk;
+        if (!Array.isArray(sc.props.nodes)) sc.props.nodes = [];
+        if (!sc.props.nodes[ni]) sc.props.nodes[ni] = { year: '', value: '', label: '', critical: false };
+        sc.props.nodes[ni][nk] = nk === 'critical' ? Boolean(el.checked) : el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+
+      if (el.dataset.btSide) {
+        const side = el.dataset.btSide;
+        const sk = el.dataset.btSk;
+        sc.props[side] = sc.props[side] || {};
+        sc.props[side][sk] = sk === 'barPercent' ? Number(el.value) || 50 : el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+
+      if (el.dataset.btBar !== undefined) {
+        const bi = Number(el.dataset.btBar);
+        const bk = el.dataset.btBk;
+        if (!Array.isArray(sc.props.bars)) sc.props.bars = [];
+        if (!sc.props.bars[bi]) sc.props.bars[bi] = { label: '', value: 0, highlight: false };
+        sc.props.bars[bi][bk] = bk === 'highlight' ? Boolean(el.checked) : bk === 'value' ? Number(el.value) || 0 : el.value;
+        scheduleBtScenesSave();
+      }
+    }
+
+    btEls.renderBtn.addEventListener('click', triggerBtRender);
+    btEls.refreshBtn.addEventListener('click', () => {
+      refreshBaseTracks(btActiveProjectId, btSelectedOutputFile, true).catch((e) =>
+        appendConsoleLine(`[Yenileme Hatası] ${e.message}`, 'error')
+      );
+    });
+    btEls.copyFolderBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btFolderPath);
+        const orig = btEls.copyFolderBtn.textContent;
+        btEls.copyFolderBtn.textContent = '✓ Kopyalandı';
+        setTimeout(() => {
+          btEls.copyFolderBtn.textContent = orig;
+        }, 1600);
+      } catch {
+        window.prompt('Klasör yolu:', btFolderPath);
+      }
+    });
+    btEls.outputList.addEventListener('click', async (e) => {
+      const delBtn = e.target.closest('.bt-del-out-btn');
+      if (delBtn) {
+        e.stopPropagation();
+        const fn = delBtn.dataset.btDelOut;
+        if (!window.confirm(`"${fn}" ana videosunu silmek istediğine emin misin?`)) return;
+        const res = await fetch(`/api/v2/basetracks/outputs/${encodeURIComponent(fn)}`, { method: 'DELETE' });
+        if (res.ok) {
+          if (btSelectedOutputFile === fn) btSelectedOutputFile = null;
+          await refreshBaseTracks(btActiveProjectId);
+        }
+        return;
+      }
+      const row = e.target.closest('.cf-clip-item');
+      if (!row) return;
+      const found = btOutputs.find((o) => o.fileName === row.dataset.btOutFile);
+      if (found) showBtOutputPreview(found, false);
+    });
+
+    init()
+      .then(async () => {
+        await Promise.all([refreshCapcutClips(), refreshBaseTracks()]);
+        const savedTab = (() => {
+          try {
+            return localStorage.getItem('td_active_studio');
+          } catch {
+            return null;
+          }
+        })();
+        const savedSub = (() => {
+          try {
+            return localStorage.getItem('td_v2_subtab');
+          } catch {
+            return null;
+          }
+        })();
+        if (savedSub === 'basetrack') {
+          switchV2SubTab('basetrack');
+        }
+        if (window.location.hash === '#v2' || savedTab === 'v2') {
+          switchStudioTab('v2');
+        }
+      })
+      .catch((err) => appendConsoleLine(`[Başlatma Hatası] ${err.message}`, 'error'));
   </script>
 </body>
 </html>
