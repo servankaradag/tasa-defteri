@@ -2214,6 +2214,54 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .bt-time-editor {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .bt-time-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 3px 6px;
+    }
+
+    .bt-time-input {
+      width: 58px !important;
+      padding: 3px 5px !important;
+      font-size: 12px !important;
+      font-weight: 700;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      background: var(--bg) !important;
+      border: 1px solid #2e323b !important;
+      border-radius: 5px !important;
+      color: var(--text) !important;
+    }
+
+    .bt-time-input:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .bt-dur-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--amber);
+      background: rgba(229, 169, 60, 0.12);
+      border: 1px solid rgba(229, 169, 60, 0.3);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
     .bt-scene-quote {
       font-size: 14px;
       line-height: 1.5;
@@ -4723,23 +4771,24 @@
         };
       }
       if (template === 'brand_vs') {
+        const b1 = (btLogos[0] || 'BRAND A').toUpperCase();
+        const b2 = (btLogos[1] || 'BRAND B').toUpperCase();
         return {
-          title: 'COMPARISON',
+          title: `${b1} VS ${b2}`,
           left: {
             logo: btLogos[0] || '',
-            brand: (btLogos[0] || 'BRAND A').toUpperCase(),
-            metricLabel: 'METRIC',
-            metricValue: '80',
-            barPercent: 80,
+            brand: b1,
+            metricLabel: '',
+            metricValue: '',
+            barPercent: '',
             color: '#D93829',
-            roughEmphasis: { type: 'circle', color: '#D93829' },
           },
           right: {
             logo: btLogos[1] || '',
-            brand: (btLogos[1] || 'BRAND B').toUpperCase(),
-            metricLabel: 'METRIC',
-            metricValue: '40',
-            barPercent: 40,
+            brand: b2,
+            metricLabel: '',
+            metricValue: '',
+            barPercent: '',
             color: '#E5A93C',
           },
         };
@@ -4873,8 +4922,8 @@
                   <input type="text" data-bt-side="left" data-bt-sk="brand" value="${escapeHtml(L.brand || '')}" placeholder="Marka" />
                 </div>
                 <div class="bt-mini-grid-2">
-                  <input type="text" data-bt-side="left" data-bt-sk="metricValue" value="${escapeHtml(L.metricValue || '')}" placeholder="Değer" />
-                  <input type="number" min="5" max="100" data-bt-side="left" data-bt-sk="barPercent" value="${escapeHtml(L.barPercent ?? 80)}" placeholder="Bar %" />
+                  <input type="text" data-bt-side="left" data-bt-sk="metricValue" value="${escapeHtml(L.metricValue || '')}" placeholder="Değer (opsiyonel)" />
+                  <input type="number" min="5" max="100" data-bt-side="left" data-bt-sk="barPercent" value="${escapeHtml(L.barPercent ?? '')}" placeholder="Bar % (ops.)" />
                 </div>
               </div>
               <div style="display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:8px;background:rgba(229,169,60,0.06);border:1px solid rgba(229,169,60,0.22);">
@@ -4884,8 +4933,8 @@
                   <input type="text" data-bt-side="right" data-bt-sk="brand" value="${escapeHtml(R.brand || '')}" placeholder="Marka" />
                 </div>
                 <div class="bt-mini-grid-2">
-                  <input type="text" data-bt-side="right" data-bt-sk="metricValue" value="${escapeHtml(R.metricValue || '')}" placeholder="Değer" />
-                  <input type="number" min="5" max="100" data-bt-side="right" data-bt-sk="barPercent" value="${escapeHtml(R.barPercent ?? 40)}" placeholder="Bar %" />
+                  <input type="text" data-bt-side="right" data-bt-sk="metricValue" value="${escapeHtml(R.metricValue || '')}" placeholder="Değer (opsiyonel)" />
+                  <input type="number" min="5" max="100" data-bt-side="right" data-bt-sk="barPercent" value="${escapeHtml(R.barPercent ?? '')}" placeholder="Bar % (ops.)" />
                 </div>
               </div>
             </div>
@@ -5002,9 +5051,12 @@
       btEls.graphicCountBadge.textContent = `${scenes.length} sahne · ${graphicCount} grafik`;
       btEls.renderBtn.disabled = btIsRendering || !proj.voiceExists;
 
+      const totalAudioDur = Number(proj.durationSec || 0);
       btEls.sceneList.innerHTML = scenes
         .map((sc, idx) => {
           const isGraphic = sc.template && sc.template !== 'broll_placeholder';
+          const isFirst = idx === 0;
+          const isLast = idx === scenes.length - 1;
           const optionsHtml = BT_TEMPLATE_OPTIONS.map(
             (opt) => `<option value="${opt.id}" ${sc.template === opt.id ? 'selected' : ''}>${opt.label}</option>`
           ).join('');
@@ -5017,7 +5069,37 @@
               <div class="bt-scene-head">
                 <div class="bt-scene-time-wrap">
                   <span class="bt-scene-num">${idx + 1}</span>
-                  <span class="bt-scene-time">${Number(sc.startSec).toFixed(1)}s – ${Number(sc.endSec).toFixed(1)}s (${Number(sc.durationSec).toFixed(1)}s)</span>
+                  <div class="bt-time-editor">
+                    <label class="bt-time-field" title="${isFirst ? 'İlk sahne 0.0 sn\'de başlar' : 'Başlangıç saniyesini ayarla (önceki sahnenin bitişi otomatik uyarlanır)'}">
+                      <span>Baş</span>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="${totalAudioDur.toFixed(1)}"
+                        class="bt-time-input"
+                        data-bt-time-idx="${idx}"
+                        data-bt-time-edge="start"
+                        value="${Number(sc.startSec).toFixed(1)}"
+                        ${isFirst ? 'disabled' : ''}
+                      />
+                    </label>
+                    <label class="bt-time-field" title="${isLast ? 'Son sahne ses sonunda biter' : 'Bitiş saniyesini ayarla (sonraki sahnenin başlangıcı otomatik uyarlanır)'}">
+                      <span>Bit</span>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0.5"
+                        max="${totalAudioDur.toFixed(1)}"
+                        class="bt-time-input"
+                        data-bt-time-idx="${idx}"
+                        data-bt-time-edge="end"
+                        value="${Number(sc.endSec).toFixed(1)}"
+                        ${isLast ? 'disabled' : ''}
+                      />
+                    </label>
+                    <span class="bt-dur-pill">${Number(sc.durationSec).toFixed(1)}s</span>
+                  </div>
                 </div>
                 <select class="form-select bt-tpl-select" data-bt-tpl-idx="${idx}" style="width:auto;min-width:255px;padding:7px 11px;font-size:12.5px;">
                   ${optionsHtml}
@@ -5436,10 +5518,79 @@
       renderBtProjectAndScenes();
     });
 
-    // Per-scene template switch & inline quick props editing
+    function saveBtScenesImmediate() {
+      const proj = getActiveBtProject();
+      if (!proj) return;
+      if (btSaveTimer) clearTimeout(btSaveTimer);
+      btEls.saveHint.textContent = 'Sahne zamanlaması kaydediliyor...';
+      fetch(`/api/v2/basetracks/${encodeURIComponent(proj.id)}/scenes`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scenes: proj.scenes }),
+      })
+        .then((res) => {
+          if (res.ok) {
+            btEls.saveHint.textContent = '✓ Sahne planı ve saniyeler kaydedildi · Hard cut';
+          }
+        })
+        .catch(() => {
+          btEls.saveHint.textContent = 'Kaydetme bekleniyor (üretimde otomatik gönderilir)';
+        });
+    }
+
+    function adjustBtSceneTime(idx, edge, rawValue) {
+      const proj = getActiveBtProject();
+      if (!proj || !Array.isArray(proj.scenes) || proj.scenes.length < 2) return;
+      const scenes = proj.scenes;
+      const totalDur = Number(proj.durationSec || 0);
+      const MIN_DUR = 0.5;
+      const round2 = (n) => Number(n.toFixed(2));
+      const parsed = Number(rawValue);
+      if (!Number.isFinite(parsed)) {
+        renderBtProjectAndScenes();
+        return;
+      }
+
+      if (edge === 'start' && idx > 0) {
+        const prev = scenes[idx - 1];
+        const cur = scenes[idx];
+        const minBound = Number(prev.startSec) + MIN_DUR;
+        const maxBound = Math.min(totalDur, Number(cur.endSec) - MIN_DUR);
+        const clamped = round2(Math.max(minBound, Math.min(maxBound, parsed)));
+        prev.endSec = clamped;
+        prev.durationSec = round2(Math.max(MIN_DUR, prev.endSec - prev.startSec));
+        cur.startSec = clamped;
+        cur.durationSec = round2(Math.max(MIN_DUR, cur.endSec - cur.startSec));
+      } else if (edge === 'end' && idx < scenes.length - 1) {
+        const cur = scenes[idx];
+        const next = scenes[idx + 1];
+        const minBound = Number(cur.startSec) + MIN_DUR;
+        const maxBound = Math.min(totalDur, Number(next.endSec) - MIN_DUR);
+        const clamped = round2(Math.max(minBound, Math.min(maxBound, parsed)));
+        cur.endSec = clamped;
+        cur.durationSec = round2(Math.max(MIN_DUR, cur.endSec - cur.startSec));
+        next.startSec = clamped;
+        next.durationSec = round2(Math.max(MIN_DUR, next.endSec - next.startSec));
+      }
+
+      renderBtProjectAndScenes();
+      saveBtScenesImmediate();
+    }
+
+    // Per-scene template switch, time fine-tuning & inline quick props editing
     btEls.sceneList.addEventListener('change', (e) => {
       const proj = getActiveBtProject();
       if (!proj) return;
+
+      const timeInp = e.target.closest('.bt-time-input');
+      if (timeInp) {
+        adjustBtSceneTime(
+          Number(timeInp.dataset.btTimeIdx),
+          timeInp.dataset.btTimeEdge,
+          timeInp.value
+        );
+        return;
+      }
 
       const tplSel = e.target.closest('.bt-tpl-select');
       if (tplSel) {

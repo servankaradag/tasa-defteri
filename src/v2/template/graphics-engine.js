@@ -1275,51 +1275,120 @@ function drawBrandComparison(props, currentMs, durationMs) {
     ctx.fillStyle = accent;
     ctx.fill();
 
-    // Optional real external brand logo in top-right of card
-    if (side.logo) {
-      drawBrandLogo(side.logo, cx + cardW - 110, cardY + 112, 130, 112);
+    // Treat legacy dummy placeholders (#1 / AVG) as empty so cards stay clean unless user provides real data
+    const rawMetricVal = String(side.metricValue || '').trim();
+    const isDummyVal = rawMetricVal === '' || rawMetricVal === '#1' || rawMetricVal.toUpperCase() === 'AVG';
+    const rawMetricLbl = String(side.metricLabel || '').trim();
+    const isDummyLbl = rawMetricLbl.toUpperCase() === 'FOCUS' || rawMetricLbl.toUpperCase() === 'BENCHMARK';
+    const hasCustomMetric = !isDummyVal;
+
+    if (hasCustomMetric) {
+      // Data Comparison Mode (User provided explicit metric value)
+      if (side.logo) {
+        drawBrandLogo(side.logo, cx + cardW - 110, cardY + 112, 130, 112);
+      }
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = COLORS.text;
+      ctx.font = "800 44px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillText(side.brand || '', cx + 42, cardY + 115);
+
+      if (rawMetricLbl && !isDummyLbl) {
+        ctx.fillStyle = COLORS.muted;
+        ctx.font = "700 25px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText(rawMetricLbl.toLocaleUpperCase('tr-TR'), cx + 42, cardY + 215);
+      }
+
+      if (isWarm) {
+        ctx.shadowColor = accentUp === '#D93829' ? 'rgba(217, 56, 41, 0.36)' : 'rgba(229, 169, 60, 0.34)';
+        ctx.shadowBlur = 24;
+      }
+      ctx.fillStyle = isWarm ? accent : COLORS.text;
+      ctx.font = "800 104px 'Plus Jakarta Sans', sans-serif";
+      const metricW = ctx.measureText(rawMetricVal).width;
+      ctx.fillText(rawMetricVal, cx + 42, cardY + 332);
+      ctx.shadowBlur = 0;
+
+      if (side.roughEmphasis) {
+        drawRoughEmphasis(
+          side.roughEmphasis,
+          { cx: cx + 42 + metricW / 2, cy: cardY + 330, w: Math.max(200, metricW + 84), h: 138 },
+          currentMs,
+          roughDelayMs
+        );
+      }
+
+      const trackW = cardW - 84;
+      const trackY = cardY + 485;
+      drawRoundedRect(cx + 42, trackY, trackW, 24, 12);
+      ctx.fillStyle = 'rgba(242, 239, 233, 0.08)';
+      ctx.fill();
+
+      const pct = clamp01((Number(side.barPercent) || 50) / 100);
+      drawRoundedRect(cx + 42, trackY, Math.max(24, trackW * pct * barAnim), 24, 12);
+      ctx.fillStyle = accent;
+      ctx.fill();
+    } else {
+      // Clean Brand Showcase Mode: Centered Logo + Brand Name + Universal Icon (zero dummy text)
+      const midX = cx + cardW / 2;
+      const pulse = 0.5 + 0.5 * Math.sin(currentMs / 240);
+      const logoKey = String(side.logo || side.brand || '').trim().toLowerCase();
+      const hasKnownLogo =
+        loadedLogos.has(logoKey) ||
+        logoKey === 'bmw' ||
+        logoKey === 'toyota' ||
+        logoKey === 'ford';
+
+      if (hasKnownLogo) {
+        drawBrandLogo(logoKey, midX, cardY + 195, 220, 175);
+      } else {
+        // Sleek circular monogram emblem when no local brand logo asset exists
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(midX, cardY + 195, 76, 0, Math.PI * 2);
+        ctx.fillStyle = isWarm ? 'rgba(229, 169, 60, 0.10)' : 'rgba(242, 239, 233, 0.06)';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = accent;
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = COLORS.paper;
+        ctx.font = "800 58px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText(String(side.brand || '?').slice(0, 2).toUpperCase(), midX, cardY + 198);
+        ctx.restore();
+      }
+
+      // Clean Bold Brand Name
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = COLORS.paper;
+      ctx.font = "800 56px 'Plus Jakarta Sans', sans-serif";
+      const brandLabel = String(side.brand || '').toUpperCase();
+      const brandW = ctx.measureText(brandLabel).width;
+      ctx.fillText(brandLabel, midX, cardY + 356);
+
+      if (side.roughEmphasis && brandLabel) {
+        drawRoughEmphasis(
+          side.roughEmphasis,
+          { cx: midX, cy: cardY + 356, w: Math.max(210, brandW + 76), h: 96 },
+          currentMs,
+          roughDelayMs
+        );
+      }
+
+      // Subtle editorial separator
+      ctx.fillStyle = 'rgba(242, 239, 233, 0.10)';
+      ctx.fillRect(cx + 88, cardY + 422, cardW - 176, 2);
+
+      // Universal Vector Icon in lower third
+      if (slideDir < 0) {
+        drawCarAlertIcon(midX, cardY + 516, 0.78, pulse);
+      } else {
+        drawCheckEngineIcon(midX, cardY + 516, 92, pulse);
+      }
     }
-
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = COLORS.text;
-    ctx.font = "800 44px 'Plus Jakarta Sans', sans-serif";
-    ctx.fillText(side.brand || '', cx + 42, cardY + 115);
-
-    ctx.fillStyle = COLORS.muted;
-    ctx.font = "700 25px 'Plus Jakarta Sans', sans-serif";
-    ctx.fillText((side.metricLabel || '').toLocaleUpperCase('tr-TR'), cx + 42, cardY + 215);
-
-    if (isWarm) {
-      ctx.shadowColor = accentUp === '#D93829' ? 'rgba(217, 56, 41, 0.36)' : 'rgba(229, 169, 60, 0.34)';
-      ctx.shadowBlur = 24;
-    }
-    ctx.fillStyle = isWarm ? accent : COLORS.text;
-    ctx.font = "800 104px 'Plus Jakarta Sans', sans-serif";
-    const metricText = side.metricValue || '';
-    const metricW = ctx.measureText(metricText).width;
-    ctx.fillText(metricText, cx + 42, cardY + 332);
-    ctx.shadowBlur = 0;
-
-    if (side.roughEmphasis) {
-      drawRoughEmphasis(
-        side.roughEmphasis,
-        { cx: cx + 42 + metricW / 2, cy: cardY + 330, w: Math.max(200, metricW + 84), h: 138 },
-        currentMs,
-        roughDelayMs
-      );
-    }
-
-    const trackW = cardW - 84;
-    const trackY = cardY + 485;
-    drawRoundedRect(cx + 42, trackY, trackW, 24, 12);
-    ctx.fillStyle = 'rgba(242, 239, 233, 0.08)';
-    ctx.fill();
-
-    const pct = clamp01((Number(side.barPercent) || 50) / 100);
-    drawRoundedRect(cx + 42, trackY, Math.max(24, trackW * pct * barAnim), 24, 12);
-    ctx.fillStyle = accent;
-    ctx.fill();
     ctx.restore();
   };
 
@@ -1928,8 +1997,9 @@ function drawTimelineStrip(props, currentMs, durationMs) {
  */
 function drawBrollPlaceholder(props, currentMs, durationMs) {
   const progress = clamp01(currentMs / Math.max(1, durationMs));
-  const sweepX = lerp(WIDTH * 0.34, WIDTH * 0.66, progress);
-  const sweepY = lerp(HEIGHT * 0.44, HEIGHT * 0.56, progress);
+  const wave = props?.seamlessLoop ? 0.5 - 0.5 * Math.cos(progress * Math.PI * 2) : progress;
+  const sweepX = lerp(WIDTH * 0.38, WIDTH * 0.62, wave);
+  const sweepY = lerp(HEIGHT * 0.45, HEIGHT * 0.55, wave);
 
   ctx.save();
   // Soft warm ambient documentary sheen moving slowly across matte anthracite
@@ -1959,12 +2029,13 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
   const isChroma = Boolean(p.chromaGreen || p.backgroundMode === 'chroma_green');
   const isTransparent = !isChroma && Boolean(p.transparent || p.backgroundMode === 'capcut_overlay');
   const progress = clamp01(currentMs / Math.max(1, durationMs));
+  const motionP = p.seamlessLoop ? 0.5 - 0.5 * Math.cos(progress * Math.PI * 2) : progress;
 
   if (isChroma) {
     ctx.fillStyle = COLORS.chromaGreen;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
   } else if (!isTransparent) {
-    const bgZoom = lerp(1.0, 1.05, progress);
+    const bgZoom = lerp(1.0, p.seamlessLoop ? 1.03 : 1.05, motionP);
     drawEditorialBackdrop(p.accentColor || COLORS.amber, bgZoom);
   }
 
@@ -1975,8 +2046,8 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
 
   // Eliminate dead frames: universal gentle slow cinematic zoom (100% -> 104%) & subtle drift
   const skipGlobalZoom = template === 'brand_alert_cards' || template === 'brand_alert_trio';
-  const cineZoom = skipGlobalZoom ? 1.0 : lerp(1.0, Number(p.cameraZoomTo) || 1.04, progress);
-  const cineDriftY = skipGlobalZoom ? 0 : lerp(6, -6, progress);
+  const cineZoom = skipGlobalZoom ? 1.0 : lerp(1.0, Number(p.cameraZoomTo) || 1.04, motionP);
+  const cineDriftY = skipGlobalZoom ? 0 : lerp(6, -6, motionP);
 
   ctx.save();
   ctx.globalAlpha = exitAlpha;

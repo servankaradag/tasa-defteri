@@ -698,6 +698,83 @@ export async function renderStandaloneGraphicClip({
 // ============================================================================
 
 const BASE_TRACKS_OUT_DIR = path.join(PROJECT_ROOT, 'output', 'base_tracks');
+const CACHE_DIR = path.join(PROJECT_ROOT, 'cache');
+
+function runFfmpegArgs(args, errorPrefix = 'FFmpeg hatasi') {
+  return new Promise((resolve, reject) => {
+    const proc = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    proc.stderr.on('data', (c) => {
+      stderr += c.toString();
+    });
+    proc.on('error', (err) => reject(new Error(`${errorPrefix}: ${err.message}`)));
+    proc.on('close', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`${errorPrefix} (cikis kodu ${code}):\n${stderr.slice(-700)}`));
+    });
+  });
+}
+
+async function isNonEmptyFile(filePath, minBytes = 32768) {
+  try {
+    const st = await fs.stat(filePath);
+    return st.isFile() && st.size >= minBytes;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Generates (once) and caches a seamless 4-second 1080p dark matte + 24fps film grain loop clip
+ * so broll_placeholder scenes in Base Tracks slice via FFmpeg in milliseconds without Playwright.
+ */
+async function ensurePlaceholderLoopClip({ fps = 30, page }) {
+  const safeFps = Number(fps) === 60 ? 60 : 30;
+  await fs.mkdir(CACHE_DIR, { recursive: true });
+  const cachePath = path.join(CACHE_DIR, `placeholder_loop_1080p${safeFps}.mp4`);
+
+  if (await isNonEmptyFile(cachePath, 32768)) {
+    return { cachePath, cached: true };
+  }
+
+  const loopDurSec = 4.0;
+  const loopDurMs = loopDurSec * 1000;
+  const totalFrames = Math.round(loopDurSec * safeFps);
+  const deltaMs = 1000 / safeFps;
+
+  console.log(
+    `[Ana Video] Ilk seferlik 4s koyu-greyn onbellek klibi uretiliyor -> cache/${path.basename(cachePath)} (${totalFrames} kare)...`
+  );
+
+  const tmpPath = `${cachePath}.tmp.mp4`;
+  const encoder = createClipEncoder({
+    outputPath: tmpPath,
+    fps: safeFps,
+    transparent: false,
+    codecMode: 'h264_basetrack',
+  });
+
+  const loopProps = {
+    transparent: false,
+    backgroundMode: 'mp4_full',
+    seamlessLoop: true,
+  };
+
+  for (let f = 0; f < totalFrames; f++) {
+    const currentMs = f * deltaMs;
+    await page.evaluate(
+      ({ p, ms, dur }) => window.renderGraphic('broll_placeholder', p, ms, dur),
+      { p: loopProps, ms: currentMs, dur: loopDurMs }
+    );
+    const pngBuf = await page.screenshot({ type: 'png', omitBackground: false });
+    await encoder.writeFrame(pngBuf);
+  }
+  await encoder.finish();
+  await fs.rename(tmpPath, cachePath);
+
+  console.log(`[Ana Video] Placeholder onbellek klibi hazir: cache/${path.basename(cachePath)}`);
+  return { cachePath, cached: false };
+}
 
 async function muxVoiceAndSfx({ videoPath, voicePath, outputPath, cues = [], durationSec }) {
   const durStr = Number(durationSec).toFixed(3);
@@ -852,130 +929,241 @@ export async function renderBaseTrackVideo({
   const previewName = `${safeSlug}.preview.png`;
   const previewPath = path.join(outputDir, previewName);
   const metaPath = path.join(outputDir, `${safeSlug}.meta.json`);
+  const tmpDir = path.join(outputDir, `_bt_tmp_${safeSlug}_${Date.now()}`);
+  await fs.mkdir(tmpDir, { recursive: true });
 
-  const { server, port } = await startGraphicsServer();
-  let browser;
+  // Compute exact telescoping integer frame counts per scene so total frames match audio with ZERO drift
+  const frameScenes = scenes.map((sc, idx) => {
+    const isLast = idx === scenes.length - 1;
+    const startFrame = Math.round(sc.startSec * safeFps);
+    const endFrame = isLast ? totalFrames : Math.max(startFrame + 1, Math.round(sc.endSec * safeFps));
+    const segFrames = Math.max(1, endFrame - startFrame);
+    return {
+      ...sc,
+      startFrame,
+      endFrame,
+      segFrames,
+      exactDurSec: segFrames / safeFps,
+    };
+  });
+
+  const graphicScenes = frameScenes.filter((s) => s.template !== 'broll_placeholder');
+  const placeholderScenes = frameScenes.filter((s) => s.template === 'broll_placeholder');
+  const graphicCount = graphicScenes.length;
+  const cacheLoopTarget = path.join(CACHE_DIR, `placeholder_loop_1080p${safeFps}.mp4`);
+  const placeholderCacheReady = await isNonEmptyFile(cacheLoopTarget, 32768);
+  const needsBrowser = graphicCount > 0 || (placeholderScenes.length > 0 && !placeholderCacheReady);
+
+  let server = null;
+  let browser = null;
 
   try {
-    browser = await chromium.launch({
-      headless: true,
-      args: CHROMIUM_LINUX_ARGS,
-    });
+    let page = null;
+    if (needsBrowser) {
+      const srv = await startGraphicsServer();
+      server = srv.server;
+      browser = await chromium.launch({
+        headless: true,
+        args: CHROMIUM_LINUX_ARGS,
+      });
 
-    const context = await browser.newContext({
-      viewport: { width, height },
-      deviceScaleFactor: 1,
-    });
-    const page = await context.newPage();
-    page.on('pageerror', (err) => {
-      console.error(`\n[Ana Video Browser Hatasi] ${err.message}`);
-    });
+      const context = await browser.newContext({
+        viewport: { width, height },
+        deviceScaleFactor: 1,
+      });
+      page = await context.newPage();
+      page.on('pageerror', (err) => {
+        console.error(`\n[Ana Video Browser Hatasi] ${err.message}`);
+      });
 
-    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.__V2_GRAPHICS_READY__ === true, { timeout: 15000 });
-    await page.evaluate(async () => {
-      try {
-        await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
-      } catch {
-        // Offline fallback
-      }
-    });
+      await page.goto(`http://127.0.0.1:${srv.port}/`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => window.__V2_GRAPHICS_READY__ === true, { timeout: 15000 });
+      await page.evaluate(async () => {
+        try {
+          await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
+        } catch {
+          // Offline fallback
+        }
+      });
 
-    // Preload all logos & images referenced across all scenes
-    const logoIds = new Set();
-    const imageSpecs = [];
-    for (const sc of scenes) {
-      const p = sc.props || {};
-      if (Array.isArray(p.items)) {
-        for (const it of p.items) {
-          if (it.logo || it.brand) logoIds.add(String(it.logo || it.brand).toLowerCase());
+      // Preload all logos & images referenced across graphic scenes
+      const logoIds = new Set();
+      const imageSpecs = [];
+      for (const sc of graphicScenes) {
+        const p = sc.props || {};
+        if (Array.isArray(p.items)) {
+          for (const it of p.items) {
+            if (it.logo || it.brand) logoIds.add(String(it.logo || it.brand).toLowerCase());
+          }
+        }
+        if (p.left?.logo) logoIds.add(String(p.left.logo).toLowerCase());
+        if (p.right?.logo) logoIds.add(String(p.right.logo).toLowerCase());
+        if (p.image) {
+          const rawImg = String(p.image).replace(/\\/g, '/');
+          const imgUrl =
+            rawImg.startsWith('http://') || rawImg.startsWith('https://') || rawImg.startsWith('/')
+              ? rawImg
+              : rawImg.startsWith('assets/')
+                ? `/${rawImg}`
+                : `/assets/${rawImg}`;
+          imageSpecs.push({ key: p.image, url: imgUrl });
         }
       }
-      if (p.left?.logo) logoIds.add(String(p.left.logo).toLowerCase());
-      if (p.right?.logo) logoIds.add(String(p.right.logo).toLowerCase());
-      if (p.image) {
-        const rawImg = String(p.image).replace(/\\/g, '/');
-        const imgUrl =
-          rawImg.startsWith('http://') || rawImg.startsWith('https://') || rawImg.startsWith('/')
-            ? rawImg
-            : rawImg.startsWith('assets/')
-              ? `/${rawImg}`
-              : `/assets/${rawImg}`;
-        imageSpecs.push({ key: p.image, url: imgUrl });
+      if (logoIds.size > 0) {
+        await page.evaluate((ids) => window.preloadLogos?.(ids), Array.from(logoIds));
+      }
+      if (imageSpecs.length > 0) {
+        await page.evaluate((imgs) => window.preloadImages?.(imgs), imageSpecs);
       }
     }
-    if (logoIds.size > 0) {
-      await page.evaluate((ids) => window.preloadLogos?.(ids), Array.from(logoIds));
-    }
-    if (imageSpecs.length > 0) {
-      await page.evaluate((imgs) => window.preloadImages?.(imgs), imageSpecs);
-    }
 
-    // Choose representative preview frame (prefer first graphic scene at ~75%, else 50% of video)
-    const firstGraphicScene = scenes.find((s) => s.template !== 'broll_placeholder');
-    const previewTimeSec = firstGraphicScene
-      ? firstGraphicScene.startSec + firstGraphicScene.durationSec * 0.75
-      : totalDurationSec * 0.5;
-    const previewFrameIdx = Math.min(totalFrames - 1, Math.max(0, Math.round(previewTimeSec * safeFps)));
+    let placeholderLoopPath = null;
+    if (placeholderScenes.length > 0) {
+      const loopInfo = await ensurePlaceholderLoopClip({ fps: safeFps, page });
+      placeholderLoopPath = loopInfo.cachePath;
+    }
 
     const startTime = Date.now();
-    const graphicCount = scenes.filter((s) => s.template !== 'broll_placeholder').length;
     console.log(
-      `[Ana Video] Uretiliyor: ${fileName} [${scenes.length} sahne (${graphicCount} grafik), ${totalDurationSec.toFixed(2)}s @ ${safeFps}fps, ${totalFrames} kare]`
+      `[Ana Video] Hizli hibrit uretim: ${fileName} [${frameScenes.length} sahne: ${graphicCount} grafik + ${placeholderScenes.length} hizli FFmpeg placeholder, ${totalDurationSec.toFixed(2)}s @ ${safeFps}fps]`
     );
 
-    const encoder = createClipEncoder({
-      outputPath: silentVideoPath,
-      fps: safeFps,
-      transparent: false,
-      codecMode: 'h264_basetrack',
-    });
+    const segmentPaths = [];
+    let completedFrames = 0;
+    let previewCaptured = false;
+    const firstGraphicIdx = frameScenes.findIndex((s) => s.template !== 'broll_placeholder');
 
-    let activeSceneIdx = 0;
-    for (let f = 0; f < totalFrames; f++) {
-      const tSec = f * deltaSec;
-      while (activeSceneIdx < scenes.length - 1 && tSec >= scenes[activeSceneIdx].endSec) {
-        activeSceneIdx++;
-      }
-      const sc = scenes[activeSceneIdx];
-      const localMs = Math.max(0, (tSec - sc.startSec) * 1000);
-      const sceneDurMs = Math.max(200, sc.durationSec * 1000);
+    for (let idx = 0; idx < frameScenes.length; idx++) {
+      const sc = frameScenes[idx];
+      const segPath = path.join(tmpDir, `seg_${String(idx + 1).padStart(3, '0')}.mp4`);
+      segmentPaths.push(segPath);
 
-      await page.evaluate(
-        ({ tpl, p, ms, dur }) => window.renderGraphic(tpl, p, ms, dur),
-        {
-          tpl: sc.template,
-          p: { ...sc.props, transparent: false, backgroundMode: 'mp4_full' },
-          ms: localMs,
-          dur: sceneDurMs,
-        }
-      );
+      if (sc.template === 'broll_placeholder') {
+        // Ultra-fast FFmpeg loop slice directly from cached 4s dark-grain placeholder (ZERO Playwright frames!)
+        await runFfmpegArgs(
+          [
+            '-y',
+            '-stream_loop',
+            '-1',
+            '-i',
+            placeholderLoopPath,
+            '-t',
+            sc.exactDurSec.toFixed(4),
+            '-frames:v',
+            String(sc.segFrames),
+            '-c:v',
+            'libx264',
+            '-preset',
+            'veryfast',
+            '-crf',
+            '20',
+            '-maxrate',
+            '8M',
+            '-bufsize',
+            '16M',
+            '-pix_fmt',
+            'yuv420p',
+            '-r',
+            String(safeFps),
+            '-video_track_timescale',
+            '15360',
+            '-an',
+            segPath,
+          ],
+          `FFmpeg placeholder kesim hatasi (${sc.id})`
+        );
 
-      const pngBuf = await page.screenshot({ type: 'png', omitBackground: false });
-      if (f === previewFrameIdx) {
-        await fs.writeFile(previewPath, pngBuf);
-      }
-      await encoder.writeFrame(pngBuf);
-
-      if ((f + 1) % 15 === 0 || f + 1 === totalFrames) {
+        completedFrames += sc.segFrames;
         onProgress({
-          frame: f + 1,
+          frame: Math.min(totalFrames, completedFrames),
           totalFrames,
-          pct: Math.round(((f + 1) / totalFrames) * 100),
-          sceneIdx: activeSceneIdx + 1,
-          sceneCount: scenes.length,
+          pct: Math.min(99, Math.round((completedFrames / totalFrames) * 100)),
+          sceneIdx: idx + 1,
+          sceneCount: frameScenes.length,
         });
+      } else {
+        // Render ONLY genuine infographic scenes frame-by-frame via Playwright + graphics-engine.js
+        const encoder = createClipEncoder({
+          outputPath: segPath,
+          fps: safeFps,
+          transparent: false,
+          codecMode: 'h264_basetrack',
+        });
+
+        const sceneDurMs = Math.max(200, sc.exactDurSec * 1000);
+        const deltaMs = 1000 / safeFps;
+        const capturePreviewHere = !previewCaptured && idx === firstGraphicIdx;
+        const previewLocalFrame = Math.min(sc.segFrames - 1, Math.round(sc.segFrames * 0.75));
+        const effectiveProps = { ...sc.props, transparent: false, backgroundMode: 'mp4_full' };
+
+        for (let lf = 0; lf < sc.segFrames; lf++) {
+          const localMs = lf * deltaMs;
+          await page.evaluate(
+            ({ tpl, p, ms, dur }) => window.renderGraphic(tpl, p, ms, dur),
+            { tpl: sc.template, p: effectiveProps, ms: localMs, dur: sceneDurMs }
+          );
+          const pngBuf = await page.screenshot({ type: 'png', omitBackground: false });
+          if (capturePreviewHere && lf === previewLocalFrame) {
+            await fs.writeFile(previewPath, pngBuf);
+            previewCaptured = true;
+          }
+          await encoder.writeFrame(pngBuf);
+
+          completedFrames++;
+          if ((lf + 1) % 15 === 0 || lf + 1 === sc.segFrames) {
+            onProgress({
+              frame: Math.min(totalFrames, completedFrames),
+              totalFrames,
+              pct: Math.min(99, Math.round((completedFrames / totalFrames) * 100)),
+              sceneIdx: idx + 1,
+              sceneCount: frameScenes.length,
+            });
+          }
+        }
+
+        await encoder.finish();
       }
     }
 
-    await encoder.finish();
+    if (!previewCaptured && placeholderLoopPath) {
+      await runFfmpegArgs(
+        ['-y', '-ss', '0.5', '-i', placeholderLoopPath, '-frames:v', '1', previewPath],
+        'FFmpeg onizleme kare cikarma hatasi'
+      );
+    }
+
+    // Hard-cut zero-reencode stream concatenation across all scene segments
+    if (segmentPaths.length === 1) {
+      await fs.rename(segmentPaths[0], silentVideoPath);
+    } else {
+      const concatListPath = path.join(tmpDir, 'concat.txt');
+      const concatBody = segmentPaths
+        .map((p) => `file '${p.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`)
+        .join('\n');
+      await fs.writeFile(concatListPath, concatBody, 'utf-8');
+      await runFfmpegArgs(
+        [
+          '-y',
+          '-f',
+          'concat',
+          '-safe',
+          '0',
+          '-i',
+          concatListPath,
+          '-c:v',
+          'copy',
+          silentVideoPath,
+        ],
+        'FFmpeg sahne birlestirme hatasi'
+      );
+    }
 
     // Collect timeline-aligned beat SFX across all non-placeholder graphic scenes
     const timelineCues = [];
     if (includeSfx) {
-      for (const sc of scenes) {
+      for (const sc of frameScenes) {
         if (sc.template === 'broll_placeholder') continue;
-        const localCues = buildTemplateSfxCues(sc.template, sc.props, sc.durationSec);
+        const localCues = buildTemplateSfxCues(sc.template, sc.props, sc.exactDurSec);
         for (const c of localCues) {
           const globalAt = Number((sc.startSec + c.atSec).toFixed(3));
           if (globalAt < totalDurationSec - 0.1) {
@@ -1005,7 +1193,7 @@ export async function renderBaseTrackVideo({
       title: project.title || safeSlug,
       durationSec: Number(totalDurationSec.toFixed(2)),
       fps: safeFps,
-      sceneCount: scenes.length,
+      sceneCount: frameScenes.length,
       graphicCount,
       includeSfx: Boolean(includeSfx && sfxCount > 0),
       sfxCount,
@@ -1018,11 +1206,12 @@ export async function renderBaseTrackVideo({
     await fs.writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf-8');
 
     console.log(
-      `[Ana Video] Hazir: ${fileName} (${(st.size / (1024 * 1024)).toFixed(2)} MB, ${scenes.length} sahne, ${sfxCount} SFX, ${elapsedSec}s)`
+      `[Ana Video] Hazir: ${fileName} (${(st.size / (1024 * 1024)).toFixed(2)} MB, ${frameScenes.length} sahne, ${sfxCount} SFX, ${elapsedSec}s)`
     );
     return { ...meta, outputPath: finalPath };
   } finally {
     if (browser) await browser.close().catch(() => {});
-    await new Promise((resolve) => server.close(resolve));
+    if (server) await new Promise((resolve) => server.close(resolve));
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
 }

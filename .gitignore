@@ -10,6 +10,7 @@ node_modules/
 output/
 frames/
 tmp/
+cache/
 *.log
 
 # Large Media Files (Audio / Video / Images)

@@ -2099,10 +2099,10 @@ function detectBrandsInSentence(sentence) {
  * Infers a smart default graphic template strictly from the user's REAL sentence text:
  * - Year (e.g. 2026) -> timeline_strip
  * - Large number / percentage -> rolling_counter
- * - Brand name (BMW, Toyota, Ford, NVIDIA, ...) -> brand_vs
+ * - At least 2 distinct brands (and never back-to-back brand_vs) -> brand_vs (clean logo + brand + icon)
  * - Otherwise -> broll_placeholder (clean dark matte backdrop for CapCut B-roll/meme)
  */
-function inferSmartBaseTrackScene(sentence) {
+function inferSmartBaseTrackScene(sentence, prevTemplate = null) {
   const text = String(sentence || '').trim();
   if (!text) return { template: 'broll_placeholder', props: {} };
 
@@ -2168,10 +2168,10 @@ function inferSmartBaseTrackScene(sentence) {
     };
   }
 
-  // 3) Brand name(s) mentioned -> brand_vs
-  if (brands.length > 0) {
+  // 3) At least 2 distinct brands compared (and never back-to-back brand_vs) -> clean brand_vs
+  if (brands.length >= 2 && prevTemplate !== 'brand_vs') {
     const b1 = brands[0];
-    const b2 = brands[1] || { key: '', display: 'MARKET', hasLogo: false };
+    const b2 = brands[1];
     return {
       template: 'brand_vs',
       props: {
@@ -2179,18 +2179,17 @@ function inferSmartBaseTrackScene(sentence) {
         left: {
           logo: b1.hasLogo ? b1.key : '',
           brand: b1.display,
-          metricLabel: 'FOCUS',
-          metricValue: '#1',
-          barPercent: 80,
+          metricLabel: '',
+          metricValue: '',
+          barPercent: '',
           color: '#D93829',
-          roughEmphasis: { type: 'circle', color: '#D93829' },
         },
         right: {
           logo: b2.hasLogo ? b2.key : '',
           brand: b2.display,
-          metricLabel: 'BENCHMARK',
-          metricValue: 'AVG',
-          barPercent: 45,
+          metricLabel: '',
+          metricValue: '',
+          barPercent: '',
           color: '#E5A93C',
         },
       },
@@ -2252,6 +2251,7 @@ function splitRealScriptToBaseTrackScenes(scriptText, totalDurationSec) {
 
   const scenes = [];
   let cursor = 0;
+  let prevTemplate = null;
   for (let i = 0; i < sentences.length; i++) {
     const isLast = i === sentences.length - 1;
     const remaining = round3(Math.max(0.5, total - cursor));
@@ -2261,7 +2261,8 @@ function splitRealScriptToBaseTrackScenes(scriptText, totalDurationSec) {
       ? remaining
       : round3(Math.max(0.6, Math.min(rawDur, Math.max(0.6, total - cursor - minLeftForRest))));
     const end = isLast ? total : round3(cursor + dur);
-    const inferred = inferSmartBaseTrackScene(sentences[i]);
+    const inferred = inferSmartBaseTrackScene(sentences[i], prevTemplate);
+    prevTemplate = inferred.template;
 
     scenes.push({
       id: `scene_${String(i + 1).padStart(2, '0')}`,
