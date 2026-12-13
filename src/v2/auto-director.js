@@ -9,6 +9,10 @@ const ALLOWED_TEMPLATES = new Set([
   'headline_card',
 ]);
 
+const ALLOWED_ICONS = new Set(['none', 'car', 'money', 'warning', 'target']);
+const ALLOWED_END_VARIANTS = new Set(['goal', 'danger', 'neutral']);
+const ALLOWED_THEMES = new Set(['dark_slate', 'newsprint']);
+
 export const KNOWN_BRAND_CATALOG = [
   { key: 'bmw', display: 'BMW' },
   { key: 'toyota', display: 'TOYOTA' },
@@ -92,6 +96,57 @@ function isAutomotiveContext(fullScript) {
   return autoRx.test(lower);
 }
 
+function isDangerTone(text) {
+  const lower = String(text || '').toLocaleLowerCase('tr-TR');
+  const dangerWords = [
+    'crisis',
+    'recall',
+    'fire',
+    'crash',
+    'warning',
+    'danger',
+    'scandal',
+    'lawsuit',
+    'bankrupt',
+    'collapse',
+    'kriz',
+    'yangın',
+    'tehlike',
+    'uyarı',
+    'geri çağır',
+    'çöküş',
+    'skandal',
+    'felaket',
+    'yasak',
+  ];
+  return dangerWords.some((w) => lower.includes(w));
+}
+
+function isGoalTone(text) {
+  const lower = String(text || '').toLocaleLowerCase('tr-TR');
+  const goalWords = [
+    'goal',
+    'target',
+    'fund',
+    'challenge',
+    'build',
+    'grow',
+    'growth',
+    'launch',
+    'roadmap',
+    'milestone',
+    'wedding',
+    'experiment',
+    'hedef',
+    'büyüme',
+    'meydan okuma',
+    'plan',
+    'başarı',
+    'kazan',
+  ];
+  return goalWords.some((w) => lower.includes(w));
+}
+
 function extractMetricsFromSentence(sentence) {
   const s = String(sentence || '');
   const found = [];
@@ -113,6 +168,8 @@ function extractMetricsFromSentence(sentence) {
       toValue,
       prefix,
       suffix: '',
+      decimals: 0,
+      unitType: 'currency',
       shortLabel: formatShortNumber(toValue, prefix),
       badge: prefix === '$' ? 'USD' : '',
       raw: m[0],
@@ -120,7 +177,7 @@ function extractMetricsFromSentence(sentence) {
     });
   }
 
-  // 2) English spelled-out scaled numbers: "ten thousand dollars", "five million users", "hundred thousand"
+  // 2) English spelled-out scaled numbers: "ten thousand dollars", "five million users"
   const enWordScaledRx =
     /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\s+(thousand|million|billion)(?:\s+(dollars?|euros?|bucks?|followers?|subscribers?|users?|views?|vehicles?|cars?))?\b/gi;
   while ((m = enWordScaledRx.exec(s)) !== null) {
@@ -145,6 +202,8 @@ function extractMetricsFromSentence(sentence) {
         toValue,
         prefix,
         suffix: '',
+        decimals: 0,
+        unitType: isDollar || isEuro ? 'currency' : noun || 'count',
         shortLabel: formatShortNumber(toValue, prefix),
         badge,
         raw: m[0],
@@ -153,7 +212,7 @@ function extractMetricsFromSentence(sentence) {
     }
   }
 
-  // 3) Digit scaled numbers (TR + EN): "32 milyon", "1.5 milyar", "500 bin", "10k", "2.5M"
+  // 3) Digit scaled numbers (TR + EN): "32 milyon", "1.5 milyar", "500 bin", "10k"
   const scaledRx =
     /(\d+(?:[.,]\d+)?)\s*(milyar|billion|milyon|million|bin|thousand|k|m|b)(?=$|[^a-zA-ZçğıöşüÇĞİÖŞÜ])/gi;
   while ((m = scaledRx.exec(s)) !== null) {
@@ -171,6 +230,8 @@ function extractMetricsFromSentence(sentence) {
         toValue,
         prefix,
         suffix: '',
+        decimals: 0,
+        unitType: isDollar ? 'currency' : 'count',
         shortLabel: formatShortNumber(toValue, prefix),
         badge: '',
         raw: m[0],
@@ -184,10 +245,13 @@ function extractMetricsFromSentence(sentence) {
   while ((m = pctRx.exec(s)) !== null) {
     const val = Number((m[1] || m[2]).replace(',', '.'));
     if (Number.isFinite(val) && val > 0) {
+      const isInt = Number.isInteger(val);
       found.push({
-        toValue: Math.round(val),
+        toValue: isInt ? val : Number(val.toFixed(1)),
         prefix: '',
         suffix: '%',
+        decimals: isInt ? 0 : 1,
+        unitType: 'percent',
         shortLabel: `${val}%`,
         badge: '',
         raw: m[0],
@@ -196,7 +260,7 @@ function extractMetricsFromSentence(sentence) {
     }
   }
 
-  // 5) Contextual numeric stats (even < 100!) like "55 followers", "120 users", "100 dollars", "500 views"
+  // 5) Contextual numeric stats like "55 followers", "120 users", "100 dollars"
   const unitStatRx =
     /\b(\d+(?:[.,]\d{3})*)\s+(followers?|subscribers?|subs|users?|customers?|clients?|views?|downloads?|dollars?|dolar|euros?|lira|projects?|tools?|ideas?|companies|brands|takipçi|abone|kullanıcı|müşteri|proje|araç)\b/gi;
   while ((m = unitStatRx.exec(s)) !== null) {
@@ -231,6 +295,8 @@ function extractMetricsFromSentence(sentence) {
         toValue: Math.round(num),
         prefix,
         suffix: '',
+        decimals: 0,
+        unitType: isDollar || isEuro ? 'currency' : badge || noun,
         shortLabel: formatShortNumber(num, prefix),
         badge,
         raw: m[0],
@@ -253,6 +319,8 @@ function extractMetricsFromSentence(sentence) {
       toValue: Math.round(num),
       prefix: '',
       suffix: '',
+      decimals: 0,
+      unitType: 'count',
       shortLabel: formatShortNumber(num),
       badge: '',
       raw,
@@ -269,6 +337,8 @@ function extractMetricsFromSentence(sentence) {
         toValue: Math.round(v),
         prefix: '',
         suffix: 'x',
+        decimals: 0,
+        unitType: 'multiplier',
         shortLabel: `${v}x`,
         badge: '',
         raw: multMatch[0],
@@ -280,9 +350,6 @@ function extractMetricsFromSentence(sentence) {
   return found;
 }
 
-/**
- * Extracts challenge / countdown duration spans like "30 days", "7 days", "6 months", "30 gün", "6 ay".
- */
 function extractDurationChallenge(sentence) {
   const s = String(sentence || '');
   const m = s.match(/\b(\d{1,3})\s*(days?|weeks?|months?|gün|hafta|ay)\b/i);
@@ -348,6 +415,8 @@ function pickHighlightPhrase(sentence) {
     /episode one/i,
     /wedding fund/i,
     /zero dollars/i,
+    /how far zero gets us/i,
+    /marry my girlfriend/i,
     /garaja sokmayın/i,
     /geri çağırma/i,
     /resmi bülten/i,
@@ -363,8 +432,56 @@ function pickHighlightPhrase(sentence) {
   return words.slice(-3).join(' ');
 }
 
+function pickRollingCounterIcon(metric, sentence, { isAutomotive = false } = {}) {
+  if (isAutomotive) return 'car';
+  if (metric?.kind === 'currency' || metric?.prefix === '$' || metric?.prefix === '€') return 'money';
+  if (isDangerTone(sentence)) return 'warning';
+  if (isGoalTone(sentence)) return 'target';
+  return 'none';
+}
+
 /**
- * Scores every candidate graphic template for a single sentence (Bilingual TR + EN).
+ * Checks whether a bar_chart mixes incompatible units (e.g., followers vs dollars) — CRITICAL Phase 0 guardrail.
+ */
+function hasMixedUnitsInBarChart(props) {
+  const bars = Array.isArray(props?.bars) ? props.bars : [];
+  if (bars.length < 2) return true;
+
+  // Check explicit per-bar prefix/suffix mismatch
+  const prefixes = new Set(bars.map((b) => String(b.prefix ?? props.prefix ?? '').trim()));
+  const suffixes = new Set(bars.map((b) => String(b.suffix ?? props.suffix ?? '').trim()));
+  if (prefixes.size > 1 || suffixes.size > 1) return true;
+
+  // Check semantic label categories (currency vs audience vs time)
+  const classifyLabel = (lbl) => {
+    const l = String(lbl || '').toLowerCase();
+    if (/\$|€|£|dollar|usd|euro|fund|cash|money|revenue|income|cost|price|lira|dolar|para|gelir/.test(l)) return 'currency';
+    if (/follow|sub|user|member|client|customer|view|takip|abone|kullanıcı/.test(l)) return 'audience';
+    if (/day|week|month|year|hour|gün|hafta|ay|yıl/.test(l)) return 'time';
+    return 'generic';
+  };
+  const cats = new Set(bars.map((b) => classifyLabel(b.label)).filter((c) => c !== 'generic'));
+  if (cats.size > 1) return true;
+
+  return false;
+}
+
+function buildHeadlineCardForSentence(text, { badge = 'KEY POINT', source = 'NOTE · ARCHIVE', date = '2026' } = {}) {
+  const clean = String(text || '').trim();
+  const shortHeadline = clean.length > 92 ? `${clean.slice(0, 89).trim()}…` : clean;
+  return {
+    source,
+    date,
+    badge,
+    headline: shortHeadline,
+    highlightText: pickHighlightPhrase(shortHeadline),
+    excerpt: '',
+    roughEmphasis: { type: 'circle', color: '#D93829' },
+  };
+}
+
+/**
+ * Scores every candidate graphic template for a single sentence (Bilingual TR + EN, Unit-Safe & Topic-Agnostic).
  */
 function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false } = {}) {
   const text = String(scene.scriptExcerpt || '').trim();
@@ -382,11 +499,10 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
   const durationChallenge = extractDurationChallenge(text);
   const metrics = extractMetricsFromSentence(text);
   const brands = detectBrandsInSentence(text, availableLogos);
-  const counterIcon = isAutomotive ? 'car_alert' : 'none';
+  const sentenceDanger = isDangerTone(text);
+  const sentenceGoal = isGoalTone(text);
 
-  // Bilingual Humor / Casual / Punchline signals -> encourage leaving as CapCut B-Roll / Meme
   const humorHits = countKeywordHits(lower, [
-    // TR
     'şaka',
     'komik',
     'dayı',
@@ -405,16 +521,13 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
     'işte asıl',
     'trajikomik',
     'delilik',
-    // EN
     'honestly',
     'they are right',
     'might fail',
     'that is fine',
-    'that\'s fine',
+    "that's fine",
     'beg brands',
     'no company cares',
-    'let\'s see',
-    'spoiler',
     'funny',
     'crazy',
     'ridiculous',
@@ -422,7 +535,6 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
   ]);
 
   const comparisonHits = countKeywordHits(lower, [
-    // TR
     'daha fazla',
     'katı',
     'karşısında',
@@ -434,7 +546,6 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
     'geçti',
     'yarış',
     'kıyas',
-    // EN
     'versus',
     ' vs ',
     'compared',
@@ -450,7 +561,6 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
   ]);
 
   const crisisOrTimelineHits = countKeywordHits(lower, [
-    // TR
     'kriz',
     'rekor',
     'zirve',
@@ -464,7 +574,6 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
     'başladı',
     'yükseldi',
     'tırman',
-    // EN
     'crisis',
     'record',
     'peak',
@@ -481,7 +590,6 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
   ]);
 
   const evidenceHits = countKeywordHits(lower, [
-    // TR
     'rapor',
     'belge',
     'bülten',
@@ -501,7 +609,6 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
     'itiraf',
     'kural',
     'deney',
-    // EN
     'report',
     'official',
     'warning',
@@ -525,7 +632,6 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
   ]);
 
   const chartHits = countKeywordHits(lower, [
-    // TR
     'oranı',
     'payı',
     'dağılım',
@@ -538,7 +644,6 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
     'liste',
     'lider',
     'bölümü',
-    // EN
     'share',
     'market',
     'ranking',
@@ -548,7 +653,6 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
     'percent',
     'top ',
     'highest',
-    'most ',
     'compare',
   ]);
 
@@ -560,6 +664,7 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
     const score = 76 + (years.length >= 2 ? 22 : 0) + crisisOrTimelineHits * 9 + (metrics.length > 0 ? 8 : 0) - humorPenalty;
     const peakYear = years[years.length - 1];
     const primaryMetric = metrics[0];
+    const endVariant = sentenceDanger ? 'danger' : sentenceGoal ? 'goal' : 'neutral';
     let nodes;
     if (years.length >= 2) {
       const picked = years.slice(0, 4);
@@ -568,7 +673,7 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
         return {
           year: String(yr),
           value: isLast && primaryMetric ? primaryMetric.shortLabel : idx === 0 ? 'START' : isLast ? 'PEAK' : 'SHIFT',
-          label: isLast ? (crisisOrTimelineHits > 0 ? 'CRISIS' : 'PEAK') : '',
+          label: isLast ? (endVariant === 'danger' ? 'CRISIS' : endVariant === 'goal' ? 'GOAL' : 'FOCUS') : '',
           critical: isLast,
         };
       });
@@ -579,7 +684,7 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
         {
           year: String(peakYear),
           value: primaryMetric ? primaryMetric.shortLabel : String(peakYear),
-          label: crisisOrTimelineHits > 0 ? 'CRISIS PEAK' : 'FOCUS',
+          label: endVariant === 'danger' ? 'CRISIS PEAK' : endVariant === 'goal' ? 'TARGET' : 'MILESTONE',
           critical: true,
         },
       ];
@@ -587,8 +692,8 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
     const reasonTag =
       years.length >= 2
         ? `${years[0]}–${peakYear} yıl geçişi`
-        : crisisOrTimelineHits > 0
-          ? `${peakYear} yılı ve kriz/rekor vurgusu`
+        : sentenceDanger
+          ? `${peakYear} yılı ve kriz/uyarı vurgusu`
           : `${peakYear} yıl vurgusu`;
     candidates.push({
       template: 'timeline_strip',
@@ -596,31 +701,34 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
       aiReason: `${reasonTag} → Zaman Çizelgesi seçildi`,
       props: {
         title: `${nodes[0].year} — ${nodes[nodes.length - 1].year}`,
+        endVariant,
         nodes,
-        roughEmphasis: { type: 'circle', color: '#D93829' },
+        roughEmphasis: { type: 'circle', color: endVariant === 'danger' ? '#D93829' : '#E5A93C' },
       },
     });
   } else if (durationChallenge) {
     const { count, unitLabel, pluralEn, raw } = durationChallenge;
     const mid = Math.max(2, Math.round(count / 2));
+    const endVariant = sentenceDanger ? 'danger' : 'goal';
     const score = 78 + crisisOrTimelineHits * 8 - humorPenalty;
     candidates.push({
       template: 'timeline_strip',
       score,
-      aiReason: `${raw} süreç / meydan okuma planı → Zaman Çizelgesi seçildi`,
+      aiReason: `${raw} süreç / hedef planı → Zaman Çizelgesi (${endVariant}) seçildi`,
       props: {
         title: `${count}-${unitLabel} CHALLENGE`,
+        endVariant,
         nodes: [
           { year: `${unitLabel} 1`, value: 'START', label: 'LAUNCH', critical: false },
-          { year: `${unitLabel} ${mid}`, value: 'BUILD', label: 'TEST & ITERATE', critical: false },
-          { year: `${unitLabel} ${count}`, value: `${count} ${pluralEn}`, label: 'DEADLINE', critical: true },
+          { year: `${unitLabel} ${mid}`, value: 'BUILD', label: 'ITERATE', critical: false },
+          { year: `${unitLabel} ${count}`, value: `${count} ${pluralEn}`, label: 'GOAL', critical: true },
         ],
-        roughEmphasis: { type: 'circle', color: '#D93829' },
+        roughEmphasis: { type: 'circle', color: endVariant === 'danger' ? '#D93829' : '#E5A93C' },
       },
     });
   }
 
-  // 2) rolling_counter candidate (Currency, scaled numbers, percentages, or unit stats like "55 followers")
+  // 2) rolling_counter candidate (Unit-clean single hero metric + dynamic topic-appropriate icon)
   if (metrics.length > 0) {
     const topM = metrics[0];
     const isStrongMetric =
@@ -630,21 +738,21 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
       (topM.kind === 'currency' ? 6 : 0) +
       crisisOrTimelineHits * 5 -
       humorPenalty;
-    const formattedDisplay = topM.shortLabel;
+    const iconChoice = pickRollingCounterIcon(topM, text, { isAutomotive });
     candidates.push({
       template: 'rolling_counter',
       score,
-      aiReason: `Vurucu sayısal veri (${formattedDisplay}) → Sayaç seçildi`,
+      aiReason: `Vurucu sayısal veri (${topM.shortLabel}) → Sayaç seçildi`,
       props: {
         fromValue: 0,
         toValue: topM.toValue,
         prefix: topM.prefix || '',
         suffix: topM.suffix || '',
+        decimals: topM.decimals ?? 0,
         topBadge: topM.badge || (brands[0] ? brands[0].display : years[0] ? String(years[0]) : ''),
-        accentColor: crisisOrTimelineHits > 0 ? '#D93829' : '#E5A93C',
-        icon: counterIcon,
-        zeroText: isAutomotive,
-        roughEmphasis: { type: 'circle', color: '#D93829' },
+        accentColor: sentenceDanger ? '#D93829' : '#E5A93C',
+        icon: iconChoice,
+        roughEmphasis: { type: 'circle', color: sentenceDanger ? '#D93829' : '#E5A93C' },
       },
     });
   }
@@ -682,45 +790,36 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
     });
   }
 
-  // 4) bar_chart candidate (distribution / ranking / multi-percentage / 3+ brands)
-  if (
-    (chartHits > 0 && (metrics.length > 0 || brands.length >= 2)) ||
-    metrics.filter((x) => x.kind === 'percent').length >= 2 ||
-    brands.length >= 3
-  ) {
-    const score =
-      62 +
-      chartHits * 11 +
-      (brands.length >= 3 ? 16 : 0) +
-      (metrics.filter((x) => x.kind === 'percent').length >= 2 ? 18 : 0) -
-      humorPenalty;
-    const pctMetrics = metrics.filter((x) => x.kind === 'percent');
-    let bars;
-    if (brands.length >= 2) {
-      bars = brands.slice(0, 4).map((b, i) => ({
-        label: b.display,
-        value: pctMetrics[i]?.toValue || Math.max(12, 42 - i * 10),
-        highlight: i === 0,
-      }));
-    } else if (pctMetrics.length >= 2) {
-      bars = pctMetrics.slice(0, 4).map((pm, i) => ({
-        label: `PART ${i + 1}`,
-        value: pm.toValue,
-        highlight: i === 0,
-      }));
-    } else {
-      const leadVal = Math.min(85, Math.max(25, pctMetrics[0]?.toValue || 58));
-      bars = [
-        { label: brands[0]?.display || 'LEADER', value: leadVal, highlight: true },
-        { label: 'OTHER', value: Math.max(10, 100 - leadVal), highlight: false },
-      ];
-    }
+  // 4) bar_chart candidate — STRICT UNIT COMPATIBILITY: only when >=2 comparable metrics share the SAME unit!
+  const pctMetrics = metrics.filter((x) => x.unitType === 'percent');
+  const sameUnitGroups = new Map();
+  for (const mt of metrics) {
+    const list = sameUnitGroups.get(mt.unitType) || [];
+    list.push(mt);
+    sameUnitGroups.set(mt.unitType, list);
+  }
+  const comparableGroup = Array.from(sameUnitGroups.values()).find((g) => g.length >= 2) || null;
+
+  if (comparableGroup || (chartHits > 0 && brands.length >= 2 && pctMetrics.length >= 2)) {
+    const useGroup = pctMetrics.length >= 2 ? pctMetrics : comparableGroup;
+    const sharedPrefix = useGroup[0]?.prefix || '';
+    const sharedSuffix = useGroup[0]?.suffix || '';
+    const sharedDecimals = useGroup.every((x) => Number.isInteger(x.toValue)) ? 0 : 1;
+    const score = 68 + chartHits * 10 + useGroup.length * 6 - humorPenalty;
+    const bars = useGroup.slice(0, 4).map((mt, i) => ({
+      label: brands[i]?.display || mt.badge || `ITEM ${i + 1}`,
+      value: mt.toValue,
+      highlight: i === 0,
+    }));
     candidates.push({
       template: 'bar_chart',
       score,
-      aiReason: 'Oran / sıralama karşılaştırması → Çubuk Grafik seçildi',
+      aiReason: 'Aynı birimde kıyaslanabilir veriler → Çubuk Grafik seçildi',
       props: {
-        title: brands.length >= 2 ? 'BRAND SHARE' : 'DATA BREAKDOWN',
+        title: brands.length >= 2 ? 'BRAND COMPARISON' : 'DATA BREAKDOWN',
+        prefix: sharedPrefix,
+        suffix: sharedSuffix,
+        decimals: sharedDecimals,
         bars,
         roughEmphasis: { type: 'circle', color: '#D93829' },
       },
@@ -730,9 +829,6 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
   // 5) headline_card candidate (official report, warning, challenge rule, public experiment, key thesis)
   if (evidenceHits > 0) {
     const score = 58 + evidenceHits * 13 + (brands.length > 0 ? 4 : 0) - humorPenalty;
-    const shortHeadline = text.length > 92 ? `${text.slice(0, 89).trim()}…` : text;
-    const hlPhrase = pickHighlightPhrase(shortHeadline);
-
     let sourceLabel = 'NOTE · ARCHIVE';
     let badgeLabel = 'KEY POINT';
     if (lower.includes('nhtsa')) {
@@ -753,7 +849,7 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
     } else if (brands[0]) {
       sourceLabel = `${brands[0].display} · NOTICE`;
       badgeLabel = 'REPORT';
-    } else if (lower.includes('uyarı') || lower.includes('warning') || lower.includes('recall')) {
+    } else if (sentenceDanger) {
       sourceLabel = 'OFFICIAL NOTICE';
       badgeLabel = 'URGENT';
     }
@@ -762,15 +858,11 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
       template: 'headline_card',
       score,
       aiReason: 'Kilit kural / rapor / tez vurgusu → Küpür Kartı seçildi',
-      props: {
+      props: buildHeadlineCardForSentence(text, {
         source: sourceLabel,
-        date: years[0] ? String(years[0]) : '2026',
         badge: badgeLabel,
-        headline: shortHeadline,
-        highlightText: hlPhrase,
-        excerpt: '',
-        roughEmphasis: { type: 'circle', color: '#D93829' },
-      },
+        date: years[0] ? String(years[0]) : '2026',
+      }),
     });
   }
 
@@ -789,21 +881,126 @@ function evaluateSceneLocally(scene, availableLogos = [], { isAutomotive = false
 }
 
 /**
- * Enforces anti-slop director guardrails on any plan (whether Gemini LLM or Local Scorer):
- * 1) Graphic density stays balanced (~35%-50% of scenes, never flooding 100% with graphics).
- * 2) Never repeats the exact same graphic template back-to-back.
- * 3) Strips meaningless #1 / AVG / FOCUS / BENCHMARK dummy text from brand_vs.
+ * Splits any graphic scene longer than maxGraphicSec (default 5.5s, cap at 5.0s) into:
+ * [Graphic (5.0s)] + [broll_placeholder (remaining)] so a graphic NEVER stays frozen on screen!
  */
-function enforceDirectorGuardrails(plannedScenes, evalsByIndex = []) {
+function splitOverlongGraphicScenes(scenes, maxGraphicSec = 6.0, targetGraphicSec = 5.0) {
+  const round3 = (n) => Number(n.toFixed(3));
+  const out = [];
+
+  for (const sc of scenes) {
+    const dur = Number(sc.durationSec) || Number(sc.endSec) - Number(sc.startSec) || 0;
+    if (sc.template !== 'broll_placeholder' && dur > maxGraphicSec && dur - targetGraphicSec >= 1.2) {
+      const splitPoint = round3(Number(sc.startSec) + targetGraphicSec);
+      const words = String(sc.scriptExcerpt || '').trim().split(/\s+/).filter(Boolean);
+      const splitWordIdx = Math.max(1, Math.round(words.length * (targetGraphicSec / dur)));
+      const headText = words.length > 3 ? words.slice(0, splitWordIdx).join(' ') : sc.scriptExcerpt || '';
+      const tailText = words.length > 3 ? words.slice(splitWordIdx).join(' ') : sc.scriptExcerpt || '';
+
+      out.push({
+        ...sc,
+        endSec: splitPoint,
+        durationSec: round3(splitPoint - Number(sc.startSec)),
+        scriptExcerpt: headText,
+      });
+      out.push({
+        id: `${sc.id}_broll`,
+        startSec: splitPoint,
+        endSec: round3(Number(sc.endSec)),
+        durationSec: round3(Number(sc.endSec) - splitPoint),
+        scriptExcerpt: tailText,
+        template: 'broll_placeholder',
+        props: {},
+        aiReason: 'Grafik 5 sn sonra B-Roll alanına devredildi (ekran donmasını önler)',
+      });
+    } else {
+      out.push(sc);
+    }
+  }
+
+  return out.map((s, idx) => ({
+    ...s,
+    id: `scene_${String(idx + 1).padStart(2, '0')}`,
+  }));
+}
+
+/**
+ * Enforces all Phase 0 anti-slop director guardrails on any plan (Gemini LLM or Local Scorer):
+ * 1) Unit safety on bar_chart (never mix different units like followers & dollars!).
+ * 2) Topic-agnostic icon & endVariant sanitization (no car icon on non-car videos, no danger red on goals!).
+ * 3) First scene (00:00) hook & final scene closing headline_card priority.
+ * 4) Graphic density stays balanced (~35%-50% of scenes) + zero consecutive identical graphic templates.
+ * 5) Splits graphic scenes > 6.0s so graphics never sit frozen on screen.
+ * 6) Alternates theme ("dark_slate" <-> "newsprint") across sequential graphic scenes to prevent monotony.
+ */
+function enforceDirectorGuardrails(plannedScenes, evalsByIndex = [], { isAutomotive = false } = {}) {
   const total = plannedScenes.length;
   if (total === 0) return [];
 
   const maxGraphics = total <= 2 ? 1 : Math.max(1, Math.min(total - 1, Math.round(total * 0.48)));
 
+  // Step 1: Sanitize props, enforce unit compatibility & topic-agnostic visuals
   const sanitized = plannedScenes.map((sc, idx) => {
-    const tpl = ALLOWED_TEMPLATES.has(sc.template) ? sc.template : 'broll_placeholder';
-    const props = sc.props && typeof sc.props === 'object' ? { ...sc.props } : {};
+    let tpl = ALLOWED_TEMPLATES.has(sc.template) ? sc.template : 'broll_placeholder';
+    let props = sc.props && typeof sc.props === 'object' ? { ...sc.props } : {};
+    let aiReason = String(sc.aiReason || '').trim();
+    const excerpt = String(sc.scriptExcerpt || '');
 
+    // CRITICAL: Block mixed-unit bar_chart (e.g. followers vs dollars)
+    if (tpl === 'bar_chart' && hasMixedUnitsInBarChart(props)) {
+      const localEval = evalsByIndex[idx];
+      const safeAlt = (localEval?.candidates || []).find(
+        (c) => c.template === 'rolling_counter' || c.template === 'headline_card'
+      );
+      if (safeAlt) {
+        tpl = safeAlt.template;
+        props = { ...safeAlt.props };
+        aiReason = `Farklı birimler bar grafikte birleştirilmedi → ${safeAlt.template === 'rolling_counter' ? 'Sayaç' : 'Küpür Kartı'} seçildi`;
+      } else {
+        tpl = 'headline_card';
+        props = buildHeadlineCardForSentence(excerpt, { source: 'KEY DATA', badge: 'STATUS' });
+        aiReason = 'Farklı birimler bar grafikte birleştirilmedi → Küpür Kartı seçildi';
+      }
+    }
+
+    // Topic-agnostic rolling_counter icon & decimals cleanup
+    if (tpl === 'rolling_counter') {
+      let iconVal = String(props.icon || 'none').toLowerCase();
+      if (iconVal === 'car_alert') iconVal = 'car';
+      if (!ALLOWED_ICONS.has(iconVal)) iconVal = 'none';
+      if (iconVal === 'car' && !isAutomotive) iconVal = 'none';
+      props.icon = iconVal;
+      props.prefix = props.prefix || '';
+      props.suffix = props.suffix || '';
+      if (props.decimals === undefined || props.decimals === null || props.decimals === '') {
+        const tv = Number(props.toValue ?? props.endValue ?? 0);
+        props.decimals = Number.isInteger(tv) ? 0 : 1;
+      }
+    }
+
+    // Clean bar_chart formatting fields (never force "%")
+    if (tpl === 'bar_chart') {
+      props.prefix = props.prefix || '';
+      props.suffix = props.suffix ?? '';
+      if (props.decimals === undefined || props.decimals === null || props.decimals === '') {
+        const allInts = (props.bars || []).every((b) => Number.isInteger(Number(b.value) || 0));
+        props.decimals = allInts ? 0 : 1;
+      }
+    }
+
+    // Topic-agnostic timeline_strip endVariant ("goal" | "danger" | "neutral")
+    if (tpl === 'timeline_strip') {
+      let ev = String(props.endVariant || '').toLowerCase();
+      if (!ALLOWED_END_VARIANTS.has(ev)) {
+        ev = isDangerTone(excerpt) ? 'danger' : isGoalTone(excerpt) ? 'goal' : 'neutral';
+      }
+      if (ev === 'danger' && !isDangerTone(excerpt) && isGoalTone(excerpt)) {
+        ev = 'goal';
+      }
+      props.endVariant = ev;
+    }
+
+    // Strip dummy #1 / AVG / FOCUS / BENCHMARK from brand_vs
     if (tpl === 'brand_vs') {
       for (const sideKey of ['left', 'right']) {
         if (props[sideKey] && typeof props[sideKey] === 'object') {
@@ -820,7 +1017,7 @@ function enforceDirectorGuardrails(plannedScenes, evalsByIndex = []) {
       template: tpl,
       props: tpl === 'broll_placeholder' ? {} : props,
       aiReason:
-        String(sc.aiReason || '').trim() ||
+        aiReason ||
         (tpl === 'broll_placeholder'
           ? evalsByIndex[idx]?.placeholderReason || 'Anlatım sahnesi → CapCut B-Roll alanı bırakıldı'
           : 'AI Yönetmen seçimi'),
@@ -828,7 +1025,44 @@ function enforceDirectorGuardrails(plannedScenes, evalsByIndex = []) {
     };
   });
 
-  // Step A: Trim excess graphics if selection exceeds ~48%
+  // Step 2: Opening hook (Scene #1 at 00:00) — avoid starting on an empty dark screen if script exists
+  if (sanitized[0] && sanitized[0].template === 'broll_placeholder' && sanitized[0].scriptExcerpt) {
+    const firstEval = evalsByIndex[0];
+    if (firstEval?.best && firstEval.best.score >= 52) {
+      sanitized[0].template = firstEval.best.template;
+      sanitized[0].props = { ...firstEval.best.props };
+      sanitized[0].aiReason = `Açılış kancası (00:00) → ${firstEval.best.aiReason}`;
+      sanitized[0]._priorityScore = 115;
+    } else {
+      sanitized[0].template = 'headline_card';
+      sanitized[0].props = buildHeadlineCardForSentence(sanitized[0].scriptExcerpt, {
+        source: 'OPENING HOOK',
+        badge: 'START',
+      });
+      sanitized[0].aiReason = 'Açılış kancası (00:00) → İlk saniyede izleyiciyi tutmak için Küpür Kartı seçildi';
+      sanitized[0]._priorityScore = 110;
+    }
+  } else if (sanitized[0] && sanitized[0].template !== 'broll_placeholder') {
+    sanitized[0]._priorityScore = Math.max(sanitized[0]._priorityScore, 110);
+  }
+
+  // Step 3: Closing punch (Final scene) — prioritize crisp summarizing headline_card when >= 3 scenes
+  const lastIdx = sanitized.length - 1;
+  if (lastIdx >= 2 && sanitized[lastIdx].scriptExcerpt) {
+    if (sanitized[lastIdx].template === 'broll_placeholder') {
+      sanitized[lastIdx].template = 'headline_card';
+      sanitized[lastIdx].props = buildHeadlineCardForSentence(sanitized[lastIdx].scriptExcerpt, {
+        source: 'FINAL TAKEAWAY',
+        badge: 'OUTRO',
+      });
+      sanitized[lastIdx].aiReason = 'Sert kapanış özeti → Küpür Kartı seçildi';
+      sanitized[lastIdx]._priorityScore = 105;
+    } else {
+      sanitized[lastIdx]._priorityScore = Math.max(sanitized[lastIdx]._priorityScore, 105);
+    }
+  }
+
+  // Step 4: Respect ~35%-50% graphic budget (keep opening hook & closing punch + highest scoring middle scenes)
   const graphicIndices = sanitized
     .map((s, idx) => ({ idx, score: s._priorityScore, tpl: s.template }))
     .filter((x) => x.tpl !== 'broll_placeholder');
@@ -845,7 +1079,7 @@ function enforceDirectorGuardrails(plannedScenes, evalsByIndex = []) {
     });
   }
 
-  // Step B: Eliminate consecutive identical graphic templates
+  // Step 5: Eliminate consecutive identical graphic templates
   for (let i = 1; i < sanitized.length; i++) {
     const prev = sanitized[i - 1];
     const cur = sanitized[i];
@@ -855,7 +1089,7 @@ function enforceDirectorGuardrails(plannedScenes, evalsByIndex = []) {
       );
       if (alt) {
         cur.template = alt.template;
-        cur.props = alt.props;
+        cur.props = { ...alt.props };
         cur.aiReason = `${alt.aiReason} (çeşitlilik dengesi)`;
       } else {
         cur.template = 'broll_placeholder';
@@ -865,7 +1099,20 @@ function enforceDirectorGuardrails(plannedScenes, evalsByIndex = []) {
     }
   }
 
-  return sanitized.map(({ _priorityScore, ...rest }) => rest);
+  // Step 6: Split overlong (> 6.0s) graphic scenes so animations never freeze on screen
+  const cleaned = sanitized.map(({ _priorityScore, ...rest }) => rest);
+  const paced = splitOverlongGraphicScenes(cleaned, 6.0, 5.0);
+
+  // Step 7: Alternate themes ("dark_slate" <-> "newsprint") across sequential graphic scenes
+  let graphicCounter = 0;
+  for (const sc of paced) {
+    if (sc.template === 'broll_placeholder') continue;
+    const assignedTheme = graphicCounter % 2 === 0 ? 'dark_slate' : 'newsprint';
+    sc.props = { ...(sc.props || {}), theme: assignedTheme };
+    graphicCounter++;
+  }
+
+  return paced;
 }
 
 /**
@@ -884,7 +1131,6 @@ function runLocalAutoDirector(scenes, availableLogos = []) {
     .filter((r) => r.best && r.score >= 52)
     .sort((a, b) => b.score - a.score);
 
-  // Pick top-scoring scenes while preventing consecutive identical graphic templates BEFORE capping budget
   const chosenMap = new Map();
   for (const r of ranked) {
     if (chosenMap.size >= maxGraphics) break;
@@ -923,11 +1169,11 @@ function runLocalAutoDirector(scenes, availableLogos = []) {
     };
   });
 
-  return enforceDirectorGuardrails(rawPlanned, evals);
+  return enforceDirectorGuardrails(rawPlanned, evals, { isAutomotive });
 }
 
 /**
- * Priority 1: Gemini Flash LLM Auto-Director (supports Turkish, English, or any language!).
+ * Priority 1: Gemini Flash LLM Auto-Director (supports TR + EN + strict Phase 0 rules).
  */
 async function runGeminiAutoDirector(scenes, availableLogos = [], apiKey) {
   const models = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
@@ -947,20 +1193,21 @@ Aşağıdaki zamanlanmış konuşma sahnelerini (Türkçe, İngilizce veya herha
 
 KULLANILABİLİR ŞABLONLAR VE PROPS ŞEMALARI:
 1. "broll_placeholder": props: {} (CapCut'ta üzerine B-Roll veya meme konulacak sade koyu doku)
-2. "rolling_counter": props: { "fromValue": 0, "toValue": <sayı>, "prefix": "<$/€ veya boş>", "suffix": "<+/%/boş>", "topBadge": "<kısa uluslararası etiket>", "accentColor": "#E5A93C" veya "#D93829", "icon": "${isAutomotive ? 'car_alert' : 'none'}", "zeroText": ${isAutomotive}, "roughEmphasis": { "type": "circle", "color": "#D93829" } }
-3. "timeline_strip": props: { "title": "30-DAY CHALLENGE veya 2018 — 2026", "nodes": [{ "year": "DAY 1", "value": "$0", "label": "START", "critical": false }, ... (2-4 düğüm)], "roughEmphasis": { "type": "circle", "color": "#D93829" } }
-4. "brand_vs": props: { "title": "BMW VS TOYOTA", "left": { "logo": "<mevcut logo veya boş>", "brand": "BMW", "metricLabel": "", "metricValue": "", "barPercent": "", "color": "#D93829" }, "right": { "logo": "<mevcut logo veya boş>", "brand": "TOYOTA", "metricLabel": "", "metricValue": "", "barPercent": "", "color": "#E5A93C" } }
-5. "bar_chart": props: { "title": "SHORT TITLE", "bars": [{ "label": "ITEM", "value": 45, "highlight": true }, ... (2-4 sütun)], "roughEmphasis": { "type": "circle", "color": "#D93829" } }
-6. "headline_card": props: { "source": "PUBLIC EXPERIMENT", "date": "2026", "badge": "RULE #1", "headline": "<kısa manşet>", "highlightText": "<manşet içinden 2-4 kelimelik vurgu>", "excerpt": "", "roughEmphasis": { "type": "circle", "color": "#D93829" } }
+2. "rolling_counter": props: { "fromValue": 0, "toValue": <sayı>, "prefix": "<$/€ veya boş>", "suffix": "<+/%/K veya boş>", "decimals": 0, "topBadge": "<kısa uluslararası etiket>", "accentColor": "#E5A93C" veya "#D93829", "icon": "none" | "car" | "money" | "warning" | "target", "theme": "dark_slate" | "newsprint", "roughEmphasis": { "type": "circle", "color": "#D93829" } }
+3. "timeline_strip": props: { "title": "30-DAY CHALLENGE veya 2018 — 2026", "endVariant": "goal" | "danger" | "neutral", "theme": "dark_slate" | "newsprint", "nodes": [{ "year": "DAY 1", "value": "$0", "label": "START", "critical": false }, ... (2-4 düğüm)], "roughEmphasis": { "type": "circle", "color": "#E5A93C" } }
+4. "brand_vs": props: { "title": "BMW VS TOYOTA", "theme": "dark_slate" | "newsprint", "left": { "logo": "<mevcut logo veya boş>", "brand": "BMW", "metricLabel": "", "metricValue": "", "barPercent": "", "color": "#D93829" }, "right": { "logo": "<mevcut logo veya boş>", "brand": "TOYOTA", "metricLabel": "", "metricValue": "", "barPercent": "", "color": "#E5A93C" } }
+5. "bar_chart": props: { "title": "SHORT TITLE", "prefix": "<$/€ veya boş>", "suffix": "<% veya boş>", "decimals": 0, "theme": "dark_slate" | "newsprint", "bars": [{ "label": "ITEM A", "value": 45, "highlight": true }, ... (2-4 sütun)], "roughEmphasis": { "type": "circle", "color": "#D93829" } }
+6. "headline_card": props: { "source": "PUBLIC EXPERIMENT", "date": "2026", "badge": "RULE #1", "headline": "<kısa manşet>", "highlightText": "<manşet içinden 2-4 kelimelik vurgu>", "excerpt": "", "theme": "dark_slate" | "newsprint", "roughEmphasis": { "type": "circle", "color": "#D93829" } }
 
 MEVCUT YEREL LOGOLAR (sadece bunlar logo alanına yazılabilir): ${JSON.stringify(availableLogos)}
 
-KRİTİK YÖNETMEN KURALLARI:
-- Sahnelerin yalnızca %35-%50'sine grafik ata; geri kalan anlatım, geçiş veya mizah cümlelerini mutlaka "broll_placeholder" bırak!
-- Asla arka arkaya aynı grafik şablonunu seçme.
-- Yazıyla verilen İngilizce/Türkçe sayıları ("ten thousand dollars" -> $10,000, "55 followers" -> 55, "30 days" -> DAY 1..DAY 30) mutlaka yakala.
-- "brand_vs" şablonunu yalnızca cümlede en az 2 farklı marka kıyaslanıyorsa seç ve cümlede gerçek sayı yoksa metricValue/metricLabel alanlarını BOŞ ("") bırak (asla "#1" veya "AVG" uydurma).
-- Konu otomotiv değilse rolling_counter içinde "icon": "none" kullan.
+KRİTİK YÖNETMEN KURALLARI (FAZ 0):
+- BİRİM UYUMLULUĞU (ÇOK ÖNEMLİ): Farklı birimlere sahip iki veriyi (örneğin takipçi sayısı ile dolar kazancı) ASLA aynı "bar_chart" içine koyma! "bar_chart" yalnızca AYNI BİRİMDE kıyaslanabilir veriler için seçilir. Tekil sayı varsa "rolling_counter", farklı birimler varsa "headline_card" veya "broll_placeholder" seç.
+- KONU-BAĞIMSIZ GÖRSELLER: Otomotiv dışı videolarda ASLA "icon": "car" kullanma (para için "money", hedef için "target", uyarı için "warning", sade için "none"). Hedef/büyüme/challenge anlatılarında ASLA "endVariant": "danger" seçme; mutlaka "endVariant": "goal" kullan ("danger" sadece gerçek kriz/yangın/geri çağırma içindir).
+- FORMAT DOĞRULUĞU: Her "bar_chart" ve "rolling_counter" için doğru "prefix" (ör. "$"), "suffix" (yüzde değilse "" bırak, asla zorla "%" koyma) ve "decimals" (tam sayılarda 0) yaz.
+- AÇILIŞ & KAPANIŞ: İlk sahne (00:00) boş "broll_placeholder" ile başlamasın; ilk saniyede izleyiciyi yakalayan vurucu bir grafik seç. Son sahnede kapanış cümlesi varsa özetleyici bir "headline_card" ata.
+- TEMA DÖNÜŞÜMÜ & DENGE: Grafik sahnelerinde "dark_slate" ve "newsprint" temalarını dönüşümlü kullan. Sahnelerin %35-%50'sine grafik ata, asla arka arkaya aynı grafik şablonunu tekrarlama.
+- "brand_vs" yalnızca en az 2 farklı marka kıyaslanıyorsa seçilsin; gerçek sayı yoksa metricValue/metricLabel boş ("") kalsın.
 - Her sahne için 1 kısa satırlık Türkçe "aiReason" yaz.
 
 SAHNELER:
@@ -975,17 +1222,16 @@ Sadece şu JSON formatında yanıt ver:
     const timer = setTimeout(() => controller.abort(), 35000);
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const generationConfig = {
-        responseMimeType: 'application/json',
-        temperature: 0.3,
-      };
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig,
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.3,
+          },
         }),
       });
       clearTimeout(timer);
@@ -1019,7 +1265,7 @@ Sadece şu JSON formatında yanıt ver:
         };
       });
 
-      const guarded = enforceDirectorGuardrails(merged, localEvals);
+      const guarded = enforceDirectorGuardrails(merged, localEvals, { isAutomotive });
       return { scenes: guarded, model };
     } catch (err) {
       clearTimeout(timer);

@@ -16,6 +16,105 @@ const COLORS = {
   chromaGreen: '#00FF00',
 };
 
+const THEMES = {
+  dark_slate: {
+    name: 'dark_slate',
+    isLight: false,
+    bgCenter: '#1A1C21',
+    bgOuter: '#121316',
+    surface: '#17191E',
+    cardFill: 'rgba(23, 25, 30, 0.92)',
+    cardBorder: 'rgba(242, 239, 233, 0.14)',
+    text: '#F2EFE9',
+    muted: '#9A9DA6',
+    grid: 'rgba(242, 239, 233, 0.036)',
+    frameStroke: 'rgba(255, 255, 255, 0.06)',
+    axisLine: 'rgba(255, 255, 255, 0.28)',
+    dashLine: 'rgba(255, 255, 255, 0.08)',
+    barTrack: 'rgba(242, 239, 233, 0.10)',
+    barMuted: '#3A3F4B',
+    accent: '#E5A93C',
+    danger: '#D93829',
+    dangerBright: '#F05545',
+    badgeFill: 'rgba(229, 169, 60, 0.12)',
+    badgeStroke: 'rgba(229, 169, 60, 0.48)',
+  },
+  newsprint: {
+    name: 'newsprint',
+    isLight: true,
+    bgCenter: '#F6F3ED',
+    bgOuter: '#EAE4D7',
+    surface: '#FAF8F4',
+    cardFill: 'rgba(250, 248, 244, 0.96)',
+    cardBorder: 'rgba(20, 21, 24, 0.16)',
+    text: '#141518',
+    muted: '#52525B',
+    grid: 'rgba(20, 21, 24, 0.048)',
+    frameStroke: 'rgba(20, 21, 24, 0.10)',
+    axisLine: 'rgba(20, 21, 24, 0.34)',
+    dashLine: 'rgba(20, 21, 24, 0.10)',
+    barTrack: 'rgba(20, 21, 24, 0.10)',
+    barMuted: '#525866',
+    accent: '#C48112',
+    danger: '#C92A1E',
+    dangerBright: '#C92A1E',
+    badgeFill: 'rgba(196, 129, 18, 0.12)',
+    badgeStroke: 'rgba(196, 129, 18, 0.50)',
+  },
+};
+
+function getThemePalette(props) {
+  const isChroma = Boolean(props?.chromaGreen || props?.backgroundMode === 'chroma_green');
+  const isTransparent = !isChroma && Boolean(props?.transparent || props?.backgroundMode === 'capcut_overlay');
+  if (!isTransparent && !isChroma && props?.theme === 'newsprint') {
+    return THEMES.newsprint;
+  }
+  return THEMES.dark_slate;
+}
+
+/**
+ * Formats numbers cleanly without forcing ".0%" — respects explicit prefix, suffix, and decimals.
+ */
+function formatMetricNumber(val, { prefix = '', suffix = '', decimals = null, useCommas = true } = {}) {
+  const num = Number(val);
+  const safeNum = Number.isFinite(num) ? num : 0;
+  let dec = 0;
+  if (decimals !== null && decimals !== undefined && decimals !== '') {
+    const parsedDec = Number(decimals);
+    if (Number.isFinite(parsedDec)) dec = Math.max(0, Math.min(4, Math.floor(parsedDec)));
+  } else if (!Number.isInteger(safeNum)) {
+    dec = 1;
+  }
+  const rounded = dec === 0 ? Math.round(safeNum) : Number(safeNum.toFixed(dec));
+  const numStr = useCommas
+    ? rounded.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })
+    : rounded.toFixed(dec);
+  return `${prefix || ''}${numStr}${suffix || ''}`;
+}
+
+/**
+ * Draws tabular/monospaced-slot digits centered at (cx, cy) so rolling counters never jitter horizontally.
+ */
+function drawTabularNumber(text, cx, cy) {
+  const str = String(text || '');
+  const digitW = ctx.measureText('8').width * 1.02;
+  const chars = Array.from(str);
+  const widths = chars.map((ch) => {
+    if (ch >= '0' && ch <= '9') return digitW;
+    return Math.max(ctx.measureText(ch).width, digitW * 0.34);
+  });
+  const totalW = widths.reduce((a, b) => a + b, 0);
+  let cursorX = cx - totalW / 2;
+  const prevAlign = ctx.textAlign;
+  ctx.textAlign = 'center';
+  for (let i = 0; i < chars.length; i++) {
+    ctx.fillText(chars[i], cursorX + widths[i] / 2, cy);
+    cursorX += widths[i];
+  }
+  ctx.textAlign = prevAlign;
+  return totalW;
+}
+
 const canvas = document.getElementById('stage16x9');
 const ctx = canvas.getContext('2d');
 
@@ -350,7 +449,8 @@ function drawRoundedRect(x, y, w, h, r) {
   ctx.roundRect(x, y, w, h, r);
 }
 
-function drawEditorialBackdrop(accentColor = COLORS.amber, zoomScale = 1.0) {
+function drawEditorialBackdrop(accentColor = COLORS.amber, zoomScale = 1.0, theme = THEMES.dark_slate) {
+  const th = theme || THEMES.dark_slate;
   ctx.save();
   if (zoomScale !== 1.0) {
     ctx.translate(WIDTH / 2, HEIGHT / 2);
@@ -359,13 +459,13 @@ function drawEditorialBackdrop(accentColor = COLORS.amber, zoomScale = 1.0) {
   }
 
   const grad = ctx.createRadialGradient(WIDTH / 2, HEIGHT / 2, 60, WIDTH / 2, HEIGHT / 2, 1180);
-  grad.addColorStop(0, COLORS.bgCenter);
-  grad.addColorStop(1, COLORS.bgOuter);
+  grad.addColorStop(0, th.bgCenter);
+  grad.addColorStop(1, th.bgOuter);
   ctx.fillStyle = grad;
   ctx.fillRect(-100, -100, WIDTH + 200, HEIGHT + 200);
 
   // Subtle architectural grid
-  ctx.strokeStyle = COLORS.grid;
+  ctx.strokeStyle = th.grid;
   ctx.lineWidth = 1;
   const step = 60;
   ctx.beginPath();
@@ -379,16 +479,18 @@ function drawEditorialBackdrop(accentColor = COLORS.amber, zoomScale = 1.0) {
   }
   ctx.stroke();
 
-  const glow = ctx.createRadialGradient(WIDTH / 2, HEIGHT * 0.45, 40, WIDTH / 2, HEIGHT * 0.45, 560);
-  glow.addColorStop(
-    0,
-    accentColor === COLORS.danger ? 'rgba(239, 68, 68, 0.14)' : 'rgba(255, 170, 0, 0.13)'
-  );
-  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(-100, -100, WIDTH + 200, HEIGHT + 200);
+  if (!th.isLight) {
+    const glow = ctx.createRadialGradient(WIDTH / 2, HEIGHT * 0.45, 40, WIDTH / 2, HEIGHT * 0.45, 560);
+    glow.addColorStop(
+      0,
+      accentColor === COLORS.danger ? 'rgba(239, 68, 68, 0.14)' : 'rgba(255, 170, 0, 0.13)'
+    );
+    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(-100, -100, WIDTH + 200, HEIGHT + 200);
+  }
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.strokeStyle = th.frameStroke;
   ctx.lineWidth = 2;
   ctx.strokeRect(48, 48, WIDTH - 96, HEIGHT - 96);
   ctx.restore();
@@ -1005,10 +1107,95 @@ function drawHighlighterStroke(x, y, w, h, progress, color = 'rgba(255, 224, 51,
 }
 
 /**
- * Template 1: rolling_counter (Zero-Text International Mode + Spring Entrance + Rough.js Emphasis)
+ * Minimal Editorial Money / Currency Coin Icon (for rolling_counter icon: "money").
+ */
+function drawMoneyIcon(cx, cy, size = 116, pulse = 0, accent = COLORS.amber) {
+  const s = size / 116;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(s, s);
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 68, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(229, 169, 60, ${0.12 + pulse * 0.05})`;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 52, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(229, 169, 60, 0.45)';
+  ctx.stroke();
+
+  ctx.fillStyle = accent;
+  ctx.font = "800 62px 'Plus Jakarta Sans', sans-serif";
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('$', 0, 3);
+  ctx.restore();
+}
+
+/**
+ * Minimal Editorial Target / Goal Bullseye Icon (for rolling_counter icon: "target" & timeline_strip endVariant: "goal").
+ */
+function drawTargetIcon(cx, cy, size = 112, pulse = 0, accent = COLORS.amber) {
+  const s = size / 112;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(s, s);
+
+  // Subtle golden halo
+  const halo = ctx.createRadialGradient(0, 0, 10, 0, 0, 74);
+  halo.addColorStop(0, `rgba(229, 169, 60, ${0.22 + pulse * 0.08})`);
+  halo.addColorStop(1, 'rgba(229, 169, 60, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 0, 74, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Concentric rings
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 50, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(0, 0, 29, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.arc(0, 0, 10, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp angled arrow pointing into bullseye
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(46, -46);
+  ctx.lineTo(10, -10);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(46, -46);
+  ctx.lineTo(28, -46);
+  ctx.moveTo(46, -46);
+  ctx.lineTo(46, -28);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Template 1: rolling_counter (Dynamic Icon + Tabular Anti-Jitter Digits + Theme + Rough.js Emphasis)
  */
 function drawRollingCounter(props, currentMs, durationMs) {
-  const accent = props.accentColor || COLORS.amber;
+  const th = getThemePalette(props);
+  const accent = props.accentColor || th.accent;
   const introAlpha = easeOutCubic(clamp01(currentMs / 340));
   const badgeSpring = easeOutBack(clamp01(currentMs / 500), 1.55);
   const numSpring = easeOutBack(clamp01((currentMs - 60) / 560), 1.35);
@@ -1019,33 +1206,55 @@ function drawRollingCounter(props, currentMs, durationMs) {
 
   const fromVal = Number(props.fromValue ?? props.startValue ?? 0) || 0;
   const toVal = Number(props.toValue ?? props.endValue ?? 0) || 0;
-  const currentVal = Math.round(lerp(fromVal, toVal, countProgress));
+  const decimals =
+    props.decimals !== undefined && props.decimals !== null && props.decimals !== ''
+      ? Math.max(0, Math.min(4, Math.floor(Number(props.decimals) || 0)))
+      : 0;
+  const rawVal = lerp(fromVal, toVal, countProgress);
+  const currentVal = decimals === 0 ? Math.round(rawVal) : Number(rawVal.toFixed(decimals));
   const useCommas = props.format !== 'plain';
-  const formatted =
-    (props.prefix || '') +
-    (useCommas ? currentVal.toLocaleString('en-US') : String(currentVal)) +
-    (props.suffix || '');
+  const formatted = formatMetricNumber(currentVal, {
+    prefix: props.prefix || '',
+    suffix: props.suffix || '',
+    decimals,
+    useCommas,
+  });
+
+  // Normalize icon option: "none" | "car" | "money" | "warning" | "target" (default: "none")
+  // Backward compatible with legacy icon: "car_alert" -> "car"
+  const rawIcon = String(props.icon || 'none').trim().toLowerCase();
+  const resolvedIcon =
+    rawIcon === 'car_alert' || rawIcon === 'car'
+      ? 'car'
+      : rawIcon === 'money' || rawIcon === 'warning' || rawIcon === 'target'
+        ? rawIcon
+        : 'none';
+  const hasBottomElement = resolvedIcon !== 'none' || Boolean(props.subtitle);
 
   ctx.save();
   ctx.globalAlpha = introAlpha;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Top minimal badge ("2026" in zero-text mode, or eyebrow if provided) with spring pop
+  // Top minimal badge with spring pop
   const topBadge = (props.topBadge || props.yearBadge || props.eyebrow || '').toLocaleUpperCase('tr-TR');
+  const numBaseY = hasBottomElement ? 470 : topBadge ? 520 : 500;
+  const pillBaseY = hasBottomElement ? 265 : 315;
+  const barBaseY = numBaseY + 128;
+
   if (topBadge) {
     ctx.save();
     ctx.font = "800 32px 'Plus Jakarta Sans', sans-serif";
     const pillW = Math.max(150, ctx.measureText(topBadge).width + 64);
-    const pillCy = 265 + (1 - badgeSpring) * 26;
+    const pillCy = pillBaseY + (1 - badgeSpring) * 26;
     const pillScale = 0.84 + 0.16 * badgeSpring;
 
     ctx.translate(WIDTH / 2, pillCy);
     ctx.scale(pillScale, pillScale);
     drawRoundedRect(-pillW / 2, -30, pillW, 60, 999);
-    ctx.fillStyle = 'rgba(255, 170, 0, 0.12)';
+    ctx.fillStyle = th.badgeFill;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 170, 0, 0.50)';
+    ctx.strokeStyle = th.badgeStroke;
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
@@ -1054,18 +1263,19 @@ function drawRollingCounter(props, currentMs, durationMs) {
     ctx.restore();
   }
 
-  // Hero rolling number (32,000,000) with subtle spring lift
-  const numY = 470 + (1 - numSpring) * 28;
+  // Hero rolling number with tabular fixed-width digit slots (zero horizontal jitter!)
+  const numY = numBaseY + (1 - numSpring) * 28;
   const numScale = 0.9 + 0.1 * numSpring;
   ctx.save();
   ctx.translate(WIDTH / 2, numY);
   ctx.scale(numScale, numScale);
-  ctx.shadowColor = 'rgba(255, 170, 0, 0.38)';
-  ctx.shadowBlur = 32 + pulse * 8;
+  if (!th.isLight) {
+    ctx.shadowColor = 'rgba(229, 169, 60, 0.34)';
+    ctx.shadowBlur = 32 + pulse * 8;
+  }
   ctx.fillStyle = accent;
   ctx.font = "800 164px 'Plus Jakarta Sans', sans-serif";
-  const numWidth = ctx.measureText(formatted).width;
-  ctx.fillText(formatted, 0, 0);
+  const numWidth = drawTabularNumber(formatted, 0, 0);
   ctx.shadowBlur = 0;
   ctx.restore();
 
@@ -1091,39 +1301,48 @@ function drawRollingCounter(props, currentMs, durationMs) {
   // Animated progress accent bar
   const barW = 760;
   const barX = (WIDTH - barW) / 2;
-  const barY = 595;
-  drawRoundedRect(barX, barY, barW, 8, 4);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
+  drawRoundedRect(barX, barBaseY, barW, 8, 4);
+  ctx.fillStyle = th.barTrack;
   ctx.fill();
-  drawRoundedRect(barX, barY, Math.max(14, barW * countProgress), 8, 4);
+  drawRoundedRect(barX, barBaseY, Math.max(14, barW * countProgress), 8, 4);
   ctx.fillStyle = accent;
   ctx.fill();
 
-  // Bottom universal Car + Red Alert vector icon (zero-text mode) with spring bounce
-  if (props.icon === 'car_alert' || (!props.subtitle && props.zeroText !== false)) {
+  // Dynamic bottom icon (ONLY drawn when explicitly set to car/money/warning/target)
+  if (resolvedIcon !== 'none') {
     const iconT = clamp01((currentMs - 220) / 560);
     const iconAlpha = easeOutCubic(iconT);
     const iconSpring = easeOutBack(iconT, 1.75);
     if (iconAlpha > 0.01) {
       ctx.save();
       ctx.globalAlpha = introAlpha * iconAlpha;
-      const iconScale = 1.25 * (0.72 + 0.28 * iconSpring);
-      drawCarAlertIcon(WIDTH / 2, 770 + (1 - iconSpring) * 28, iconScale, pulse);
+      const iconY = 770 + (1 - iconSpring) * 28;
+      const popScale = 0.72 + 0.28 * iconSpring;
+      if (resolvedIcon === 'car') {
+        drawCarAlertIcon(WIDTH / 2, iconY, 1.25 * popScale, pulse);
+      } else if (resolvedIcon === 'money') {
+        drawMoneyIcon(WIDTH / 2, iconY, 124 * popScale, pulse, accent);
+      } else if (resolvedIcon === 'warning') {
+        drawWarningTriangleIcon(WIDTH / 2, iconY, 124 * popScale, pulse, true);
+      } else if (resolvedIcon === 'target') {
+        drawTargetIcon(WIDTH / 2, iconY, 122 * popScale, pulse, accent);
+      }
       ctx.restore();
     }
   } else if (props.subtitle) {
-    ctx.fillStyle = COLORS.muted;
+    ctx.fillStyle = th.muted;
     ctx.font = "600 34px 'Plus Jakarta Sans', sans-serif";
-    ctx.fillText(props.subtitle, WIDTH / 2, 710);
+    ctx.fillText(props.subtitle, WIDTH / 2, barBaseY + 95);
   }
 
   ctx.restore();
 }
 
 /**
- * Template 2: bar_chart (Animated vertical columns + Spring Pop + Rough.js Emphasis)
+ * Template 2: bar_chart (Clean Flexible Formatting + Theme + Spring Pop + Rough.js Emphasis)
  */
 function drawBarChart(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
   const bars = Array.isArray(props.bars) ? props.bars : [];
   const intro = easeOutCubic(clamp01(currentMs / 400));
 
@@ -1133,11 +1352,11 @@ function drawBarChart(props, currentMs, durationMs) {
   if (props.title) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = COLORS.text;
+    ctx.fillStyle = th.text;
     ctx.font = "800 54px 'Plus Jakarta Sans', sans-serif";
     ctx.fillText(props.title, WIDTH / 2, 165);
     drawRoundedRect(WIDTH / 2 - 70, 212, 140, 5, 3);
-    ctx.fillStyle = COLORS.amber;
+    ctx.fillStyle = th.accent;
     ctx.fill();
   }
 
@@ -1148,7 +1367,7 @@ function drawBarChart(props, currentMs, durationMs) {
   const chartW = chartRight - chartLeft;
   const chartH = chartBottom - chartTop;
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.strokeStyle = th.dashLine;
   ctx.lineWidth = 1.5;
   ctx.setLineDash([8, 8]);
   for (let i = 0; i <= 4; i++) {
@@ -1160,7 +1379,7 @@ function drawBarChart(props, currentMs, durationMs) {
   }
   ctx.setLineDash([]);
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.strokeStyle = th.axisLine;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(chartLeft, chartBottom);
@@ -1171,6 +1390,9 @@ function drawBarChart(props, currentMs, durationMs) {
     const maxVal = Math.max(...bars.map((b) => Number(b.value) || 0), 1) * 1.15;
     const slotW = chartW / bars.length;
     const barW = Math.min(185, slotW * 0.56);
+    const chartPrefix = props.prefix || '';
+    const chartSuffix = props.suffix ?? '';
+    const chartDecimals = props.decimals;
 
     bars.forEach((bar, idx) => {
       const delayMs = 200 + idx * 170;
@@ -1178,38 +1400,56 @@ function drawBarChart(props, currentMs, durationMs) {
       const rawT = clamp01((currentMs - delayMs) / growDur);
       const springP = easeOutBack(rawT, 1.15);
       const valueP = easeOutCubic(rawT);
-      const targetH = ((Number(bar.value) || 0) / maxVal) * chartH;
-      const h = Math.max(4, targetH * springP);
+      const numericVal = Number(bar.value) || 0;
+      const targetH = (numericVal / maxVal) * chartH;
+      const h = numericVal <= 0 ? 6 : Math.max(8, targetH * springP);
       const x = chartLeft + slotW * idx + (slotW - barW) / 2;
       const y = chartBottom - h;
       const isHighlight = Boolean(bar.highlight);
 
       ctx.save();
-      if (isHighlight) {
-        ctx.shadowColor = 'rgba(255, 170, 0, 0.40)';
+      if (isHighlight && !th.isLight) {
+        ctx.shadowColor = 'rgba(229, 169, 60, 0.38)';
         ctx.shadowBlur = 28;
       }
       drawRoundedRect(x, y, barW, h, [14, 14, 0, 0]);
-      ctx.fillStyle = isHighlight ? COLORS.amber : '#3A3F4B';
+      ctx.fillStyle = isHighlight ? th.accent : th.barMuted;
       ctx.fill();
       ctx.restore();
 
-      const valText = `${(Number(bar.value) * valueP).toFixed(1)}%`;
-      ctx.fillStyle = isHighlight ? COLORS.amber : COLORS.text;
+      const itemPrefix = bar.prefix !== undefined ? bar.prefix : chartPrefix;
+      const itemSuffix = bar.suffix !== undefined ? bar.suffix : chartSuffix;
+      const itemDecimals =
+        bar.decimals !== undefined && bar.decimals !== null && bar.decimals !== ''
+          ? bar.decimals
+          : chartDecimals !== undefined && chartDecimals !== null && chartDecimals !== ''
+            ? chartDecimals
+            : Number.isInteger(numericVal)
+              ? 0
+              : 1;
+      const valText = formatMetricNumber(numericVal * valueP, {
+        prefix: itemPrefix,
+        suffix: itemSuffix,
+        decimals: itemDecimals,
+        useCommas: true,
+      });
+
+      ctx.fillStyle = isHighlight ? th.accent : th.text;
       ctx.font = "800 38px 'Plus Jakarta Sans', sans-serif";
       ctx.textAlign = 'center';
+      const valW = ctx.measureText(valText).width;
       ctx.fillText(valText, x + barW / 2, y - 34);
 
       if (bar.roughEmphasis || (isHighlight && props.roughEmphasis)) {
         drawRoughEmphasis(
           bar.roughEmphasis || props.roughEmphasis,
-          { cx: x + barW / 2, cy: y - 34, w: 170, h: 78 },
+          { cx: x + barW / 2, cy: y - 34, w: Math.max(150, valW + 58), h: 78 },
           currentMs,
           delayMs + growDur * 0.72
         );
       }
 
-      ctx.fillStyle = isHighlight ? COLORS.text : COLORS.muted;
+      ctx.fillStyle = isHighlight ? th.text : th.muted;
       ctx.font = "700 30px 'Plus Jakarta Sans', sans-serif";
       ctx.fillText(bar.label || '', x + barW / 2, chartBottom + 54);
     });
@@ -1222,6 +1462,7 @@ function drawBarChart(props, currentMs, durationMs) {
  * Template 3: brand_vs / brand_comparison (Staggered Beat Split-Screen + Real Logos + Rough.js Emphasis)
  */
 function drawBrandComparison(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
   const titleAlpha = easeOutCubic(clamp01(currentMs / 300));
   const leftT = clamp01(currentMs / 540);
   const vsT = clamp01((currentMs - 340) / 480);
@@ -1238,7 +1479,7 @@ function drawBrandComparison(props, currentMs, durationMs) {
   if (props.title) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = COLORS.text;
+    ctx.fillStyle = th.text;
     ctx.font = "800 50px 'Plus Jakarta Sans', sans-serif";
     ctx.fillText(props.title, WIDTH / 2, 155);
   }
@@ -1252,7 +1493,7 @@ function drawBrandComparison(props, currentMs, durationMs) {
 
   const drawSideCard = (side, x, slideDir, cardSpring, alphaT, roughDelayMs) => {
     if (!side || alphaT <= 0.01) return;
-    const accent = side.color || COLORS.muted;
+    const accent = side.color || th.muted;
     const accentUp = accent.toUpperCase();
     const isWarm = accentUp === '#FFAA00' || accentUp === '#E5A93C' || accentUp === '#D93829';
     const cx = x + (1 - cardSpring) * 64 * slideDir;
@@ -1265,10 +1506,10 @@ function drawBrandComparison(props, currentMs, durationMs) {
     ctx.translate(-(cx + cardW / 2), -(cardY + cardH / 2));
 
     drawRoundedRect(cx, cardY, cardW, cardH, 24);
-    ctx.fillStyle = COLORS.surface;
+    ctx.fillStyle = th.surface;
     ctx.fill();
     ctx.lineWidth = isWarm ? 3 : 2;
-    ctx.strokeStyle = isWarm ? accent : COLORS.border;
+    ctx.strokeStyle = isWarm ? accent : th.cardBorder;
     ctx.stroke();
 
     drawRoundedRect(cx + 42, cardY + 38, 110, 7, 4);
@@ -1290,21 +1531,21 @@ function drawBrandComparison(props, currentMs, durationMs) {
 
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = COLORS.text;
+      ctx.fillStyle = th.text;
       ctx.font = "800 44px 'Plus Jakarta Sans', sans-serif";
       ctx.fillText(side.brand || '', cx + 42, cardY + 115);
 
       if (rawMetricLbl && !isDummyLbl) {
-        ctx.fillStyle = COLORS.muted;
+        ctx.fillStyle = th.muted;
         ctx.font = "700 25px 'Plus Jakarta Sans', sans-serif";
         ctx.fillText(rawMetricLbl.toLocaleUpperCase('tr-TR'), cx + 42, cardY + 215);
       }
 
-      if (isWarm) {
+      if (isWarm && !th.isLight) {
         ctx.shadowColor = accentUp === '#D93829' ? 'rgba(217, 56, 41, 0.36)' : 'rgba(229, 169, 60, 0.34)';
         ctx.shadowBlur = 24;
       }
-      ctx.fillStyle = isWarm ? accent : COLORS.text;
+      ctx.fillStyle = isWarm ? accent : th.text;
       ctx.font = "800 104px 'Plus Jakarta Sans', sans-serif";
       const metricW = ctx.measureText(rawMetricVal).width;
       ctx.fillText(rawMetricVal, cx + 42, cardY + 332);
@@ -1322,7 +1563,7 @@ function drawBrandComparison(props, currentMs, durationMs) {
       const trackW = cardW - 84;
       const trackY = cardY + 485;
       drawRoundedRect(cx + 42, trackY, trackW, 24, 12);
-      ctx.fillStyle = 'rgba(242, 239, 233, 0.08)';
+      ctx.fillStyle = th.barTrack;
       ctx.fill();
 
       const pct = clamp01((Number(side.barPercent) || 50) / 100);
@@ -1343,27 +1584,25 @@ function drawBrandComparison(props, currentMs, durationMs) {
       if (hasKnownLogo) {
         drawBrandLogo(logoKey, midX, cardY + 195, 220, 175);
       } else {
-        // Sleek circular monogram emblem when no local brand logo asset exists
         ctx.save();
         ctx.beginPath();
         ctx.arc(midX, cardY + 195, 76, 0, Math.PI * 2);
-        ctx.fillStyle = isWarm ? 'rgba(229, 169, 60, 0.10)' : 'rgba(242, 239, 233, 0.06)';
+        ctx.fillStyle = isWarm ? 'rgba(229, 169, 60, 0.12)' : 'rgba(148, 163, 184, 0.10)';
         ctx.fill();
         ctx.lineWidth = 3;
         ctx.strokeStyle = accent;
         ctx.stroke();
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = COLORS.paper;
+        ctx.fillStyle = th.text;
         ctx.font = "800 58px 'Plus Jakarta Sans', sans-serif";
         ctx.fillText(String(side.brand || '?').slice(0, 2).toUpperCase(), midX, cardY + 198);
         ctx.restore();
       }
 
-      // Clean Bold Brand Name
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = COLORS.paper;
+      ctx.fillStyle = th.text;
       ctx.font = "800 56px 'Plus Jakarta Sans', sans-serif";
       const brandLabel = String(side.brand || '').toUpperCase();
       const brandW = ctx.measureText(brandLabel).width;
@@ -1378,15 +1617,13 @@ function drawBrandComparison(props, currentMs, durationMs) {
         );
       }
 
-      // Subtle editorial separator
-      ctx.fillStyle = 'rgba(242, 239, 233, 0.10)';
+      ctx.fillStyle = th.cardBorder;
       ctx.fillRect(cx + 88, cardY + 422, cardW - 176, 2);
 
-      // Universal Vector Icon in lower third
       if (slideDir < 0) {
-        drawCarAlertIcon(midX, cardY + 516, 0.78, pulse);
+        drawTargetIcon(midX, cardY + 516, 94, pulse, accent);
       } else {
-        drawCheckEngineIcon(midX, cardY + 516, 92, pulse);
+        drawTargetIcon(midX, cardY + 516, 94, pulse, accent);
       }
     }
     ctx.restore();
@@ -1403,14 +1640,14 @@ function drawBrandComparison(props, currentMs, durationMs) {
     ctx.scale(vsScale, vsScale);
     ctx.beginPath();
     ctx.arc(0, 0, 48, 0, Math.PI * 2);
-    ctx.fillStyle = COLORS.bgOuter;
+    ctx.fillStyle = th.bgOuter;
     ctx.fill();
     ctx.lineWidth = 3.5;
-    ctx.strokeStyle = COLORS.amber;
+    ctx.strokeStyle = th.accent;
     ctx.stroke();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = COLORS.amber;
+    ctx.fillStyle = th.accent;
     ctx.font = "800 30px 'Plus Jakarta Sans', sans-serif";
     ctx.fillText('VS', 0, 2);
     ctx.restore();
@@ -1716,7 +1953,11 @@ function drawHeadlineCard(props, currentMs, durationMs) {
     const explicitLineIdx =
       Number.isInteger(props.highlightLine) ? props.highlightLine : null;
 
-    // Pass 1: Draw yellow highlighter UNDER the black ink so ink stays razor-sharp
+    // Pass 1: Draw yellow highlighter UNDER the black ink (supports multi-line wrap of highlightText!)
+    const hlSpans = [];
+    const hlWords = hlTargetLower ? hlTargetLower.split(/\s+/).filter(Boolean) : [];
+    let matchedExact = false;
+
     lines.forEach((line, idx) => {
       const ly = cursorY + idx * lineHeight;
       const lineLower = line.toLocaleLowerCase('tr-TR');
@@ -1726,6 +1967,7 @@ function drawHeadlineCard(props, currentMs, durationMs) {
       if (hlTargetLower && lineLower.includes(hlTargetLower)) {
         matchStart = lineLower.indexOf(hlTargetLower);
         matchLen = hlTargetLower.length;
+        matchedExact = true;
       } else if (explicitLineIdx === idx) {
         matchStart = 0;
         matchLen = line.length;
@@ -1737,24 +1979,86 @@ function drawHeadlineCard(props, currentMs, durationMs) {
       if (matchStart >= 0 && matchLen > 0) {
         const prefixW = ctx.measureText(line.slice(0, matchStart)).width;
         const segmentW = ctx.measureText(line.slice(matchStart, matchStart + matchLen)).width;
-        const hx = cardX + 64 + prefixW;
-        const hy = ly + fontSize * 0.14;
-        const hh = fontSize * 0.94;
-        drawHighlighterStroke(hx, hy, segmentW, hh, hlProgress, hlColor);
-        emphasisBox = {
-          cx: hx + segmentW / 2,
-          cy: hy + hh / 2,
-          w: segmentW + 58,
-          h: hh + 42,
-        };
+        hlSpans.push({
+          hx: cardX + 64 + prefixW,
+          hy: ly + fontSize * 0.14,
+          sw: segmentW,
+          hh: fontSize * 0.94,
+          ulY: ly + fontSize * 1.06,
+        });
       }
     });
+
+    // If highlightText wrapped across 2 lines, match its constituent words across lines cleanly
+    if (hlTargetLower && !matchedExact && hlWords.length >= 2) {
+      lines.forEach((line, idx) => {
+        const ly = cursorY + idx * lineHeight;
+        const lineLower = line.toLocaleLowerCase('tr-TR');
+        let bestStart = -1;
+        let bestEnd = -1;
+        for (const w of hlWords) {
+          if (w.length < 2) continue;
+          const pos = lineLower.indexOf(w);
+          if (pos !== -1) {
+            if (bestStart === -1 || pos < bestStart) bestStart = pos;
+            const endPos = pos + w.length;
+            if (endPos > bestEnd) bestEnd = endPos;
+          }
+        }
+        if (bestStart !== -1 && bestEnd > bestStart) {
+          const prefixW = ctx.measureText(line.slice(0, bestStart)).width;
+          const segmentW = ctx.measureText(line.slice(bestStart, bestEnd)).width;
+          hlSpans.push({
+            hx: cardX + 64 + prefixW,
+            hy: ly + fontSize * 0.14,
+            sw: segmentW,
+            hh: fontSize * 0.94,
+            ulY: ly + fontSize * 1.06,
+          });
+        }
+      });
+    }
+
+    const ulProgress = easeOutCubic(clamp01((currentMs - (hlDelay + 140)) / Math.max(360, hlDur * 0.8)));
+    for (const sp of hlSpans) {
+      drawHighlighterStroke(sp.hx, sp.hy, sp.sw, sp.hh, hlProgress, hlColor);
+      emphasisBox = {
+        cx: sp.hx + sp.sw / 2,
+        cy: sp.hy + sp.hh / 2,
+        w: sp.sw + 58,
+        h: sp.hh + 42,
+      };
+    }
 
     // Pass 2: Draw sharp dark ink headline text
     ctx.fillStyle = '#141518';
     lines.forEach((line, idx) => {
       ctx.fillText(line, cardX + 64, cursorY + idx * lineHeight);
     });
+
+    // Pass 3: Animated rough.js hand-drawn underline beneath highlighted phrase(s)
+    if (hlSpans.length > 0 && ulProgress > 0.02) {
+      hlSpans.forEach((sp, sIdx) => {
+        const x1 = sp.hx - 4;
+        const x2 = sp.hx + (sp.sw + 8) * ulProgress;
+        if (rc) {
+          rc.line(x1, sp.ulY, x2, sp.ulY + 2, {
+            stroke: COLORS.danger,
+            strokeWidth: 4.5,
+            roughness: 1.5,
+            bowing: 1.4,
+            seed: 71 + sIdx * 7,
+          });
+        } else {
+          ctx.strokeStyle = COLORS.danger;
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.moveTo(x1, sp.ulY);
+          ctx.lineTo(x2, sp.ulY);
+          ctx.stroke();
+        }
+      });
+    }
 
     cursorY += lines.length * lineHeight + 26;
   }
@@ -1804,21 +2108,21 @@ function drawHeadlineCard(props, currentMs, durationMs) {
 }
 
 /**
- * Template 7: timeline_strip (Automotive Documentary Horizontal Timeline)
- * Left-to-right animated timeline track (e.g. 2018 -> 2022 -> 2026) with subtle horizontal
- * documentary camera pan, staggered beat nodes, and critical year brick-red warning + rough.js circle.
+ * Template 7: timeline_strip (Editorial Horizontal Timeline — Dynamic endVariant: "goal" | "danger" | "neutral" + Theme)
  */
 function drawTimelineStrip(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
   const defaultNodes = [
     { year: '2018', value: '8.2M', label: 'BASELINE', critical: false },
     { year: '2022', value: '14.5M', label: 'ESCALATION', critical: false },
-    { year: '2026', value: '32.0M', label: 'CRISIS PEAK', critical: true },
+    { year: '2026', value: '32.0M', label: 'MILESTONE', critical: true },
   ];
   const nodes = Array.isArray(props.nodes) && props.nodes.length >= 2 ? props.nodes : defaultNodes;
+  const rawVariant = String(props.endVariant || 'neutral').trim().toLowerCase();
+  const endVariant = rawVariant === 'danger' || rawVariant === 'goal' ? rawVariant : 'neutral';
+
   const progress = clamp01(currentMs / Math.max(1, durationMs));
   const pulse = 0.5 + 0.5 * Math.sin(currentMs / 210);
-
-  // Documentary horizontal camera pan left -> right (+ subtle zoom handled globally)
   const panX = lerp(34, -34, easeOutCubic(progress));
 
   const titleAlpha = easeOutCubic(clamp01(currentMs / 320));
@@ -1832,7 +2136,7 @@ function drawTimelineStrip(props, currentMs, durationMs) {
   ctx.save();
   ctx.translate(panX, 0);
 
-  // Optional clean minimal top header / year span pill
+  // Top header pill
   const headerText = String(props.title || `${nodes[0].year} — ${nodes[nodes.length - 1].year}`).trim();
   if (headerText) {
     ctx.save();
@@ -1842,19 +2146,19 @@ function drawTimelineStrip(props, currentMs, durationMs) {
     ctx.font = "800 32px 'Plus Jakarta Sans', sans-serif";
     const pillW = Math.max(220, ctx.measureText(headerText).width + 72);
     drawRoundedRect(WIDTH / 2 - pillW / 2, 138, pillW, 60, 999);
-    ctx.fillStyle = 'rgba(229, 169, 60, 0.12)';
+    ctx.fillStyle = th.badgeFill;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(229, 169, 60, 0.45)';
+    ctx.strokeStyle = th.badgeStroke;
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.fillStyle = COLORS.amber;
+    ctx.fillStyle = th.accent;
     ctx.fillText(headerText.toLocaleUpperCase('tr-TR'), WIDTH / 2, 169);
     ctx.restore();
   }
 
   // Base inactive guide rail
   ctx.save();
-  ctx.strokeStyle = 'rgba(242, 239, 233, 0.14)';
+  ctx.strokeStyle = th.cardBorder;
   ctx.lineWidth = 6;
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -1862,16 +2166,21 @@ function drawTimelineStrip(props, currentMs, durationMs) {
   ctx.lineTo(trackRight, trackY);
   ctx.stroke();
 
-  // Animated editorial progress rail (amber -> brick-red toward critical node)
+  // Animated editorial progress rail (only transitions to red when endVariant === 'danger')
   const activeEndX = trackLeft + trackSpan * lineProgress;
   const railGrad = ctx.createLinearGradient(trackLeft, trackY, trackRight, trackY);
-  railGrad.addColorStop(0, COLORS.amber);
-  railGrad.addColorStop(0.68, COLORS.amber);
-  railGrad.addColorStop(1, COLORS.danger);
+  railGrad.addColorStop(0, th.accent);
+  railGrad.addColorStop(0.68, th.accent);
+  railGrad.addColorStop(
+    1,
+    endVariant === 'danger' ? th.danger : endVariant === 'goal' ? '#F3C86B' : th.accent
+  );
   ctx.strokeStyle = railGrad;
   ctx.lineWidth = 8;
-  ctx.shadowColor = 'rgba(229, 169, 60, 0.35)';
-  ctx.shadowBlur = 16;
+  if (!th.isLight) {
+    ctx.shadowColor = endVariant === 'danger' ? 'rgba(217, 56, 41, 0.32)' : 'rgba(229, 169, 60, 0.35)';
+    ctx.shadowBlur = 16;
+  }
   ctx.beginPath();
   ctx.moveTo(trackLeft, trackY);
   ctx.lineTo(activeEndX, trackY);
@@ -1890,14 +2199,18 @@ function drawTimelineStrip(props, currentMs, durationMs) {
     const pop = easeOutBack(localT, 1.65);
     if (alpha <= 0.01) return;
 
-    const isCrit = Boolean(node.critical);
-    const nodeColor = isCrit ? COLORS.danger : COLORS.amber;
+    const isEndOrHighlighted = Boolean(node.critical) || idx === nodes.length - 1;
+    const isDangerNode = isEndOrHighlighted && endVariant === 'danger';
+    const isGoalNode = isEndOrHighlighted && endVariant === 'goal';
+    const isNeutralEnd = isEndOrHighlighted && endVariant === 'neutral';
+
+    const nodeColor = isDangerNode ? th.danger : th.accent;
 
     ctx.save();
     ctx.globalAlpha = alpha;
 
-    // Glowing halo on critical node
-    if (isCrit) {
+    // Optional halo on danger or goal end node (never red unless endVariant === 'danger')
+    if (isDangerNode) {
       const halo = ctx.createRadialGradient(nx, trackY, 12, nx, trackY, 130 + pulse * 16);
       halo.addColorStop(0, `rgba(217, 56, 41, ${0.32 + pulse * 0.14})`);
       halo.addColorStop(1, 'rgba(217, 56, 41, 0)');
@@ -1905,13 +2218,21 @@ function drawTimelineStrip(props, currentMs, durationMs) {
       ctx.beginPath();
       ctx.arc(nx, trackY, 146, 0, Math.PI * 2);
       ctx.fill();
+    } else if (isGoalNode) {
+      const halo = ctx.createRadialGradient(nx, trackY, 12, nx, trackY, 124 + pulse * 14);
+      halo.addColorStop(0, `rgba(229, 169, 60, ${0.28 + pulse * 0.12})`);
+      halo.addColorStop(1, 'rgba(229, 169, 60, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(nx, trackY, 138, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Node ring on timeline axis
-    const dotR = (isCrit ? 22 : 16) * (0.4 + 0.6 * pop);
+    const dotR = (isDangerNode || isGoalNode ? 22 : 16) * (0.4 + 0.6 * pop);
     ctx.beginPath();
     ctx.arc(nx, trackY, dotR + 8, 0, Math.PI * 2);
-    ctx.fillStyle = isCrit ? 'rgba(217, 56, 41, 0.22)' : 'rgba(229, 169, 60, 0.18)';
+    ctx.fillStyle = isDangerNode ? 'rgba(217, 56, 41, 0.22)' : 'rgba(229, 169, 60, 0.18)';
     ctx.fill();
 
     ctx.beginPath();
@@ -1919,23 +2240,25 @@ function drawTimelineStrip(props, currentMs, durationMs) {
     ctx.fillStyle = nodeColor;
     ctx.fill();
     ctx.lineWidth = 4;
-    ctx.strokeStyle = COLORS.paper;
+    ctx.strokeStyle = th.isLight ? '#FAF8F4' : COLORS.paper;
     ctx.stroke();
 
-    // Critical warning triangle badge above critical year
-    if (isCrit) {
+    // Top badge above end node: ONLY danger shows warning triangle (!); goal shows clean amber target badge; neutral shows none
+    if (isDangerNode) {
       drawWarningTriangleIcon(nx, trackY - 240 + (1 - pop) * 20, 74 * (0.8 + 0.2 * pop), pulse, false);
+    } else if (isGoalNode) {
+      drawTargetIcon(nx, trackY - 236 + (1 - pop) * 20, 72 * (0.8 + 0.2 * pop), pulse, th.accent);
     }
 
-    // Year label above node
+    // Year / milestone label above node
     const yearY = trackY - 118 + (1 - pop) * 26;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = isCrit ? COLORS.dangerBright : COLORS.paper;
-    ctx.font = `800 ${isCrit ? 82 : 66}px 'Plus Jakarta Sans', sans-serif`;
-    if (isCrit) {
-      ctx.shadowColor = 'rgba(217, 56, 41, 0.48)';
-      ctx.shadowBlur = 24;
+    ctx.fillStyle = isDangerNode ? th.dangerBright : isGoalNode ? th.accent : th.text;
+    ctx.font = `800 ${isDangerNode || isGoalNode ? 80 : 66}px 'Plus Jakarta Sans', sans-serif`;
+    if ((isDangerNode || isGoalNode) && !th.isLight) {
+      ctx.shadowColor = isDangerNode ? 'rgba(217, 56, 41, 0.45)' : 'rgba(229, 169, 60, 0.40)';
+      ctx.shadowBlur = 22;
     }
     const yearStr = String(node.year || '');
     const yearW = ctx.measureText(yearStr).width;
@@ -1953,29 +2276,40 @@ function drawTimelineStrip(props, currentMs, durationMs) {
     ctx.translate(-nx, -(cardY + cardH / 2));
 
     drawRoundedRect(nx - cardW / 2, cardY, cardW, cardH, 18);
-    ctx.fillStyle = isCrit ? 'rgba(34, 15, 17, 0.94)' : 'rgba(23, 25, 30, 0.92)';
+    if (isDangerNode) {
+      ctx.fillStyle = th.isLight ? 'rgba(201, 42, 30, 0.08)' : 'rgba(34, 15, 17, 0.94)';
+      ctx.strokeStyle = th.danger;
+      ctx.lineWidth = 3;
+    } else if (isGoalNode) {
+      ctx.fillStyle = th.isLight ? 'rgba(196, 129, 18, 0.10)' : 'rgba(34, 28, 16, 0.94)';
+      ctx.strokeStyle = th.accent;
+      ctx.lineWidth = 3;
+    } else {
+      ctx.fillStyle = th.cardFill;
+      ctx.strokeStyle = isNeutralEnd ? th.accent : th.cardBorder;
+      ctx.lineWidth = isNeutralEnd ? 2.5 : 2;
+    }
     ctx.fill();
-    ctx.lineWidth = isCrit ? 3 : 2;
-    ctx.strokeStyle = isCrit ? COLORS.danger : 'rgba(242, 239, 233, 0.14)';
     ctx.stroke();
 
-    ctx.fillStyle = isCrit ? COLORS.paper : COLORS.amber;
-    ctx.font = `800 ${isCrit ? 52 : 44}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillStyle = isDangerNode ? (th.isLight ? th.danger : COLORS.paper) : isGoalNode ? th.accent : th.accent;
+    ctx.font = `800 ${isDangerNode || isGoalNode ? 52 : 44}px 'Plus Jakarta Sans', sans-serif`;
     ctx.fillText(String(node.value || ''), nx, cardY + (node.label ? 58 : cardH / 2));
 
     if (node.label) {
-      ctx.fillStyle = isCrit ? '#FCA5A5' : COLORS.muted;
+      ctx.fillStyle = isDangerNode ? (th.isLight ? th.danger : '#FCA5A5') : isGoalNode ? (th.isLight ? '#8A5A0A' : '#F6D78B') : th.muted;
       ctx.font = "700 21px 'Plus Jakarta Sans', sans-serif";
       ctx.fillText(String(node.label).toLocaleUpperCase('tr-TR'), nx, cardY + 114);
     }
     ctx.restore();
 
-    // Rough.js hand-drawn brick-red circle (+ optional arrow) around critical year!
-    if (isCrit && props.roughEmphasis !== false) {
+    // Rough.js hand-drawn emphasis circle around end node (color matches endVariant!)
+    if (isEndOrHighlighted && props.roughEmphasis !== false) {
+      const defaultRoughColor = isDangerNode ? th.danger : th.accent;
       const roughCfg =
         typeof props.roughEmphasis === 'object' && props.roughEmphasis
-          ? props.roughEmphasis
-          : { type: 'circle', color: COLORS.danger, arrowFrom: 'top_left' };
+          ? { ...props.roughEmphasis, color: isDangerNode ? props.roughEmphasis.color || th.danger : defaultRoughColor }
+          : { type: 'circle', color: defaultRoughColor, arrowFrom: 'top_left' };
       drawRoughEmphasis(
         roughCfg,
         { cx: nx, cy: yearY - 2, w: Math.max(220, yearW + 84), h: 126 },
@@ -2036,7 +2370,7 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
   } else if (!isTransparent) {
     const bgZoom = lerp(1.0, p.seamlessLoop ? 1.03 : 1.05, motionP);
-    drawEditorialBackdrop(p.accentColor || COLORS.amber, bgZoom);
+    drawEditorialBackdrop(p.accentColor || COLORS.amber, bgZoom, getThemePalette(p));
   }
 
   // Crisp MrBeast-style hard cut (no fade-to-black tail unless explicitly requested)

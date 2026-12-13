@@ -3913,6 +3913,33 @@
       }));
     }
 
+    function buildThemeOptionsHtml(selectedVal = 'dark_slate') {
+      return `
+        <option value="dark_slate" ${selectedVal !== 'newsprint' ? 'selected' : ''}>Dark Slate (#121316)</option>
+        <option value="newsprint" ${selectedVal === 'newsprint' ? 'selected' : ''}>Newsprint Kağıt (#F2EFE9)</option>
+      `;
+    }
+
+    function buildIconOptionsHtml(selectedVal = 'none') {
+      const norm = selectedVal === 'car_alert' ? 'car' : selectedVal || 'none';
+      return `
+        <option value="none" ${norm === 'none' ? 'selected' : ''}>İkonsuz (Temiz)</option>
+        <option value="money" ${norm === 'money' ? 'selected' : ''}>Para / Dolar ($)</option>
+        <option value="target" ${norm === 'target' ? 'selected' : ''}>Hedef (Target)</option>
+        <option value="warning" ${norm === 'warning' ? 'selected' : ''}>Uyarı Üçgeni (!)</option>
+        <option value="car" ${norm === 'car' ? 'selected' : ''}>Araç + Uyarı (Car)</option>
+      `;
+    }
+
+    function buildEndVariantOptionsHtml(selectedVal = 'neutral') {
+      const norm = selectedVal === 'danger' || selectedVal === 'goal' ? selectedVal : 'neutral';
+      return `
+        <option value="neutral" ${norm === 'neutral' ? 'selected' : ''}>Nötr Editoryal</option>
+        <option value="goal" ${norm === 'goal' ? 'selected' : ''}>Hedef / Altın (Goal)</option>
+        <option value="danger" ${norm === 'danger' ? 'selected' : ''}>Tehlike / Kırmızı (!)</option>
+      `;
+    }
+
     function renderDynamicTemplateForm(template) {
       cfActiveTemplate = template;
       cfEls.cfTemplateGrid.querySelectorAll('.cf-tpl-btn').forEach((btn) => {
@@ -3921,31 +3948,49 @@
 
       if (template === 'rolling_counter') {
         cfEls.cfDynamicForm.innerHTML = `
-          <div class="cf-form-grid">
+          <div class="cf-form-grid-3">
             <div class="field" style="margin-bottom:0;">
               <label for="cfRcStart">Başlangıç Sayısı</label>
               <input id="cfRcStart" type="number" value="0" />
             </div>
             <div class="field" style="margin-bottom:0;">
               <label for="cfRcEnd">Hedef Sayı</label>
-              <input id="cfRcEnd" type="number" value="32000000" />
+              <input id="cfRcEnd" type="number" value="10000" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfRcDecimals">Ondalık (Decimals)</label>
+              <input id="cfRcDecimals" type="number" min="0" max="4" value="0" />
             </div>
           </div>
           <div class="cf-form-grid-3">
             <div class="field" style="margin-bottom:0;">
-              <label for="cfRcPrefix">Ön Ek (Opsiyonel)</label>
-              <input id="cfRcPrefix" type="text" placeholder="Örn: $" value="" />
+              <label for="cfRcPrefix">Ön Ek (Prefix)</label>
+              <input id="cfRcPrefix" type="text" placeholder="Örn: $" value="$" />
             </div>
             <div class="field" style="margin-bottom:0;">
-              <label for="cfRcSuffix">Son Ek (Opsiyonel)</label>
-              <input id="cfRcSuffix" type="text" placeholder="Örn: +, %, M" value="" />
+              <label for="cfRcSuffix">Son Ek (Suffix)</label>
+              <input id="cfRcSuffix" type="text" placeholder="Örn: +, %, K" value="" />
             </div>
             <div class="field" style="margin-bottom:0;">
               <label for="cfRcBadge">Üst Rozet (Opsiyonel)</label>
-              <input id="cfRcBadge" type="text" placeholder="Örn: 2026 RECALLS" value="" />
+              <input id="cfRcBadge" type="text" placeholder="Örn: TARGET FUND" value="" />
             </div>
           </div>
           <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfRcIcon">Alt İkon</label>
+              <select id="cfRcIcon" class="form-select">${buildIconOptionsHtml('none')}</select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfRcTheme">Editoryal Tema</label>
+              <select id="cfRcTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfRcRough">Rough.js El Çizimi</label>
+              <select id="cfRcRough" class="form-select">${buildRoughOptionsHtml('circle')}</select>
+            </div>
+          </div>
+          <div class="cf-form-grid">
             <div class="field" style="margin-bottom:0;">
               <label for="cfRcAccent">Vurgu Rengi</label>
               <select id="cfRcAccent" class="form-select">
@@ -3954,17 +3999,6 @@
                 <option value="#F2EFE9">Sıcak Kağıt (#F2EFE9)</option>
               </select>
             </div>
-            <div class="field" style="margin-bottom:0;">
-              <label for="cfRcIcon">Alt İkon</label>
-              <select id="cfRcIcon" class="form-select">
-                <option value="car_alert" selected>Araç + Uyarı Üçgeni</option>
-                <option value="none">İkonsuz (Sadece Sayaç)</option>
-              </select>
-            </div>
-            <div class="field" style="margin-bottom:0;">
-              <label for="cfRcRough">Rough.js El Çizimi</label>
-              <select id="cfRcRough" class="form-select">${buildRoughOptionsHtml('circle')}</select>
-            </div>
           </div>
         `;
         return;
@@ -3972,20 +4006,30 @@
 
       if (template === 'timeline_strip') {
         cfEls.cfDynamicForm.innerHTML = `
-          <div class="cf-form-grid">
+          <div class="cf-form-grid-3">
             <div class="field" style="margin-bottom:0;">
               <label for="cfTlTitle">Üst Dönem Başlığı</label>
-              <input id="cfTlTitle" type="text" value="2018 — 2026" placeholder="Örn: 2018 — 2026" />
+              <input id="cfTlTitle" type="text" value="2018 — 2026" placeholder="Örn: 30-DAY CHALLENGE" />
             </div>
             <div class="field" style="margin-bottom:0;">
-              <label for="cfTlRough">Kritik Yıl El Çizimi</label>
+              <label for="cfTlEndVariant">Son Düğüm Stili</label>
+              <select id="cfTlEndVariant" class="form-select">${buildEndVariantOptionsHtml('neutral')}</select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfTlTheme">Editoryal Tema</label>
+              <select id="cfTlTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
+            </div>
+          </div>
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfTlRough">Son Düğüm El Çizimi</label>
               <select id="cfTlRough" class="form-select">${buildRoughOptionsHtml('circle')}</select>
             </div>
           </div>
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <label style="margin:0;">Zaman Düğümleri (Yıl · Veri · Etiket)</label>
-              <button id="cfAddNodeBtn" type="button" class="btn" style="padding:5px 10px;font-size:12px;">+ Yıl Ekle</button>
+              <label style="margin:0;">Zaman Düğümleri (Yıl/Gün · Veri · Etiket)</label>
+              <button id="cfAddNodeBtn" type="button" class="btn" style="padding:5px 10px;font-size:12px;">+ Düğüm Ekle</button>
             </div>
             <div id="cfTimelineNodesList" class="cf-node-list"></div>
           </div>
@@ -3996,10 +4040,14 @@
 
       if (template === 'brand_vs') {
         cfEls.cfDynamicForm.innerHTML = `
-          <div class="cf-form-grid">
+          <div class="cf-form-grid-3">
             <div class="field" style="margin-bottom:0;">
               <label for="cfVsTitle">Üst Başlık (Opsiyonel)</label>
-              <input id="cfVsTitle" type="text" value="RECALL COMPARISON" placeholder="Örn: RECALL COMPARISON" />
+              <input id="cfVsTitle" type="text" value="BRAND COMPARISON" placeholder="Örn: BRAND COMPARISON" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfVsTheme">Editoryal Tema</label>
+              <select id="cfVsTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
             </div>
             <div class="field" style="margin-bottom:0;">
               <label for="cfVsRough">El Çizimi Vurgu (Sol Kart)</label>
@@ -4013,10 +4061,10 @@
                 <select id="cfVsLeftLogo" class="form-select">${buildLogoOptionsHtml('bmw')}</select>
                 <input id="cfVsLeftBrand" type="text" value="BMW" placeholder="Marka Adı" />
               </div>
-              <input id="cfVsLeftLabel" type="text" value="RECALLED UNITS" placeholder="Metrik Etiketi" />
+              <input id="cfVsLeftLabel" type="text" value="" placeholder="Metrik Etiketi (opsiyonel)" />
               <div class="cf-form-grid" style="gap:8px;">
-                <input id="cfVsLeftVal" type="text" value="1.5M" placeholder="Değer (1.5M)" />
-                <input id="cfVsLeftPct" type="number" min="5" max="100" value="84" placeholder="Bar %" />
+                <input id="cfVsLeftVal" type="text" value="" placeholder="Değer (opsiyonel)" />
+                <input id="cfVsLeftPct" type="number" min="5" max="100" value="" placeholder="Bar % (ops.)" />
               </div>
             </div>
             <div style="padding:12px;border-radius:10px;background:rgba(229,169,60,0.06);border:1px solid rgba(229,169,60,0.22);display:flex;flex-direction:column;gap:8px;">
@@ -4025,10 +4073,10 @@
                 <select id="cfVsRightLogo" class="form-select">${buildLogoOptionsHtml('toyota')}</select>
                 <input id="cfVsRightBrand" type="text" value="TOYOTA" placeholder="Marka Adı" />
               </div>
-              <input id="cfVsRightLabel" type="text" value="RECALLED UNITS" placeholder="Metrik Etiketi" />
+              <input id="cfVsRightLabel" type="text" value="" placeholder="Metrik Etiketi (opsiyonel)" />
               <div class="cf-form-grid" style="gap:8px;">
-                <input id="cfVsRightVal" type="text" value="420K" placeholder="Değer (420K)" />
-                <input id="cfVsRightPct" type="number" min="5" max="100" value="34" placeholder="Bar %" />
+                <input id="cfVsRightVal" type="text" value="" placeholder="Değer (opsiyonel)" />
+                <input id="cfVsRightPct" type="number" min="5" max="100" value="" placeholder="Bar % (ops.)" />
               </div>
             </div>
           </div>
@@ -4041,7 +4089,7 @@
           <div class="cf-form-grid-3">
             <div class="field" style="margin-bottom:0;">
               <label for="cfHcSource">Kaynak / Belge Üst Başlık</label>
-              <input id="cfHcSource" type="text" value="NHTSA · OFFICIAL BULLETIN" />
+              <input id="cfHcSource" type="text" value="PUBLIC EXPERIMENT" />
             </div>
             <div class="field" style="margin-bottom:0;">
               <label for="cfHcDate">Tarih / Yıl</label>
@@ -4049,17 +4097,21 @@
             </div>
             <div class="field" style="margin-bottom:0;">
               <label for="cfHcBadge">Kırmızı Etiket</label>
-              <input id="cfHcBadge" type="text" value="URGENT" />
+              <input id="cfHcBadge" type="text" value="RULE #1" />
             </div>
           </div>
           <div class="field" style="margin-bottom:0;">
             <label for="cfHcHeadline">Manşet Metni</label>
-            <input id="cfHcHeadline" type="text" value="32 Million Vehicles Recalled Over Critical Fire Risk" />
+            <input id="cfHcHeadline" type="text" value="Turning This Into A Public Experiment" />
           </div>
-          <div class="cf-form-grid">
+          <div class="cf-form-grid-3">
             <div class="field" style="margin-bottom:0;">
-              <label for="cfHcHighlight">Sarı Fosforlu Kalemle Çizilecek Kısım</label>
-              <input id="cfHcHighlight" type="text" value="Critical Fire Risk" />
+              <label for="cfHcHighlight">Fosforlu + Alt Çizgi Vurgusu</label>
+              <input id="cfHcHighlight" type="text" value="Public Experiment" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfHcTheme">Editoryal Tema</label>
+              <select id="cfHcTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
             </div>
             <div class="field" style="margin-bottom:0;">
               <label for="cfHcRough">Rough.js El Çizimi</label>
@@ -4068,7 +4120,7 @@
           </div>
           <div class="field" style="margin-bottom:0;">
             <label for="cfHcExcerpt">Alt Alıntı (Opsiyonel)</label>
-            <input id="cfHcExcerpt" type="text" value="Owners advised to park outdoors until dealer inspection is completed." />
+            <input id="cfHcExcerpt" type="text" value="" placeholder="Opsiyonel kısa açıklama..." />
           </div>
         `;
         return;
@@ -4076,19 +4128,37 @@
 
       if (template === 'bar_chart') {
         cfEls.cfDynamicForm.innerHTML = `
-          <div class="cf-form-grid">
+          <div class="cf-form-grid-3">
             <div class="field" style="margin-bottom:0;">
               <label for="cfBcTitle">Grafik Başlığı</label>
-              <input id="cfBcTitle" type="text" value="GLOBAL RECALL SHARE" />
+              <input id="cfBcTitle" type="text" value="DATA COMPARISON" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfBcTheme">Editoryal Tema</label>
+              <select id="cfBcTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
             </div>
             <div class="field" style="margin-bottom:0;">
               <label for="cfBcRough">Vurgulu Sütun El Çizimi</label>
               <select id="cfBcRough" class="form-select">${buildRoughOptionsHtml('circle')}</select>
             </div>
           </div>
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfBcPrefix">Ön Ek (Prefix)</label>
+              <input id="cfBcPrefix" type="text" placeholder="Örn: $" value="" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfBcSuffix">Son Ek (Suffix · % için yaz)</label>
+              <input id="cfBcSuffix" type="text" placeholder="Örn: %, K veya boş" value="" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfBcDecimals">Ondalık (Decimals)</label>
+              <input id="cfBcDecimals" type="number" min="0" max="4" value="0" />
+            </div>
+          </div>
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <label style="margin:0;">Veri Sütunları (Etiket · Yüzde %)</label>
+              <label style="margin:0;">Veri Sütunları (Etiket · Değer)</label>
               <button id="cfAddBarBtn" type="button" class="btn" style="padding:5px 10px;font-size:12px;">+ Sütun Ekle</button>
             </div>
             <div id="cfBarRowsList" class="cf-node-list"></div>
@@ -4105,18 +4175,20 @@
 
     function collectTemplateProps() {
       if (cfActiveTemplate === 'rolling_counter') {
-        const iconChoice = document.getElementById('cfRcIcon')?.value || 'car_alert';
+        const iconChoice = document.getElementById('cfRcIcon')?.value || 'none';
         const roughChoice = document.getElementById('cfRcRough')?.value || 'circle';
         const badge = document.getElementById('cfRcBadge')?.value.trim() || '';
+        const decimalsRaw = document.getElementById('cfRcDecimals')?.value;
         return {
           startValue: Number(document.getElementById('cfRcStart')?.value) || 0,
-          endValue: Number(document.getElementById('cfRcEnd')?.value) || 32000000,
+          endValue: Number(document.getElementById('cfRcEnd')?.value) || 0,
           prefix: document.getElementById('cfRcPrefix')?.value || '',
           suffix: document.getElementById('cfRcSuffix')?.value || '',
+          decimals: decimalsRaw === '' || decimalsRaw === undefined ? 0 : Math.max(0, Math.min(4, Number(decimalsRaw) || 0)),
           topBadge: badge || undefined,
           accentColor: document.getElementById('cfRcAccent')?.value || '#E5A93C',
-          icon: iconChoice === 'car_alert' ? 'car_alert' : undefined,
-          zeroText: iconChoice === 'car_alert',
+          icon: iconChoice,
+          theme: document.getElementById('cfRcTheme')?.value || 'dark_slate',
           roughEmphasis: buildRoughProp(roughChoice) || undefined,
         };
       }
@@ -4126,6 +4198,8 @@
         const roughChoice = document.getElementById('cfTlRough')?.value || 'circle';
         return {
           title: document.getElementById('cfTlTitle')?.value.trim() || '2018 — 2026',
+          endVariant: document.getElementById('cfTlEndVariant')?.value || 'neutral',
+          theme: document.getElementById('cfTlTheme')?.value || 'dark_slate',
           nodes: cfTimelineNodes.filter((n) => n.year || n.value),
           roughEmphasis: buildRoughProp(roughChoice),
         };
@@ -4133,23 +4207,26 @@
 
       if (cfActiveTemplate === 'brand_vs') {
         const roughChoice = document.getElementById('cfVsRough')?.value || 'circle';
+        const lPct = document.getElementById('cfVsLeftPct')?.value;
+        const rPct = document.getElementById('cfVsRightPct')?.value;
         return {
           title: document.getElementById('cfVsTitle')?.value.trim() || '',
+          theme: document.getElementById('cfVsTheme')?.value || 'dark_slate',
           left: {
             logo: document.getElementById('cfVsLeftLogo')?.value || '',
             brand: document.getElementById('cfVsLeftBrand')?.value.trim() || 'BMW',
-            metricLabel: document.getElementById('cfVsLeftLabel')?.value.trim() || 'RECALLED UNITS',
-            metricValue: document.getElementById('cfVsLeftVal')?.value.trim() || '1.5M',
-            barPercent: Number(document.getElementById('cfVsLeftPct')?.value) || 84,
+            metricLabel: document.getElementById('cfVsLeftLabel')?.value.trim() || '',
+            metricValue: document.getElementById('cfVsLeftVal')?.value.trim() || '',
+            barPercent: lPct ? Number(lPct) : '',
             color: '#D93829',
             roughEmphasis: buildRoughProp(roughChoice) || undefined,
           },
           right: {
             logo: document.getElementById('cfVsRightLogo')?.value || '',
             brand: document.getElementById('cfVsRightBrand')?.value.trim() || 'TOYOTA',
-            metricLabel: document.getElementById('cfVsRightLabel')?.value.trim() || 'RECALLED UNITS',
-            metricValue: document.getElementById('cfVsRightVal')?.value.trim() || '420K',
-            barPercent: Number(document.getElementById('cfVsRightPct')?.value) || 34,
+            metricLabel: document.getElementById('cfVsRightLabel')?.value.trim() || '',
+            metricValue: document.getElementById('cfVsRightVal')?.value.trim() || '',
+            barPercent: rPct ? Number(rPct) : '',
             color: '#E5A93C',
           },
         };
@@ -4164,6 +4241,7 @@
           headline: document.getElementById('cfHcHeadline')?.value.trim() || '',
           highlightText: document.getElementById('cfHcHighlight')?.value.trim() || '',
           excerpt: document.getElementById('cfHcExcerpt')?.value.trim() || '',
+          theme: document.getElementById('cfHcTheme')?.value || 'dark_slate',
           roughEmphasis: buildRoughProp(roughChoice) || undefined,
         };
       }
@@ -4171,8 +4249,13 @@
       if (cfActiveTemplate === 'bar_chart') {
         syncBarRowsFromDom();
         const roughChoice = document.getElementById('cfBcRough')?.value || 'circle';
+        const decRaw = document.getElementById('cfBcDecimals')?.value;
         return {
-          title: document.getElementById('cfBcTitle')?.value.trim() || 'GLOBAL RECALL SHARE',
+          title: document.getElementById('cfBcTitle')?.value.trim() || 'DATA COMPARISON',
+          prefix: document.getElementById('cfBcPrefix')?.value || '',
+          suffix: document.getElementById('cfBcSuffix')?.value || '',
+          decimals: decRaw === '' || decRaw === undefined ? 0 : Math.max(0, Math.min(4, Number(decRaw) || 0)),
+          theme: document.getElementById('cfBcTheme')?.value || 'dark_slate',
           bars: cfBarRows.filter((b) => b.label),
           roughEmphasis: buildRoughProp(roughChoice) || undefined,
         };
@@ -4811,22 +4894,25 @@
           toValue: detected,
           prefix: '',
           suffix: '',
+          decimals: 0,
           topBadge: '',
           accentColor: '#E5A93C',
-          icon: 'car_alert',
-          zeroText: true,
+          icon: 'none',
+          theme: 'dark_slate',
           roughEmphasis: { type: 'circle', color: '#D93829' },
         };
       }
       if (template === 'timeline_strip') {
         return {
           title: 'TIMELINE',
+          endVariant: 'neutral',
+          theme: 'dark_slate',
           nodes: [
             { year: '2020', value: '10', label: 'STEP 1', critical: false },
             { year: '2023', value: '25', label: 'STEP 2', critical: false },
-            { year: '2026', value: '50', label: 'PEAK', critical: true },
+            { year: '2026', value: '50', label: 'MILESTONE', critical: true },
           ],
-          roughEmphasis: { type: 'circle', color: '#D93829' },
+          roughEmphasis: { type: 'circle', color: '#E5A93C' },
         };
       }
       if (template === 'brand_vs') {
@@ -4834,6 +4920,7 @@
         const b2 = (btLogos[1] || 'BRAND B').toUpperCase();
         return {
           title: `${b1} VS ${b2}`,
+          theme: 'dark_slate',
           left: {
             logo: btLogos[0] || '',
             brand: b1,
@@ -4855,6 +4942,10 @@
       if (template === 'bar_chart') {
         return {
           title: 'DATA BREAKDOWN',
+          prefix: '',
+          suffix: '',
+          decimals: 0,
+          theme: 'dark_slate',
           bars: [
             { label: 'ITEM A', value: 45, highlight: true },
             { label: 'ITEM B', value: 30, highlight: false },
@@ -4872,6 +4963,7 @@
           headline: cleanHeadline,
           highlightText: '',
           excerpt: '',
+          theme: 'dark_slate',
           roughEmphasis: { type: 'circle', color: '#D93829' },
         };
       }
@@ -4885,23 +4977,42 @@
 
       if (tpl === 'rolling_counter') {
         const roughType = typeof p.roughEmphasis === 'object' && p.roughEmphasis ? p.roughEmphasis.type : 'none';
+        const curIcon = p.icon === 'car_alert' ? 'car' : p.icon || 'none';
         return `
           <div class="bt-scene-props" data-props-idx="${idx}">
             <div class="bt-mini-grid-3">
               <div>
                 <label>Hedef Sayı</label>
-                <input type="number" data-bt-field="toValue" value="${escapeHtml(p.toValue ?? p.endValue ?? 100)}" />
+                <input type="number" data-bt-field="toValue" value="${escapeHtml(p.toValue ?? p.endValue ?? 0)}" />
               </div>
               <div>
-                <label>Ön Ek / Son Ek (örn: % veya M)</label>
-                <input type="text" data-bt-field="suffix" value="${escapeHtml(p.suffix || '')}" placeholder="Örn: +, %, M" />
+                <label>Ön Ek (Prefix · örn: $)</label>
+                <input type="text" data-bt-field="prefix" value="${escapeHtml(p.prefix || '')}" placeholder="$" />
               </div>
               <div>
-                <label>Üst Rozet (Opsiyonel)</label>
-                <input type="text" data-bt-field="topBadge" value="${escapeHtml(p.topBadge || '')}" placeholder="Örn: 2026" />
+                <label>Son Ek (Suffix · örn: %, K)</label>
+                <input type="text" data-bt-field="suffix" value="${escapeHtml(p.suffix || '')}" placeholder="+, %, K" />
               </div>
             </div>
             <div class="bt-mini-grid-3">
+              <div>
+                <label>Ondalık (Decimals)</label>
+                <input type="number" min="0" max="4" data-bt-field="decimals" value="${escapeHtml(p.decimals ?? 0)}" />
+              </div>
+              <div>
+                <label>Üst Rozet (Opsiyonel)</label>
+                <input type="text" data-bt-field="topBadge" value="${escapeHtml(p.topBadge || '')}" placeholder="TARGET FUND" />
+              </div>
+              <div>
+                <label>Alt İkon</label>
+                <select class="form-select" data-bt-field="icon">${buildIconOptionsHtml(curIcon)}</select>
+              </div>
+            </div>
+            <div class="bt-mini-grid-3">
+              <div>
+                <label>Tema</label>
+                <select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select>
+              </div>
               <div>
                 <label>Vurgu Rengi</label>
                 <select class="form-select" data-bt-field="accentColor">
@@ -4911,16 +5022,9 @@
                 </select>
               </div>
               <div>
-                <label>Alt İkon</label>
-                <select class="form-select" data-bt-field="icon">
-                  <option value="car_alert" ${p.icon !== 'none' ? 'selected' : ''}>Araç + Uyarı</option>
-                  <option value="none" ${p.icon === 'none' ? 'selected' : ''}>İkonsuz</option>
-                </select>
-              </div>
-              <div>
                 <label>Rough.js El Çizimi</label>
                 <select class="form-select" data-bt-field="roughType">
-                  <option value="circle" ${roughType === 'circle' ? 'selected' : ''}>Kırmızı Daire</option>
+                  <option value="circle" ${roughType === 'circle' ? 'selected' : ''}>Daire</option>
                   <option value="both" ${roughType === 'both' ? 'selected' : ''}>Daire + Ok</option>
                   <option value="none" ${roughType === 'none' ? 'selected' : ''}>Yok</option>
                 </select>
@@ -4936,18 +5040,18 @@
           : [
               { year: '2020', value: '10', label: 'STEP 1', critical: false },
               { year: '2023', value: '25', label: 'STEP 2', critical: false },
-              { year: '2026', value: '50', label: 'PEAK', critical: true },
+              { year: '2026', value: '50', label: 'MILESTONE', critical: true },
             ];
         const rowsHtml = nodes
           .map(
             (n, ni) => `
             <div class="cf-node-row" style="grid-template-columns: 76px 88px 1fr auto;">
-              <input type="text" data-bt-node="${ni}" data-bt-nk="year" value="${escapeHtml(n.year)}" placeholder="Yıl" />
+              <input type="text" data-bt-node="${ni}" data-bt-nk="year" value="${escapeHtml(n.year)}" placeholder="Yıl/Gün" />
               <input type="text" data-bt-node="${ni}" data-bt-nk="value" value="${escapeHtml(n.value)}" placeholder="Veri" />
               <input type="text" data-bt-node="${ni}" data-bt-nk="label" value="${escapeHtml(n.label)}" placeholder="Etiket" />
               <label class="checkbox-label" style="font-size:11.5px;gap:5px;margin:0;white-space:nowrap;">
                 <input type="checkbox" data-bt-node="${ni}" data-bt-nk="critical" ${n.critical ? 'checked' : ''} />
-                <span style="color:#fca5a5;">Kritik</span>
+                <span style="color:var(--amber);">Vurgulu</span>
               </label>
             </div>
           `
@@ -4955,9 +5059,19 @@
           .join('');
         return `
           <div class="bt-scene-props" data-props-idx="${idx}">
-            <div>
-              <label>Üst Dönem Başlığı</label>
-              <input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" placeholder="Örn: 2020 — 2026" />
+            <div class="bt-mini-grid-3">
+              <div>
+                <label>Üst Dönem Başlığı</label>
+                <input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" placeholder="30-DAY CHALLENGE" />
+              </div>
+              <div>
+                <label>Son Düğüm Stili</label>
+                <select class="form-select" data-bt-field="endVariant">${buildEndVariantOptionsHtml(p.endVariant || 'neutral')}</select>
+              </div>
+              <div>
+                <label>Tema</label>
+                <select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select>
+              </div>
             </div>
             <div class="cf-node-list">${rowsHtml}</div>
           </div>
@@ -4969,9 +5083,15 @@
         const R = p.right || {};
         return `
           <div class="bt-scene-props" data-props-idx="${idx}">
-            <div>
-              <label>Başlık (Opsiyonel)</label>
-              <input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" placeholder="Örn: COMPARISON" />
+            <div class="bt-mini-grid-2">
+              <div>
+                <label>Başlık (Opsiyonel)</label>
+                <input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" placeholder="Örn: COMPARISON" />
+              </div>
+              <div>
+                <label>Tema</label>
+                <select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select>
+              </div>
             </div>
             <div class="bt-mini-grid-2">
               <div style="display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:8px;background:rgba(217,56,41,0.06);border:1px solid rgba(217,56,41,0.22);">
@@ -5014,7 +5134,7 @@
             (b, bi) => `
             <div class="cf-bar-row" style="grid-template-columns: 1fr 90px auto;">
               <input type="text" data-bt-bar="${bi}" data-bt-bk="label" value="${escapeHtml(b.label)}" placeholder="Etiket" />
-              <input type="number" step="0.5" data-bt-bar="${bi}" data-bt-bk="value" value="${escapeHtml(b.value)}" placeholder="%" />
+              <input type="number" step="0.5" data-bt-bar="${bi}" data-bt-bk="value" value="${escapeHtml(b.value)}" placeholder="Değer" />
               <label class="checkbox-label" style="font-size:11.5px;gap:5px;margin:0;white-space:nowrap;">
                 <input type="checkbox" data-bt-bar="${bi}" data-bt-bk="highlight" ${b.highlight ? 'checked' : ''} />
                 <span style="color:var(--amber);">Vurgula</span>
@@ -5025,9 +5145,29 @@
           .join('');
         return `
           <div class="bt-scene-props" data-props-idx="${idx}">
-            <div>
-              <label>Grafik Başlığı</label>
-              <input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" placeholder="Örn: DATA BREAKDOWN" />
+            <div class="bt-mini-grid-2">
+              <div>
+                <label>Grafik Başlığı</label>
+                <input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" placeholder="Örn: DATA BREAKDOWN" />
+              </div>
+              <div>
+                <label>Tema</label>
+                <select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select>
+              </div>
+            </div>
+            <div class="bt-mini-grid-3">
+              <div>
+                <label>Ön Ek (Prefix · $)</label>
+                <input type="text" data-bt-field="prefix" value="${escapeHtml(p.prefix || '')}" placeholder="$" />
+              </div>
+              <div>
+                <label>Son Ek (Suffix · %)</label>
+                <input type="text" data-bt-field="suffix" value="${escapeHtml(p.suffix || '')}" placeholder="% veya boş" />
+              </div>
+              <div>
+                <label>Ondalık (Decimals)</label>
+                <input type="number" min="0" max="4" data-bt-field="decimals" value="${escapeHtml(p.decimals ?? 0)}" />
+              </div>
             </div>
             <div class="cf-node-list">${rowsHtml}</div>
           </div>
@@ -5047,18 +5187,22 @@
                 <input type="text" data-bt-field="date" value="${escapeHtml(p.date || '')}" placeholder="2026" />
               </div>
               <div>
-                <label>Kırmızı Etiket</label>
-                <input type="text" data-bt-field="badge" value="${escapeHtml(p.badge || '')}" placeholder="ALERT" />
+                <label>Tema</label>
+                <select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select>
               </div>
             </div>
-            <div class="bt-mini-grid-2">
+            <div class="bt-mini-grid-3">
+              <div>
+                <label>Rozet (Badge)</label>
+                <input type="text" data-bt-field="badge" value="${escapeHtml(p.badge || '')}" placeholder="RULE #1" />
+              </div>
               <div>
                 <label>Manşet</label>
                 <input type="text" data-bt-field="headline" value="${escapeHtml(p.headline || '')}" placeholder="Küpür başlığı..." />
               </div>
               <div>
-                <label>Sarı Fosforlu Vurgu Kısmı</label>
-                <input type="text" data-bt-field="highlightText" value="${escapeHtml(p.highlightText || '')}" placeholder="Manşetten vurgulanacak kısım..." />
+                <label>Fosforlu + Alt Çizgi Vurgusu</label>
+                <input type="text" data-bt-field="highlightText" value="${escapeHtml(p.highlightText || '')}" placeholder="Vurgulanacak kısım..." />
               </div>
             </div>
           </div>
@@ -5730,11 +5874,12 @@
         const key = el.dataset.btField;
         if (key === 'toValue') {
           sc.props.toValue = Number(el.value) || 0;
+        } else if (key === 'decimals') {
+          sc.props.decimals = el.value === '' ? 0 : Math.max(0, Math.min(4, Math.floor(Number(el.value) || 0)));
         } else if (key === 'roughType') {
           sc.props.roughEmphasis = el.value === 'none' ? false : { type: el.value, color: '#D93829' };
         } else if (key === 'icon') {
           sc.props.icon = el.value;
-          sc.props.zeroText = el.value === 'car_alert';
         } else {
           sc.props[key] = el.value;
         }

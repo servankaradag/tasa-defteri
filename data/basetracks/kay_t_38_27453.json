@@ -13,131 +13,149 @@
       "endSec": 3.733,
       "durationSec": 3.733,
       "scriptExcerpt": "I want to marry my girlfriend.",
-      "template": "broll_placeholder",
-      "props": {},
-      "aiReason": "Duygusal ve kişisel bir giriş olduğu için izleyiciyi hikayeye ısındırmak adına B-Roll kullanımı uygundur."
+      "template": "headline_card",
+      "props": {
+        "source": "MISSION",
+        "date": "2024",
+        "badge": "THE GOAL",
+        "headline": "I WANT TO MARRY MY GIRLFRIEND",
+        "highlightText": "MARRY MY GIRLFRIEND",
+        "excerpt": "A personal journey to fund a wedding from scratch.",
+        "theme": "dark_slate",
+        "roughEmphasis": {
+          "type": "circle",
+          "color": "#D93829"
+        }
+      },
+      "aiReason": "Açılışta izleyiciyi ana hedefe odaklamak için vurucu bir başlık kartı seçildi."
     },
     {
       "id": "scene_02",
       "startSec": 3.733,
-      "endSec": 16.177,
-      "durationSec": 12.444,
-      "scriptExcerpt": "So I'm trying to build a ten thousand dollar wedding fund from scratch using only AI and small web projects.",
+      "endSec": 8.733,
+      "durationSec": 5,
+      "scriptExcerpt": "So I'm trying to build a ten thousand",
       "template": "rolling_counter",
       "props": {
         "fromValue": 0,
         "toValue": 10000,
         "prefix": "$",
         "suffix": "",
-        "topBadge": "TARGET FUND",
+        "decimals": 0,
+        "topBadge": "WEDDING FUND",
         "accentColor": "#E5A93C",
-        "icon": "none",
-        "zeroText": false,
+        "icon": "target",
+        "theme": "newsprint",
         "roughEmphasis": {
           "type": "circle",
           "color": "#D93829"
         }
       },
-      "aiReason": "Cümlede geçen 10.000 dolarlık büyük hedefi vurgulamak için sayaç grafiği kullanıldı."
+      "aiReason": "Hedeflenen büyük meblağı ve projenin finansal amacını vurgulamak için sayaç kullanıldı."
     },
     {
       "id": "scene_03",
+      "startSec": 8.733,
+      "endSec": 16.177,
+      "durationSec": 7.444,
+      "scriptExcerpt": "dollar wedding fund from scratch using only AI and small web projects.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Grafik 5 sn sonra B-Roll alanına devredildi (ekran donmasını önler)"
+    },
+    {
+      "id": "scene_04",
       "startSec": 16.177,
       "endSec": 22.399,
       "durationSec": 6.222,
       "scriptExcerpt": "Right now, I have 55 followers and zero dollars made.",
-      "template": "bar_chart",
-      "props": {
-        "title": "CURRENT STATUS",
-        "bars": [
-          {
-            "label": "FOLLOWERS",
-            "value": 55,
-            "highlight": true
-          },
-          {
-            "label": "EARNINGS",
-            "value": 0,
-            "highlight": false
-          }
-        ],
-        "roughEmphasis": {
-          "type": "circle",
-          "color": "#D93829"
-        }
-      },
-      "aiReason": "Takipçi sayısı ve kazanç miktarını kıyaslayarak mevcut durumun zorluğunu görselleştirir."
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Farklı birimler (takipçi ve dolar) bir arada olduğu için karmaşayı önlemek adına B-Roll alanı bırakıldı."
     },
     {
-      "id": "scene_04",
+      "id": "scene_05",
       "startSec": 22.399,
       "endSec": 29.243,
       "durationSec": 6.844,
       "scriptExcerpt": "Most people just take a loan, or beg brands for sponsors.",
       "template": "broll_placeholder",
       "props": {},
-      "aiReason": "Genel bir toplumsal gözlemden bahsettiği için grafik yerine anlatım destekleyici görüntüler tercih edildi."
+      "aiReason": "Genel anlatım ve sponsorluk eleştirisi için görsel destek alanı."
     },
     {
-      "id": "scene_05",
+      "id": "scene_06",
       "startSec": 29.243,
       "endSec": 34.221,
       "durationSec": 4.978,
       "scriptExcerpt": "With 55 followers, no company cares about me.",
       "template": "broll_placeholder",
       "props": {},
-      "aiReason": "Grafik yoğunluğunu dengelemek ve anlatıcının samimiyetine odaklanmak için boş bırakıldı."
+      "aiReason": "Ritim ve görsel denge koruması → CapCut B-Roll alanı bırakıldı"
     },
     {
-      "id": "scene_06",
+      "id": "scene_07",
       "startSec": 34.221,
       "endSec": 37.332,
       "durationSec": 3.111,
       "scriptExcerpt": "And honestly, they are right.",
       "template": "broll_placeholder",
       "props": {},
-      "aiReason": "Kısa bir onay cümlesi, yüz çekimi veya hızlı bir geçiş için uygun."
+      "aiReason": "Duygusal dürüstlük anı için sade geçiş."
     },
     {
-      "id": "scene_07",
+      "id": "scene_08",
       "startSec": 37.332,
-      "endSec": 44.798,
-      "durationSec": 7.466,
-      "scriptExcerpt": "So instead of begging, I am turning this into a public experiment.",
+      "endSec": 42.332,
+      "durationSec": 5,
+      "scriptExcerpt": "So instead of begging, I am turning this",
       "template": "headline_card",
       "props": {
-        "source": "PUBLIC EXPERIMENT",
-        "date": "2026",
-        "badge": "ANNOUNCEMENT",
-        "headline": "THE WEDDING FUND PUBLIC EXPERIMENT",
+        "source": "STATUS",
+        "date": "DAY 0",
+        "badge": "LIVE",
+        "headline": "THIS IS A PUBLIC EXPERIMENT",
         "highlightText": "PUBLIC EXPERIMENT",
-        "excerpt": "Documenting every step of the journey from zero to ten thousand.",
+        "excerpt": "Documenting every step of the process transparently.",
+        "theme": "dark_slate",
         "roughEmphasis": {
           "type": "circle",
           "color": "#D93829"
         }
       },
-      "aiReason": "Deneyin başladığını resmi bir duyuru kartıyla vurgulayarak otorite kurar."
+      "aiReason": "Deneyin başladığını ve şeffaflık sözünü resmileştiren bir manşet kartı."
     },
     {
-      "id": "scene_08",
+      "id": "scene_09",
+      "startSec": 42.332,
+      "endSec": 44.798,
+      "durationSec": 2.466,
+      "scriptExcerpt": "into a public experiment.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Grafik 5 sn sonra B-Roll alanına devredildi (ekran donmasını önler)"
+    },
+    {
+      "id": "scene_10",
       "startSec": 44.798,
       "endSec": 52.887,
       "durationSec": 8.089,
       "scriptExcerpt": "To document everything properly, I even built my own video engine from scratch.",
       "template": "broll_placeholder",
       "props": {},
-      "aiReason": "Teknik bir detaydan (video motoru) bahsettiği için ekran kaydı veya kod görüntüleri daha etkili olur."
+      "aiReason": "Teknik detay (video motoru) anlatımı için B-Roll alanı."
     },
     {
-      "id": "scene_09",
+      "id": "scene_11",
       "startSec": 52.887,
-      "endSec": 64.709,
-      "durationSec": 11.822,
-      "scriptExcerpt": "For the next 30 days, I will build small web projects and test AI tools on real wedding costs.",
+      "endSec": 57.887,
+      "durationSec": 5,
+      "scriptExcerpt": "For the next 30 days, I will build",
       "template": "timeline_strip",
       "props": {
         "title": "30-DAY CHALLENGE",
+        "endVariant": "goal",
+        "theme": "newsprint",
         "nodes": [
           {
             "year": "DAY 1",
@@ -146,123 +164,163 @@
             "critical": false
           },
           {
+            "year": "DAY 15",
+            "value": "$???",
+            "label": "MID",
+            "critical": false
+          },
+          {
             "year": "DAY 30",
-            "value": "$10,000",
+            "value": "$10K",
             "label": "GOAL",
             "critical": true
           }
         ],
         "roughEmphasis": {
           "type": "circle",
-          "color": "#D93829"
+          "color": "#E5A93C"
         }
       },
-      "aiReason": "30 günlük süreci ve bu süreçteki finansal hedefi zaman çizelgesi üzerinde gösterir."
+      "aiReason": "30 günlük süreci ve hedeflenen aşamaları görselleştirmek için zaman çizelgesi kullanıldı."
     },
     {
-      "id": "scene_10",
+      "id": "scene_12",
+      "startSec": 57.887,
+      "endSec": 64.709,
+      "durationSec": 6.822,
+      "scriptExcerpt": "small web projects and test AI tools on real wedding costs.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Grafik 5 sn sonra B-Roll alanına devredildi (ekran donmasını önler)"
+    },
+    {
+      "id": "scene_13",
       "startSec": 64.709,
       "endSec": 69.687,
       "durationSec": 4.978,
       "scriptExcerpt": "Most ideas might fail, and that is fine.",
       "template": "broll_placeholder",
       "props": {},
-      "aiReason": "Başarısızlık ihtimalinden bahseden felsefi bir cümle, stok video gerektirir."
+      "aiReason": "Başarısızlık ihtimalinden bahsederken tempoyu düşürmek için placeholder."
     },
     {
-      "id": "scene_11",
+      "id": "scene_14",
       "startSec": 69.687,
       "endSec": 74.042,
       "durationSec": 4.355,
       "scriptExcerpt": "Every dollar and every mistake stays public.",
       "template": "broll_placeholder",
       "props": {},
-      "aiReason": "Şeffaflık vurgusu için anlatıcının doğrudan kameraya konuştuğu bir an olmalı."
+      "aiReason": "Şeffaflık vurgusu için destekleyici görüntü alanı."
     },
     {
-      "id": "scene_12",
+      "id": "scene_15",
       "startSec": 74.042,
-      "endSec": 82.753,
-      "durationSec": 8.711,
-      "scriptExcerpt": "Right now, the wedding costs are real, and the fund is still at zero.",
+      "endSec": 79.042,
+      "durationSec": 5,
+      "scriptExcerpt": "Right now, the wedding costs are real, and",
       "template": "rolling_counter",
       "props": {
-        "fromValue": 0,
+        "fromValue": 100,
         "toValue": 0,
         "prefix": "$",
         "suffix": "",
-        "topBadge": "CURRENT BALANCE",
+        "decimals": 0,
+        "topBadge": "CURRENT FUND",
         "accentColor": "#D93829",
-        "icon": "none",
-        "zeroText": true,
+        "icon": "money",
+        "theme": "dark_slate",
         "roughEmphasis": {
           "type": "circle",
           "color": "#D93829"
         }
       },
-      "aiReason": "Kasanın hala sıfır olduğunu dramatik bir şekilde vurgulamak için sayaç kullanıldı."
+      "aiReason": "Mevcut bakiyenin hala sıfır olduğunu net bir şekilde göstermek için sayaç kullanıldı."
     },
     {
-      "id": "scene_13",
+      "id": "scene_16",
+      "startSec": 79.042,
+      "endSec": 82.753,
+      "durationSec": 3.711,
+      "scriptExcerpt": "the fund is still at zero.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Grafik 5 sn sonra B-Roll alanına devredildi (ekran donmasını önler)"
+    },
+    {
+      "id": "scene_17",
       "startSec": 82.753,
       "endSec": 85.864,
       "durationSec": 3.111,
       "scriptExcerpt": "There is only one rule.",
-      "template": "broll_placeholder",
-      "props": {},
-      "aiReason": "Kural açıklamasından hemen önceki merak uyandırıcı geçiş sahnesi."
-    },
-    {
-      "id": "scene_14",
-      "startSec": 85.864,
-      "endSec": 90.842,
-      "durationSec": 4.978,
-      "scriptExcerpt": "My girlfriend approves or rejects every single idea.",
       "template": "headline_card",
       "props": {
-        "source": "CHALLENGE RULES",
-        "date": "2026",
+        "source": "PROTOCOL",
+        "date": "RULEBOOK",
         "badge": "RULE #1",
-        "headline": "GIRLFRIEND APPROVES OR REJECTS EVERYTHING",
+        "headline": "GIRLFRIEND APPROVES OR REJECTS",
         "highlightText": "APPROVES OR REJECTS",
-        "excerpt": "The ultimate decision maker for every project idea.",
+        "excerpt": "The ultimate filter for every business idea.",
+        "theme": "newsprint",
         "roughEmphasis": {
           "type": "circle",
           "color": "#D93829"
         }
       },
-      "aiReason": "Videonun en önemli kuralını akılda kalıcı bir kartla ekrana getirir."
+      "aiReason": "Vurgulanan en önemli kuralı ekrana sabitlemek için kural kartı tasarlandı."
     },
     {
-      "id": "scene_15",
+      "id": "scene_18",
+      "startSec": 85.864,
+      "endSec": 90.842,
+      "durationSec": 4.978,
+      "scriptExcerpt": "My girlfriend approves or rejects every single idea.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Kız arkadaşın tepkilerini göstermek için B-Roll alanı."
+    },
+    {
+      "id": "scene_19",
       "startSec": 90.842,
       "endSec": 93.331,
       "durationSec": 2.489,
       "scriptExcerpt": "This is Episode One.",
-      "template": "broll_placeholder",
-      "props": {},
-      "aiReason": "Bölüm başlığı duyurusu için grafik yerine sinematik bir yazı tipi veya B-Roll."
+      "template": "headline_card",
+      "props": {
+        "source": "SERIES",
+        "date": "NEW",
+        "badge": "START",
+        "headline": "EPISODE ONE: THE BEGINNING",
+        "highlightText": "EPISODE ONE",
+        "excerpt": "Starting from zero with AI tools.",
+        "theme": "dark_slate",
+        "roughEmphasis": {
+          "type": "circle",
+          "color": "#D93829"
+        }
+      },
+      "aiReason": "Bölüm ismini ve başlangıcı belirginleştirmek için haber stili kart kullanıldı."
     },
     {
-      "id": "scene_16",
+      "id": "scene_20",
       "startSec": 93.331,
       "endSec": 97.685,
       "durationSec": 4.354,
       "scriptExcerpt": "Let's see how far zero gets us.",
       "template": "broll_placeholder",
       "props": {},
-      "aiReason": "Kapanış ve merak uyandırıcı son cümle için dış ses ve logo kullanımı."
+      "aiReason": "Ardışık aynı grafik önlendi → CapCut B-Roll alanı bırakıldı"
     }
   ],
   "createdAt": "2026-12-13T03:13:48.036Z",
-  "updatedAt": "2026-12-13T03:25:51.423Z",
+  "updatedAt": "2026-12-13T20:13:18.899Z",
   "directorMeta": {
     "engine": "gemini",
     "engineLabel": "Gemini Flash (gemini-3-flash-preview)",
-    "graphicCount": 6,
-    "sceneCount": 16,
-    "graphicRatioPct": 38,
+    "graphicCount": 7,
+    "sceneCount": 20,
+    "graphicRatioPct": 35,
     "fallbackReason": null,
-    "plannedAt": "2026-12-13T03:25:28.350Z"
+    "plannedAt": "2026-12-13T20:12:55.592Z"
   }
 }
