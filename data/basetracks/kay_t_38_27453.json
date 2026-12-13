@@ -1,0 +1,268 @@
+{
+  "id": "kay_t_38_27453",
+  "title": "Kayıt (38)",
+  "voiceFileName": "kay_t_38_27453.m4a",
+  "voicePath": "assets/voice/kay_t_38_27453.m4a",
+  "voiceUrl": "/assets/voice/kay_t_38_27453.m4a",
+  "durationSec": 97.685,
+  "script": "I want to marry my girlfriend. So I'm trying to build a ten thousand dollar wedding fund from scratch using only AI and small web projects. Right now, I have 55 followers and zero dollars made.\nMost people just take a loan, or beg brands for sponsors.\nWith 55 followers, no company cares about me. And honestly, they are right.\nSo instead of begging, I am turning this into a public experiment.\nTo document everything properly, I even built my own video engine from scratch.\nFor the next 30 days, I will build small web projects and test AI tools on real wedding costs.\nMost ideas might fail, and that is fine. Every dollar and every mistake stays public.\nRight now, the wedding costs are real, and the fund is still at zero.\nThere is only one rule. My girlfriend approves or rejects every single idea.\nThis is Episode One. Let's see how far zero gets us.",
+  "scenes": [
+    {
+      "id": "scene_01",
+      "startSec": 0,
+      "endSec": 3.733,
+      "durationSec": 3.733,
+      "scriptExcerpt": "I want to marry my girlfriend.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Duygusal ve kişisel bir giriş olduğu için izleyiciyi hikayeye ısındırmak adına B-Roll kullanımı uygundur."
+    },
+    {
+      "id": "scene_02",
+      "startSec": 3.733,
+      "endSec": 16.177,
+      "durationSec": 12.444,
+      "scriptExcerpt": "So I'm trying to build a ten thousand dollar wedding fund from scratch using only AI and small web projects.",
+      "template": "rolling_counter",
+      "props": {
+        "fromValue": 0,
+        "toValue": 10000,
+        "prefix": "$",
+        "suffix": "",
+        "topBadge": "TARGET FUND",
+        "accentColor": "#E5A93C",
+        "icon": "none",
+        "zeroText": false,
+        "roughEmphasis": {
+          "type": "circle",
+          "color": "#D93829"
+        }
+      },
+      "aiReason": "Cümlede geçen 10.000 dolarlık büyük hedefi vurgulamak için sayaç grafiği kullanıldı."
+    },
+    {
+      "id": "scene_03",
+      "startSec": 16.177,
+      "endSec": 22.399,
+      "durationSec": 6.222,
+      "scriptExcerpt": "Right now, I have 55 followers and zero dollars made.",
+      "template": "bar_chart",
+      "props": {
+        "title": "CURRENT STATUS",
+        "bars": [
+          {
+            "label": "FOLLOWERS",
+            "value": 55,
+            "highlight": true
+          },
+          {
+            "label": "EARNINGS",
+            "value": 0,
+            "highlight": false
+          }
+        ],
+        "roughEmphasis": {
+          "type": "circle",
+          "color": "#D93829"
+        }
+      },
+      "aiReason": "Takipçi sayısı ve kazanç miktarını kıyaslayarak mevcut durumun zorluğunu görselleştirir."
+    },
+    {
+      "id": "scene_04",
+      "startSec": 22.399,
+      "endSec": 29.243,
+      "durationSec": 6.844,
+      "scriptExcerpt": "Most people just take a loan, or beg brands for sponsors.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Genel bir toplumsal gözlemden bahsettiği için grafik yerine anlatım destekleyici görüntüler tercih edildi."
+    },
+    {
+      "id": "scene_05",
+      "startSec": 29.243,
+      "endSec": 34.221,
+      "durationSec": 4.978,
+      "scriptExcerpt": "With 55 followers, no company cares about me.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Grafik yoğunluğunu dengelemek ve anlatıcının samimiyetine odaklanmak için boş bırakıldı."
+    },
+    {
+      "id": "scene_06",
+      "startSec": 34.221,
+      "endSec": 37.332,
+      "durationSec": 3.111,
+      "scriptExcerpt": "And honestly, they are right.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Kısa bir onay cümlesi, yüz çekimi veya hızlı bir geçiş için uygun."
+    },
+    {
+      "id": "scene_07",
+      "startSec": 37.332,
+      "endSec": 44.798,
+      "durationSec": 7.466,
+      "scriptExcerpt": "So instead of begging, I am turning this into a public experiment.",
+      "template": "headline_card",
+      "props": {
+        "source": "PUBLIC EXPERIMENT",
+        "date": "2026",
+        "badge": "ANNOUNCEMENT",
+        "headline": "THE WEDDING FUND PUBLIC EXPERIMENT",
+        "highlightText": "PUBLIC EXPERIMENT",
+        "excerpt": "Documenting every step of the journey from zero to ten thousand.",
+        "roughEmphasis": {
+          "type": "circle",
+          "color": "#D93829"
+        }
+      },
+      "aiReason": "Deneyin başladığını resmi bir duyuru kartıyla vurgulayarak otorite kurar."
+    },
+    {
+      "id": "scene_08",
+      "startSec": 44.798,
+      "endSec": 52.887,
+      "durationSec": 8.089,
+      "scriptExcerpt": "To document everything properly, I even built my own video engine from scratch.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Teknik bir detaydan (video motoru) bahsettiği için ekran kaydı veya kod görüntüleri daha etkili olur."
+    },
+    {
+      "id": "scene_09",
+      "startSec": 52.887,
+      "endSec": 64.709,
+      "durationSec": 11.822,
+      "scriptExcerpt": "For the next 30 days, I will build small web projects and test AI tools on real wedding costs.",
+      "template": "timeline_strip",
+      "props": {
+        "title": "30-DAY CHALLENGE",
+        "nodes": [
+          {
+            "year": "DAY 1",
+            "value": "$0",
+            "label": "START",
+            "critical": false
+          },
+          {
+            "year": "DAY 30",
+            "value": "$10,000",
+            "label": "GOAL",
+            "critical": true
+          }
+        ],
+        "roughEmphasis": {
+          "type": "circle",
+          "color": "#D93829"
+        }
+      },
+      "aiReason": "30 günlük süreci ve bu süreçteki finansal hedefi zaman çizelgesi üzerinde gösterir."
+    },
+    {
+      "id": "scene_10",
+      "startSec": 64.709,
+      "endSec": 69.687,
+      "durationSec": 4.978,
+      "scriptExcerpt": "Most ideas might fail, and that is fine.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Başarısızlık ihtimalinden bahseden felsefi bir cümle, stok video gerektirir."
+    },
+    {
+      "id": "scene_11",
+      "startSec": 69.687,
+      "endSec": 74.042,
+      "durationSec": 4.355,
+      "scriptExcerpt": "Every dollar and every mistake stays public.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Şeffaflık vurgusu için anlatıcının doğrudan kameraya konuştuğu bir an olmalı."
+    },
+    {
+      "id": "scene_12",
+      "startSec": 74.042,
+      "endSec": 82.753,
+      "durationSec": 8.711,
+      "scriptExcerpt": "Right now, the wedding costs are real, and the fund is still at zero.",
+      "template": "rolling_counter",
+      "props": {
+        "fromValue": 0,
+        "toValue": 0,
+        "prefix": "$",
+        "suffix": "",
+        "topBadge": "CURRENT BALANCE",
+        "accentColor": "#D93829",
+        "icon": "none",
+        "zeroText": true,
+        "roughEmphasis": {
+          "type": "circle",
+          "color": "#D93829"
+        }
+      },
+      "aiReason": "Kasanın hala sıfır olduğunu dramatik bir şekilde vurgulamak için sayaç kullanıldı."
+    },
+    {
+      "id": "scene_13",
+      "startSec": 82.753,
+      "endSec": 85.864,
+      "durationSec": 3.111,
+      "scriptExcerpt": "There is only one rule.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Kural açıklamasından hemen önceki merak uyandırıcı geçiş sahnesi."
+    },
+    {
+      "id": "scene_14",
+      "startSec": 85.864,
+      "endSec": 90.842,
+      "durationSec": 4.978,
+      "scriptExcerpt": "My girlfriend approves or rejects every single idea.",
+      "template": "headline_card",
+      "props": {
+        "source": "CHALLENGE RULES",
+        "date": "2026",
+        "badge": "RULE #1",
+        "headline": "GIRLFRIEND APPROVES OR REJECTS EVERYTHING",
+        "highlightText": "APPROVES OR REJECTS",
+        "excerpt": "The ultimate decision maker for every project idea.",
+        "roughEmphasis": {
+          "type": "circle",
+          "color": "#D93829"
+        }
+      },
+      "aiReason": "Videonun en önemli kuralını akılda kalıcı bir kartla ekrana getirir."
+    },
+    {
+      "id": "scene_15",
+      "startSec": 90.842,
+      "endSec": 93.331,
+      "durationSec": 2.489,
+      "scriptExcerpt": "This is Episode One.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Bölüm başlığı duyurusu için grafik yerine sinematik bir yazı tipi veya B-Roll."
+    },
+    {
+      "id": "scene_16",
+      "startSec": 93.331,
+      "endSec": 97.685,
+      "durationSec": 4.354,
+      "scriptExcerpt": "Let's see how far zero gets us.",
+      "template": "broll_placeholder",
+      "props": {},
+      "aiReason": "Kapanış ve merak uyandırıcı son cümle için dış ses ve logo kullanımı."
+    }
+  ],
+  "createdAt": "2026-12-13T03:13:48.036Z",
+  "updatedAt": "2026-12-13T03:25:51.423Z",
+  "directorMeta": {
+    "engine": "gemini",
+    "engineLabel": "Gemini Flash (gemini-3-flash-preview)",
+    "graphicCount": 6,
+    "sceneCount": 16,
+    "graphicRatioPct": 38,
+    "fallbackReason": null,
+    "plannedAt": "2026-12-13T03:25:28.350Z"
+  }
+}

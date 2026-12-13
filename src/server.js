@@ -10,6 +10,7 @@ import dotenv from 'dotenv';
 import fetch from 'node-fetch';
 import { createRenderQueue } from './services/queue.js';
 import { getAudioDurationSec, resolveTrack } from './services/stitcher.js';
+import { planBaseTrackWithDirector } from './v2/auto-director.js';
 import {
   executePublishJob,
   getAllSocialStatuses,
@@ -2364,6 +2365,9 @@ app.get('/api/v2/basetracks', async (req, res) => {
       outputs,
       logos,
       folderPath: BASE_TRACKS_OUT_DIR,
+      directorStatus: {
+        geminiConfigured: Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
+      },
       queueState: renderQueue.getState(),
     });
   } catch (err) {
@@ -2453,11 +2457,61 @@ app.post('/api/v2/basetracks/:id/script', async (req, res) => {
     }
 
     project.script = script;
-    project.scenes = splitRealScriptToBaseTrackScenes(script, project.durationSec);
+    const rawScenes = splitRealScriptToBaseTrackScenes(script, project.durationSec);
+    if (script) {
+      const logos = await listAvailableLogos();
+      const directed = await planBaseTrackWithDirector({
+        scenes: rawScenes,
+        availableLogos: logos,
+        onLog: (text) => broadcast({ type: 'log', text }),
+      });
+      project.scenes = directed.scenes;
+      project.directorMeta = directed.directorMeta;
+    } else {
+      project.scenes = rawScenes;
+      project.directorMeta = null;
+    }
     project.updatedAt = new Date().toISOString();
 
     await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
-    res.json({ ok: true, project });
+    res.json({ ok: true, project, directorMeta: project.directorMeta });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/v2/basetracks/:id/auto-direct', async (req, res) => {
+  try {
+    const id = sanitizeBaseTrackId(req.params.id);
+    const projPath = path.join(BASE_TRACK_PROJECTS_DIR, `${id}.json`);
+    if (!id || !fs.existsSync(projPath)) {
+      return res.status(404).json({ ok: false, error: 'Ana video projesi bulunamadi.' });
+    }
+
+    const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
+    const incomingScript = typeof req.body?.script === 'string' ? req.body.script.trim() : null;
+
+    let baseScenes = Array.isArray(project.scenes) ? project.scenes : [];
+    if (incomingScript !== null && incomingScript !== String(project.script || '').trim()) {
+      project.script = incomingScript;
+      baseScenes = splitRealScriptToBaseTrackScenes(incomingScript, project.durationSec);
+    } else if (baseScenes.length === 0 && project.script) {
+      baseScenes = splitRealScriptToBaseTrackScenes(project.script, project.durationSec);
+    }
+
+    const logos = await listAvailableLogos();
+    const directed = await planBaseTrackWithDirector({
+      scenes: baseScenes,
+      availableLogos: logos,
+      onLog: (text) => broadcast({ type: 'log', text }),
+    });
+
+    project.scenes = directed.scenes;
+    project.directorMeta = directed.directorMeta;
+    project.updatedAt = new Date().toISOString();
+
+    await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
+    res.json({ ok: true, project, directorMeta: directed.directorMeta });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -2490,6 +2544,7 @@ app.put('/api/v2/basetracks/:id/scenes', async (req, res) => {
         scriptExcerpt: typeof sc.scriptExcerpt === 'string' ? sc.scriptExcerpt : existing.scriptExcerpt || '',
         template: tpl,
         props: sc.props && typeof sc.props === 'object' ? sc.props : {},
+        aiReason: typeof sc.aiReason === 'string' ? sc.aiReason : existing.aiReason || '',
       };
     });
     if (req.body?.title && String(req.body.title).trim()) {
@@ -2529,6 +2584,7 @@ app.post('/api/v2/basetracks/:id/render', async (req, res) => {
           scriptExcerpt: typeof sc.scriptExcerpt === 'string' ? sc.scriptExcerpt : existing.scriptExcerpt || '',
           template: tpl,
           props: sc.props && typeof sc.props === 'object' ? sc.props : {},
+          aiReason: typeof sc.aiReason === 'string' ? sc.aiReason : existing.aiReason || '',
         };
       });
       project.updatedAt = new Date().toISOString();

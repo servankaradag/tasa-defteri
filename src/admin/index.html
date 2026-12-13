@@ -2262,6 +2262,56 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .bt-ai-reason {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 8px;
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    .bt-ai-reason.graphic {
+      background: rgba(229, 169, 60, 0.11);
+      border: 1px solid rgba(229, 169, 60, 0.32);
+      color: #f3c86b;
+    }
+
+    .bt-ai-reason.placeholder {
+      background: rgba(148, 163, 184, 0.08);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #a1a1aa;
+    }
+
+    .bt-ai-reason.manual {
+      background: rgba(56, 189, 248, 0.10);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      color: #7dd3fc;
+    }
+
+    .bt-director-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bt-director-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.12);
+      border: 1px solid rgba(168, 85, 247, 0.36);
+      color: #e9d5ff;
+    }
+
     .bt-scene-quote {
       font-size: 14px;
       line-height: 1.5;
@@ -2852,9 +2902,9 @@
                 placeholder="Videoda gerçekten okuduğun metni buraya yapıştır. Nokta (.), ünlem (!) veya soru işareti (?) ile cümlelere bölünüp kelime sayısına göre ses süresine orantılanır..."
               ></textarea>
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
-                <span id="btScriptStatus" class="card-sub">Önce metnini yapıştırıp sesini sürükleyebilir veya yükledikten sonra güncelleyebilirsin.</span>
+                <span id="btScriptStatus" class="card-sub">Metnini yapıştırıp sesini sürüklediğinde AI Yönetmen sahneleri otomatik planlar.</span>
                 <button id="btSyncScriptBtn" class="btn" type="button" style="padding: 7px 13px; font-size: 12.5px;">
-                  ✨ Metni Cümlelere Böl & Eşleştir
+                  ✨ AI Yönetmen ile Otomatik Planla
                 </button>
               </div>
             </div>
@@ -2895,12 +2945,18 @@
           </section>
 
           <section class="card">
-            <div class="card-header" style="margin-bottom: 12px;">
+            <div class="card-header" style="margin-bottom: 12px; align-items: flex-start;">
               <div>
                 <div id="btScenesHeading" class="card-title">2. Sese Senkronlu Sahneler</div>
-                <div class="card-sub">Her cümlede hangi infografiğin oynayacağını seç; B-Roll/meme gelecek yerleri koyu doku bırak</div>
+                <div class="card-sub">AI Yönetmen sahnelerin ~%35–50'sini en vurucu grafiklere ayırır; her sahneyi elle değiştirebilirsin</div>
               </div>
-              <span id="btGraphicCountBadge" class="mini-pill" style="margin: 0;">0 sahne</span>
+              <div class="bt-director-bar">
+                <span id="btDirectorBadge" class="bt-director-badge">✨ AI Yönetmen · Yerel Motor</span>
+                <span id="btGraphicCountBadge" class="mini-pill" style="margin: 0;">0 sahne</span>
+                <button id="btAutoDirectBtn" class="btn" type="button" style="padding: 6px 12px; font-size: 12px; border-color: rgba(229, 169, 60, 0.45); color: var(--amber);">
+                  ✨ Yeniden Planla (AI)
+                </button>
+              </div>
             </div>
 
             <div id="btSceneList" class="bt-scene-list">
@@ -4664,7 +4720,9 @@
       projectList: document.getElementById('btProjectList'),
 
       scenesHeading: document.getElementById('btScenesHeading'),
+      directorBadge: document.getElementById('btDirectorBadge'),
       graphicCountBadge: document.getElementById('btGraphicCountBadge'),
+      autoDirectBtn: document.getElementById('btAutoDirectBtn'),
       sceneList: document.getElementById('btSceneList'),
       outputNameInput: document.getElementById('btOutputNameInput'),
       fpsSelect: document.getElementById('btFpsSelect'),
@@ -4702,6 +4760,7 @@
     let btActiveProjectId = null;
     let btSelectedOutputFile = null;
     let btFolderPath = 'output/base_tracks';
+    let btDirectorStatus = { geminiConfigured: false };
     let btIsUploading = false;
     let btIsRendering = false;
     let btSaveTimer = null;
@@ -5047,8 +5106,14 @@
 
       const scenes = proj.scenes || [];
       const graphicCount = scenes.filter((s) => s.template && s.template !== 'broll_placeholder').length;
+      const graphicPct = scenes.length > 0 ? Math.round((graphicCount / scenes.length) * 100) : 0;
       btEls.scenesHeading.textContent = `2. Sese Senkronlu Sahneler — ${proj.title || proj.id}`;
-      btEls.graphicCountBadge.textContent = `${scenes.length} sahne · ${graphicCount} grafik`;
+      btEls.graphicCountBadge.textContent = `${scenes.length} sahne · ${graphicCount} grafik (%${graphicPct})`;
+      const engineLabel =
+        proj.directorMeta?.engineLabel ||
+        (btDirectorStatus.geminiConfigured ? 'Gemini Flash' : 'Yerel Akıllı Motor');
+      btEls.directorBadge.textContent = `✨ AI Yönetmen · ${engineLabel}`;
+      btEls.autoDirectBtn.disabled = scenes.length === 0;
       btEls.renderBtn.disabled = btIsRendering || !proj.voiceExists;
 
       const totalAudioDur = Number(proj.durationSec || 0);
@@ -5062,7 +5127,13 @@
           ).join('');
           const quoteHtml = sc.scriptExcerpt
             ? `<div class="bt-scene-quote">“${escapeHtml(sc.scriptExcerpt)}”</div>`
-            : `<div class="card-sub" style="font-style:italic;">Konuşma metni henüz girilmedi — yukarıdan yapıştırıp "Metni Cümlelere Böl & Eşleştir" butonuna basabilirsin.</div>`;
+            : `<div class="card-sub" style="font-style:italic;">Konuşma metni henüz girilmedi — yukarıdan yapıştırıp "AI Yönetmen ile Otomatik Planla" butonuna basabilirsin.</div>`;
+          const isManualReason = String(sc.aiReason || '').includes('elle');
+          const reasonClass = isManualReason ? 'manual' : isGraphic ? 'graphic' : 'placeholder';
+          const reasonIcon = isManualReason ? '✏️' : isGraphic ? '🎬' : '🎞️';
+          const reasonHtml = sc.aiReason
+            ? `<div class="bt-ai-reason ${reasonClass}"><span>${reasonIcon}</span><span>${escapeHtml(sc.aiReason)}</span></div>`
+            : '';
 
           return `
             <div class="bt-scene-card ${isGraphic ? 'has-graphic' : ''}" data-bt-scene-idx="${idx}">
@@ -5106,6 +5177,7 @@
                 </select>
               </div>
               ${quoteHtml}
+              ${reasonHtml}
               ${renderBtScenePropsHtml(sc, idx)}
             </div>
           `;
@@ -5193,6 +5265,9 @@
       btProjects = data.projects || [];
       btOutputs = data.outputs || [];
       btFolderPath = data.folderPath || 'output/base_tracks';
+      if (data.directorStatus) {
+        btDirectorStatus = data.directorStatus;
+      }
       if (Array.isArray(data.logos) && data.logos.length > 0) {
         btLogos = data.logos;
       }
@@ -5336,7 +5411,7 @@
       }
       const script = btEls.scriptInput.value.trim();
       btEls.syncScriptBtn.disabled = true;
-      btEls.syncScriptBtn.textContent = 'Bölünüyor...';
+      btEls.syncScriptBtn.textContent = '✨ AI Yönetmen Planlıyor...';
       try {
         const res = await fetch(`/api/v2/basetracks/${encodeURIComponent(proj.id)}/script`, {
           method: 'POST',
@@ -5346,16 +5421,43 @@
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || 'Metin eşleştirilemedi.');
         await refreshBaseTracks(proj.id, btSelectedOutputFile, false, true);
+        const dm = data.directorMeta;
         btEls.scriptStatus.style.color = '#4ade80';
         btEls.scriptStatus.textContent = script
-          ? `✓ Gerçek metnin ${(data.project?.scenes || []).length} cümleye bölünüp ${Number(proj.durationSec).toFixed(1)} sn sese orantılandı!`
+          ? `✓ AI Yönetmen (${dm?.engineLabel || 'Yerel Motor'}) ${dm?.sceneCount || 0} sahneyi planladı: ${dm?.graphicCount || 0} grafik (%${dm?.graphicRatioPct || 0}) + CapCut B-Roll alanları hazır!`
           : '✓ Metin temizlendi (nötr B-Roll boşlukları oluşturuldu).';
       } catch (err) {
         btEls.scriptStatus.style.color = '#fca5a5';
         btEls.scriptStatus.textContent = `Hata: ${err.message}`;
       } finally {
         btEls.syncScriptBtn.disabled = false;
-        btEls.syncScriptBtn.textContent = '✨ Metni Cümlelere Böl & Eşleştir';
+        btEls.syncScriptBtn.textContent = '✨ AI Yönetmen ile Otomatik Planla';
+      }
+    }
+
+    async function runBtAutoDirector() {
+      const proj = getActiveBtProject();
+      if (!proj) return;
+      btEls.autoDirectBtn.disabled = true;
+      btEls.autoDirectBtn.textContent = '✨ Planlanıyor...';
+      try {
+        const res = await fetch(`/api/v2/basetracks/${encodeURIComponent(proj.id)}/auto-direct`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ script: btEls.scriptInput.value.trim() }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'AI Yönetmen planlaması başarısız.');
+        await refreshBaseTracks(proj.id, btSelectedOutputFile, false, true);
+        const dm = data.directorMeta;
+        btEls.scriptStatus.style.color = '#4ade80';
+        btEls.scriptStatus.textContent = `✓ AI Yönetmen (${dm?.engineLabel || 'Yerel Motor'}) sahneleri yeniden planladı: ${dm?.graphicCount || 0}/${dm?.sceneCount || 0} grafik (%${dm?.graphicRatioPct || 0}).`;
+      } catch (err) {
+        appendConsoleLine(`[AI Yönetmen Hatası] ${err.message}`, 'error');
+        window.alert(`AI Yönetmen hatası: ${err.message}`);
+      } finally {
+        btEls.autoDirectBtn.disabled = false;
+        btEls.autoDirectBtn.textContent = '✨ Yeniden Planla (AI)';
       }
     }
 
@@ -5465,6 +5567,7 @@
 
     // Upload & Script bindings
     btEls.syncScriptBtn.addEventListener('click', syncBtScript);
+    btEls.autoDirectBtn.addEventListener('click', runBtAutoDirector);
     btEls.dropzone.addEventListener('click', () => {
       if (!btIsUploading) btEls.fileInput.click();
     });
@@ -5599,6 +5702,7 @@
         if (!sc) return;
         sc.template = tplSel.value;
         sc.props = createDefaultPropsForBtTemplate(sc.template, sc.scriptExcerpt);
+        sc.aiReason = 'Kullanıcı tarafından elle seçildi';
         renderBtProjectAndScenes();
         scheduleBtScenesSave();
         return;
