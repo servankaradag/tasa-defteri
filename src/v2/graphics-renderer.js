@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { CHROMIUM_LINUX_ARGS } from '../services/capture.js';
+import { buildEditGuideMarkdown, buildEditGuideSrt } from './auto-director.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -85,7 +86,7 @@ function hashSegment(seg, width, height, fps) {
     .createHash('sha256')
     .update(
       JSON.stringify({
-        engineRev: 'v2.2-grain-spring-rough',
+        engineRev: 'v2.4-phase1-13templates',
         template: seg.template,
         props: seg.props,
         transparent: isTransparentSegment(seg),
@@ -385,9 +386,16 @@ function buildTemplateSfxCues(template, props = {}, durationSec = 4.5) {
   const durMs = Math.max(1000, Math.round(durationSec * 1000));
 
   if (template === 'rolling_counter') {
-    const spinMs = Number(props.countDurationMs) || Math.min(3200, Math.max(900, durMs * 0.72));
-    cues.push({ file: 'counter_rise.mp3', atSec: 0.1, volumeDb: -8 });
-    cues.push({ file: 'pop_hit.mp3', atSec: Number((spinMs * 0.75 / 1000).toFixed(2)), volumeDb: -6 });
+    const toVal = Number(props.toValue ?? props.endValue ?? 0) || 0;
+    const fromVal = Number(props.fromValue ?? props.startValue ?? 0) || 0;
+    if (toVal === 0 || fromVal === toVal) {
+      // Static-zero / static target: single crisp impact pop instead of counter rise
+      cues.push({ file: 'pop_hit.mp3', atSec: 0.16, volumeDb: -6 });
+    } else {
+      const spinMs = Number(props.countDurationMs) || Math.min(3200, Math.max(900, durMs * 0.72));
+      cues.push({ file: 'counter_rise.mp3', atSec: 0.1, volumeDb: -8 });
+      cues.push({ file: 'pop_hit.mp3', atSec: Number(((spinMs * 0.75) / 1000).toFixed(2)), volumeDb: -6 });
+    }
   } else if (template === 'timeline_strip') {
     const nodes = Array.isArray(props.nodes) && props.nodes.length >= 2 ? props.nodes : [0, 1, 2];
     const beatStepMs = Math.min(680, Math.max(380, (durMs * 0.48) / Math.max(1, nodes.length)));
@@ -399,10 +407,10 @@ function buildTemplateSfxCues(template, props = {}, durationSec = 4.5) {
         cues.push({ file: 'whoosh_clean.mp3', atSec: Number((tSec + 0.34).toFixed(2)), volumeDb: -8 });
       }
     });
-  } else if (template === 'brand_vs' || template === 'brand_comparison') {
+  } else if (template === 'brand_vs' || template === 'brand_comparison' || template === 'versus_split') {
     cues.push({ file: 'whoosh_clean.mp3', atSec: 0.08, volumeDb: -9 });
-    cues.push({ file: 'pop_hit.mp3', atSec: 0.36, volumeDb: -7 });
-    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.54, volumeDb: -9 });
+    cues.push({ file: 'pop_hit.mp3', atSec: 0.34, volumeDb: -7 });
+    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.56, volumeDb: -9 });
   } else if (template === 'brand_alert_cards' || template === 'brand_alert_trio') {
     const items = Array.isArray(props.items) ? props.items : [{}, {}, {}];
     items.forEach((it, idx) => {
@@ -420,6 +428,48 @@ function buildTemplateSfxCues(template, props = {}, durationSec = 4.5) {
       const tSec = Number(((200 + idx * 170) / 1000).toFixed(2));
       cues.push({ file: 'pop_hit.mp3', atSec: tSec, volumeDb: b?.highlight ? -6 : -10 });
     });
+  } else if (template === 'stat_grid') {
+    const items = Array.isArray(props.items) && props.items.length >= 2 ? props.items.slice(0, 4) : [{}, {}, {}];
+    items.forEach((it, idx) => {
+      const tSec = Number(((140 + idx * 180) / 1000).toFixed(2));
+      cues.push({ file: 'pop_hit.mp3', atSec: tSec, volumeDb: it?.highlight ? -6 : -9 });
+    });
+  } else if (template === 'progress_meter') {
+    const curVal = Number(props.current) || 0;
+    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.08, volumeDb: -9 });
+    if (curVal > 0) {
+      cues.push({ file: 'counter_rise.mp3', atSec: 0.24, volumeDb: -10 });
+    }
+    cues.push({ file: 'pop_hit.mp3', atSec: 0.62, volumeDb: -7 });
+  } else if (template === 'checklist_card') {
+    const items = Array.isArray(props.items) && props.items.length > 0 ? props.items.slice(0, 5) : [{}, {}, {}];
+    const beatMs = Math.min(620, Math.max(260, (durMs * 0.56) / Math.max(1, items.length)));
+    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.08, volumeDb: -10 });
+    items.forEach((it, idx) => {
+      const tSec = Number(((260 + idx * beatMs) / 1000).toFixed(2));
+      cues.push({ file: 'pop_hit.mp3', atSec: tSec, volumeDb: -8 });
+    });
+  } else if (template === 'line_chart') {
+    const pts = Array.isArray(props.points) && props.points.length >= 2 ? props.points : [{}, {}, {}, {}];
+    const hlIdx = Number.isInteger(Number(props.highlightIndex)) ? Number(props.highlightIndex) : pts.length - 1;
+    const drawDur = Math.min(2200, Math.max(950, durMs * 0.56));
+    const ratio = pts.length > 1 ? Math.max(0, Math.min(1, hlIdx / (pts.length - 1))) : 1;
+    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.2, volumeDb: -10 });
+    cues.push({ file: 'pop_hit.mp3', atSec: Number(((220 + drawDur * ratio + 120) / 1000).toFixed(2)), volumeDb: -6 });
+  } else if (template === 'callout_zoom') {
+    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.1, volumeDb: -8 });
+    cues.push({ file: 'counter_rise.mp3', atSec: 0.56, volumeDb: -12 });
+    cues.push({ file: 'pop_hit.mp3', atSec: 1.02, volumeDb: -7 });
+  } else if (template === 'process_flow') {
+    const steps = Array.isArray(props.steps) && props.steps.length >= 2 ? props.steps.slice(0, 4) : [{}, {}, {}];
+    const beatMs = Math.min(540, Math.max(260, (durMs * 0.56) / steps.length));
+    steps.forEach((st, idx) => {
+      const tSec = Number(((180 + idx * beatMs) / 1000).toFixed(2));
+      cues.push({ file: idx === 0 ? 'whoosh_clean.mp3' : 'pop_hit.mp3', atSec: tSec, volumeDb: st?.highlight ? -6 : -9 });
+    });
+  } else if (template === 'spectrum_gauge') {
+    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.24, volumeDb: -9 });
+    cues.push({ file: 'pop_hit.mp3', atSec: 0.72, volumeDb: -6 });
   }
 
   return cues.filter((c) => c.atSec < durationSec - 0.15);
@@ -593,8 +643,9 @@ export async function renderStandaloneGraphicClip({
       await page.evaluate((ids) => window.preloadLogos?.(ids), Array.from(logoIds));
     }
 
-    if (props.image) {
-      const rawImg = String(props.image).replace(/\\/g, '/');
+    const rawDocImg = props.image || props.imagePath;
+    if (rawDocImg) {
+      const rawImg = String(rawDocImg).replace(/\\/g, '/');
       const imgUrl =
         rawImg.startsWith('http://') || rawImg.startsWith('https://') || rawImg.startsWith('/')
           ? rawImg
@@ -603,7 +654,7 @@ export async function renderStandaloneGraphicClip({
             : `/assets/${rawImg}`;
       await page.evaluate(
         ({ key, url }) => window.preloadImages?.([{ key, url }]),
-        { key: props.image, url: imgUrl }
+        { key: rawDocImg, url: imgUrl }
       );
     }
 
@@ -682,6 +733,16 @@ export async function renderStandaloneGraphicClip({
       elapsedSec,
     };
     await fs.writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf-8');
+    await fs.writeFile(
+      path.join(outputDir, `${safeSlug}_edit-guide.md`),
+      buildEditGuideMarkdown({ ...project, scenes: frameScenes }),
+      'utf-8'
+    ).catch(() => {});
+    await fs.writeFile(
+      path.join(outputDir, `${safeSlug}_edit-guide.srt`),
+      buildEditGuideSrt({ ...project, scenes: frameScenes }),
+      'utf-8'
+    ).catch(() => {});
 
     console.log(
       `[CapCut Klip] Hazir: ${fileName} (${(st.size / (1024 * 1024)).toFixed(2)} MB, ${sfxCount} SFX, ${elapsedSec}s)`
@@ -998,15 +1059,16 @@ export async function renderBaseTrackVideo({
         }
         if (p.left?.logo) logoIds.add(String(p.left.logo).toLowerCase());
         if (p.right?.logo) logoIds.add(String(p.right.logo).toLowerCase());
-        if (p.image) {
-          const rawImg = String(p.image).replace(/\\/g, '/');
+        const rawDocImg = p.image || p.imagePath;
+        if (rawDocImg) {
+          const rawImg = String(rawDocImg).replace(/\\/g, '/');
           const imgUrl =
             rawImg.startsWith('http://') || rawImg.startsWith('https://') || rawImg.startsWith('/')
               ? rawImg
               : rawImg.startsWith('assets/')
                 ? `/${rawImg}`
                 : `/assets/${rawImg}`;
-          imageSpecs.push({ key: p.image, url: imgUrl });
+          imageSpecs.push({ key: rawDocImg, url: imgUrl });
         }
       }
       if (logoIds.size > 0) {
@@ -1204,6 +1266,16 @@ export async function renderBaseTrackVideo({
       elapsedSec,
     };
     await fs.writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf-8');
+    await fs.writeFile(
+      path.join(outputDir, `${safeSlug}_edit-guide.md`),
+      buildEditGuideMarkdown({ ...project, scenes: frameScenes }),
+      'utf-8'
+    ).catch(() => {});
+    await fs.writeFile(
+      path.join(outputDir, `${safeSlug}_edit-guide.srt`),
+      buildEditGuideSrt({ ...project, scenes: frameScenes }),
+      'utf-8'
+    ).catch(() => {});
 
     console.log(
       `[Ana Video] Hazir: ${fileName} (${(st.size / (1024 * 1024)).toFixed(2)} MB, ${frameScenes.length} sahne, ${sfxCount} SFX, ${elapsedSec}s)`

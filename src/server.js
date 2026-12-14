@@ -10,7 +10,11 @@ import dotenv from 'dotenv';
 import fetch from 'node-fetch';
 import { createRenderQueue } from './services/queue.js';
 import { getAudioDurationSec, resolveTrack } from './services/stitcher.js';
-import { planBaseTrackWithDirector } from './v2/auto-director.js';
+import {
+  buildEditGuideMarkdown,
+  buildEditGuideSrt,
+  planBaseTrackWithDirector,
+} from './v2/auto-director.js';
 import {
   executePublishJob,
   getAllSocialStatuses,
@@ -1913,6 +1917,14 @@ app.post('/api/v2/clips/render', async (req, res) => {
       'headline_card',
       'bar_chart',
       'timeline_strip',
+      'stat_grid',
+      'progress_meter',
+      'versus_split',
+      'checklist_card',
+      'line_chart',
+      'callout_zoom',
+      'process_flow',
+      'spectrum_gauge',
     ]);
     if (!allowedTemplates.has(template)) {
       return res.status(400).json({ ok: false, error: `Desteklenmeyen sablon: ${template}` });
@@ -1991,7 +2003,36 @@ const ALLOWED_BASETRACK_TEMPLATES = new Set([
   'brand_vs',
   'bar_chart',
   'headline_card',
+  'stat_grid',
+  'progress_meter',
+  'versus_split',
+  'checklist_card',
+  'line_chart',
+  'callout_zoom',
+  'process_flow',
+  'spectrum_gauge',
 ]);
+
+async function writeBaseTrackEditGuides(project, lang = null) {
+  if (!project || !project.id) return null;
+  const safeLang = (lang || project.uiLang) === 'tr' ? 'tr' : 'en';
+  await fsp.mkdir(BASE_TRACKS_OUT_DIR, { recursive: true });
+  const slug = sanitizeBaseTrackId(project.id) || 'basetrack';
+  const mdName = `${slug}_edit-guide.md`;
+  const srtName = `${slug}_edit-guide.srt`;
+  const mdPath = path.join(BASE_TRACKS_OUT_DIR, mdName);
+  const srtPath = path.join(BASE_TRACKS_OUT_DIR, srtName);
+  await Promise.all([
+    fsp.writeFile(mdPath, buildEditGuideMarkdown(project, safeLang), 'utf-8'),
+    fsp.writeFile(srtPath, buildEditGuideSrt(project, safeLang), 'utf-8'),
+  ]);
+  return {
+    mdPath,
+    srtPath,
+    mdUrl: `/api/v2/basetracks/${encodeURIComponent(project.id)}/edit-guide.md?lang=${safeLang}`,
+    srtUrl: `/api/v2/basetracks/${encodeURIComponent(project.id)}/edit-guide.srt?lang=${safeLang}`,
+  };
+}
 
 const KNOWN_BRAND_CATALOG = [
   { key: 'bmw', display: 'BMW', hasLogo: true },
@@ -2162,8 +2203,7 @@ function inferSmartBaseTrackScene(sentence, prevTemplate = null) {
         suffix: metric.suffix || '',
         topBadge: brands[0] ? brands[0].display : '',
         accentColor: '#E5A93C',
-        icon: 'car_alert',
-        zeroText: true,
+        icon: 'none',
         roughEmphasis: { type: 'circle', color: '#D93829' },
       },
     };
@@ -2349,7 +2389,7 @@ function sanitizeBaseTrackId(raw) {
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '_')
     .replace(/^_+|_+$/g, '')
-    .slice(0, 64);
+    .slice(0, 120);
 }
 
 app.get('/api/v2/basetracks', async (req, res) => {
@@ -2395,7 +2435,9 @@ app.post(
           .json({ ok: false, error: 'Desteklenen ses formatlari: .m4a, .mp3, .wav' });
       }
 
-      const baseSlug = sanitizeBaseTrackId(rawTitle || path.basename(rawName, ext)) || 'basetrack';
+      const baseSlug = (sanitizeBaseTrackId(rawTitle || path.basename(rawName, ext)) || 'basetrack')
+        .slice(0, 48)
+        .replace(/_+$/, '') || 'basetrack';
       const token = Date.now().toString().slice(-5);
       const projectId = `${baseSlug}_${token}`;
       const voiceFileName = `${projectId}${ext}`;
@@ -2452,6 +2494,8 @@ app.post('/api/v2/basetracks/:id/script', async (req, res) => {
 
     const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
     const script = String(req.body?.script || '').trim();
+    const lang = req.body?.lang === 'tr' ? 'tr' : 'en';
+    project.uiLang = lang;
     if (req.body?.title && String(req.body.title).trim()) {
       project.title = String(req.body.title).trim();
     }
@@ -2463,6 +2507,7 @@ app.post('/api/v2/basetracks/:id/script', async (req, res) => {
       const directed = await planBaseTrackWithDirector({
         scenes: rawScenes,
         availableLogos: logos,
+        lang,
         onLog: (text) => broadcast({ type: 'log', text }),
       });
       project.scenes = directed.scenes;
@@ -2474,7 +2519,8 @@ app.post('/api/v2/basetracks/:id/script', async (req, res) => {
     project.updatedAt = new Date().toISOString();
 
     await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
-    res.json({ ok: true, project, directorMeta: project.directorMeta });
+    const guides = await writeBaseTrackEditGuides(project, lang).catch(() => null);
+    res.json({ ok: true, project, directorMeta: project.directorMeta, guides });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -2490,6 +2536,8 @@ app.post('/api/v2/basetracks/:id/auto-direct', async (req, res) => {
 
     const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
     const incomingScript = typeof req.body?.script === 'string' ? req.body.script.trim() : null;
+    const lang = req.body?.lang === 'tr' ? 'tr' : 'en';
+    project.uiLang = lang;
 
     let baseScenes = Array.isArray(project.scenes) ? project.scenes : [];
     if (incomingScript !== null && incomingScript !== String(project.script || '').trim()) {
@@ -2503,6 +2551,7 @@ app.post('/api/v2/basetracks/:id/auto-direct', async (req, res) => {
     const directed = await planBaseTrackWithDirector({
       scenes: baseScenes,
       availableLogos: logos,
+      lang,
       onLog: (text) => broadcast({ type: 'log', text }),
     });
 
@@ -2511,7 +2560,8 @@ app.post('/api/v2/basetracks/:id/auto-direct', async (req, res) => {
     project.updatedAt = new Date().toISOString();
 
     await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
-    res.json({ ok: true, project, directorMeta: directed.directorMeta });
+    const guides = await writeBaseTrackEditGuides(project, lang).catch(() => null);
+    res.json({ ok: true, project, directorMeta: directed.directorMeta, guides });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -2545,6 +2595,7 @@ app.put('/api/v2/basetracks/:id/scenes', async (req, res) => {
         template: tpl,
         props: sc.props && typeof sc.props === 'object' ? sc.props : {},
         aiReason: typeof sc.aiReason === 'string' ? sc.aiReason : existing.aiReason || '',
+        brollHint: typeof sc.brollHint === 'string' ? sc.brollHint : existing.brollHint || '',
       };
     });
     if (req.body?.title && String(req.body.title).trim()) {
@@ -2553,7 +2604,8 @@ app.put('/api/v2/basetracks/:id/scenes', async (req, res) => {
     project.updatedAt = new Date().toISOString();
 
     await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
-    res.json({ ok: true, project });
+    const guides = await writeBaseTrackEditGuides(project).catch(() => null);
+    res.json({ ok: true, project, guides });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -2585,11 +2637,14 @@ app.post('/api/v2/basetracks/:id/render', async (req, res) => {
           template: tpl,
           props: sc.props && typeof sc.props === 'object' ? sc.props : {},
           aiReason: typeof sc.aiReason === 'string' ? sc.aiReason : existing.aiReason || '',
+          brollHint: typeof sc.brollHint === 'string' ? sc.brollHint : existing.brollHint || '',
         };
       });
       project.updatedAt = new Date().toISOString();
       await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
     }
+
+    await writeBaseTrackEditGuides(project).catch(() => null);
 
     const safeFps = Number(req.body?.fps) === 60 ? 60 : 30;
     const includeSfx = req.body?.includeSfx !== false;
@@ -2622,6 +2677,44 @@ app.post('/api/v2/basetracks/:id/render', async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/v2/basetracks/:id/edit-guide.md', async (req, res) => {
+  try {
+    const id = sanitizeBaseTrackId(req.params.id);
+    const projPath = path.join(BASE_TRACK_PROJECTS_DIR, `${id}.json`);
+    if (!id || !fs.existsSync(projPath)) {
+      return res.status(404).send('Base Track project not found.');
+    }
+    const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
+    const lang = req.query.lang === 'tr' ? 'tr' : req.query.lang === 'en' ? 'en' : project.uiLang || 'en';
+    const md = buildEditGuideMarkdown(project, lang);
+    await writeBaseTrackEditGuides(project, lang).catch(() => null);
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${id}_edit-guide.md"`);
+    res.send(md);
+  } catch (err) {
+    res.status(500).send(err.message);
+  }
+});
+
+app.get('/api/v2/basetracks/:id/edit-guide.srt', async (req, res) => {
+  try {
+    const id = sanitizeBaseTrackId(req.params.id);
+    const projPath = path.join(BASE_TRACK_PROJECTS_DIR, `${id}.json`);
+    if (!id || !fs.existsSync(projPath)) {
+      return res.status(404).send('Base Track project not found.');
+    }
+    const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
+    const lang = req.query.lang === 'tr' ? 'tr' : req.query.lang === 'en' ? 'en' : project.uiLang || 'en';
+    const srt = buildEditGuideSrt(project, lang);
+    await writeBaseTrackEditGuides(project, lang).catch(() => null);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${id}_edit-guide.srt"`);
+    res.send(srt);
+  } catch (err) {
+    res.status(500).send(err.message);
   }
 });
 
