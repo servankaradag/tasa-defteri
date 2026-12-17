@@ -219,6 +219,15 @@ function drawFilmGrain(currentMs, opacity = 0.045, clipToContent = false) {
 const loadedLogos = new Map();
 // External evidence/article image cache for headline_card
 const loadedImages = new Map();
+// 2D Sheep Mascot pose cache loaded from /assets/sheep/sheep-{1..5}.png
+const MASCOT_POSE_FILES = {
+  skeptical: 'sheep-1.png',
+  working: 'sheep-2.png',
+  curious: 'sheep-3.png',
+  panic: 'sheep-4.png',
+  fleeced: 'sheep-5.png',
+};
+const loadedMascots = new Map();
 
 function loadImage(url) {
   return new Promise((resolve) => {
@@ -265,6 +274,21 @@ window.preloadImages = async function preloadImages(entries = []) {
       if (!key || loadedImages.has(key)) return;
       const img = await loadImage(url);
       loadedImages.set(key, img && img.naturalWidth > 0 ? img : null);
+    })
+  );
+};
+
+/**
+ * Preloads 2D Sheep Mascot transparent PNG poses from /assets/sheep/.
+ */
+window.preloadMascots = async function preloadMascots(poses = []) {
+  await Promise.all(
+    poses.map(async (rawPose) => {
+      const pose = String(rawPose || '').trim().toLowerCase();
+      const file = MASCOT_POSE_FILES[pose];
+      if (!file || loadedMascots.has(pose)) return;
+      const img = await loadImage(`/assets/sheep/${file}`);
+      loadedMascots.set(pose, img && img.naturalWidth > 0 ? img : null);
     })
   );
 };
@@ -3882,6 +3906,142 @@ function drawSpectrumGauge(props, currentMs, durationMs) {
 }
 
 /**
+ * MVP 2D Sheep Mascot Overlay Layer (Corner-anchored, 0.25s ease-out bottom slide-in + settle,
+ * stationary hold, optional editorial Rough.js margin note — never a comic speech bubble).
+ */
+function drawMascotOverlay(props, currentMs, durationMs) {
+  const m = props?.mascot;
+  if (!m || typeof m !== 'object') return;
+  const pose = String(m.pose || 'none').trim().toLowerCase();
+  if (!pose || pose === 'none' || !MASCOT_POSE_FILES[pose]) return;
+
+  const img = loadedMascots.get(pose);
+  if (!img || !img.naturalWidth || !img.naturalHeight) return;
+
+  const enterDelayMs = Math.max(0, Number(m.enterDelaySec ?? 0.25) * 1000);
+  if (currentMs < enterDelayMs) return;
+
+  // Gentle 0.25s bottom-up slide-in with tiny settle, then strictly stationary
+  const slideRaw = clamp01((currentMs - enterDelayMs) / 250);
+  const slideSettle = easeOutBack(slideRaw, 0.55);
+  const alphaIn = easeOutCubic(clamp01((currentMs - enterDelayMs) / 180));
+  if (alphaIn <= 0.01) return;
+
+  const anchor = String(m.anchor || 'bottom-right').trim().toLowerCase() === 'bottom-left' ? 'bottom-left' : 'bottom-right';
+  const isLeft = anchor === 'bottom-left';
+  const scale = Math.max(0.18, Math.min(0.44, Number(m.scale) || 0.32));
+
+  const drawH = Math.round(HEIGHT * scale);
+  const drawW = Math.round(drawH * (img.naturalWidth / img.naturalHeight));
+  const marginX = 36;
+  const baseBottomY = HEIGHT - 12;
+  const x = isLeft ? marginX : WIDTH - marginX - drawW;
+  const yOffset = (1 - slideSettle) * (drawH * 0.42 + 48);
+  const y = baseBottomY - drawH + yOffset;
+
+  const th = getThemePalette(props);
+  const isChroma = Boolean(props?.chromaGreen || props?.backgroundMode === 'chroma_green');
+  const isAlertPose = pose === 'panic' || pose === 'fleeced';
+  const noteAccent = isAlertPose ? COLORS.danger : COLORS.amber;
+
+  ctx.save();
+  ctx.globalAlpha = alphaIn;
+
+  // Draw crisp 2D sheep (flip curious pose horizontally if anchored bottom-right so it points inward toward the graphic)
+  const flipH = pose === 'curious' && !isLeft;
+  ctx.save();
+  if (!isChroma) {
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.30)';
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 8;
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  if (flipH) {
+    ctx.translate(x + drawW, y);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, 0, drawW, drawH);
+  } else {
+    ctx.drawImage(img, x, y, drawW, drawH);
+  }
+  clearShadow();
+  ctx.restore();
+
+  // Optional Editorial Margin Note (max 5 words — thin Rough.js framed margin annotation, NOT a speech bubble)
+  const rawNote = String(m.note || '').replace(/\s+/g, ' ').trim();
+  if (rawNote) {
+    const words = rawNote.split(' ').slice(0, 5);
+    const noteText = words.join(' ');
+    const noteDelayMs = enterDelayMs + 180;
+    const noteT = clamp01((currentMs - noteDelayMs) / 240);
+    const noteAlpha = easeOutCubic(noteT);
+    if (noteAlpha > 0.01) {
+      const noteYShift = (1 - easeOutCubic(noteT)) * 12;
+      ctx.save();
+      ctx.globalAlpha = alphaIn * noteAlpha;
+      ctx.font = "700 23px 'Plus Jakarta Sans', sans-serif";
+      const textW = ctx.measureText(noteText).width;
+      const padX = 20;
+      const boxW = Math.min(360, Math.max(120, textW + padX * 2));
+      const boxH = 48;
+
+      // Position neatly above the sheep's head, nudged slightly inward so it stays inside 1920x1080 safe frame
+      const idealCx = x + drawW / 2 + (isLeft ? 18 : -18);
+      const boxX = Math.max(32, Math.min(WIDTH - 32 - boxW, idealCx - boxW / 2));
+      const boxY = Math.max(42, y - boxH - 20 + noteYShift);
+
+      // Subtle paper/slate editorial margin tag
+      ctx.fillStyle = th.isLight ? 'rgba(242, 239, 233, 0.96)' : 'rgba(18, 19, 22, 0.92)';
+      drawRoundedRect(boxX, boxY, boxW, boxH, 6);
+      ctx.fill();
+
+      // Thin Rough.js hand-drawn editorial border + bottom accent underline
+      const borderStroke = th.isLight ? 'rgba(18, 19, 22, 0.42)' : 'rgba(242, 239, 233, 0.34)';
+      if (rc) {
+        rc.rectangle(boxX, boxY, boxW, boxH, {
+          stroke: borderStroke,
+          strokeWidth: 1.8,
+          roughness: 1.25,
+          seed: 73,
+        });
+        rc.line(boxX + 10, boxY + boxH - 4, boxX + boxW - 10, boxY + boxH - 4, {
+          stroke: noteAccent,
+          strokeWidth: 3.2,
+          roughness: 1.35,
+          seed: 79,
+        });
+        // Small editorial margin tick connecting note down toward sheep
+        const tickX = Math.max(boxX + 24, Math.min(boxX + boxW - 24, x + drawW / 2));
+        rc.line(tickX, boxY + boxH + 3, tickX + (isLeft ? -4 : 4), boxY + boxH + 15, {
+          stroke: noteAccent,
+          strokeWidth: 2.2,
+          roughness: 1.1,
+          seed: 83,
+        });
+      } else {
+        ctx.strokeStyle = borderStroke;
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(boxX, boxY, boxW, boxH);
+        ctx.fillStyle = noteAccent;
+        ctx.fillRect(boxX + 10, boxY + boxH - 5, boxW - 20, 3);
+      }
+
+      // Crisp note typography
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = th.isLight ? '#121316' : COLORS.paper;
+      const fittedSize = fitFontSize(noteText, boxW - 24, 23, 16, 700);
+      ctx.font = `700 ${fittedSize}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillText(noteText, boxX + boxW / 2, boxY + boxH / 2 - 2);
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
  * Deterministic 16:9 frame renderer invoked by graphics-renderer.js for each frame.
  * Supports 2.5D fake parallax, cameraMove (zoom_in|zoom_out|pan_left|pan_right),
  * layout (centered|split_left|split_right), themes (dark_slate|newsprint), ProRes 4444 alpha & Chroma Green.
@@ -3986,6 +4146,9 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
   }
 
   ctx.restore();
+
+  // Optional MVP 2D Sheep Mascot Overlay (anchored cleanly in screen-space corner, alpha-safe)
+  drawMascotOverlay(p, currentMs, durationMs);
 
   if (!isChroma) {
     const grainOpacity = Number.isFinite(Number(p.filmGrainOpacity))

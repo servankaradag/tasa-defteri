@@ -24,6 +24,105 @@ const CAMERA_MOVES = ['zoom_in', 'zoom_out', 'pan_left', 'pan_right'];
 const ALLOWED_CAMERA_MOVES = new Set(CAMERA_MOVES);
 const ALLOWED_ACCENT_STYLES = new Set(['hand_circle', 'highlighter', 'underline', 'bracket']);
 const ALLOWED_LAYOUTS = new Set(['centered', 'split_left', 'split_right']);
+const ALLOWED_MASCOT_POSES = new Set(['none', 'skeptical', 'working', 'curious', 'panic', 'fleeced']);
+const ALLOWED_MASCOT_ANCHORS = new Set(['bottom-right', 'bottom-left']);
+
+/**
+ * Infers a dry, editorial sheep mascot reaction (pose + short 2-4 word EN/TR margin note)
+ * strictly from scene context & template.
+ */
+function inferMascotReaction(scene, lang = 'en') {
+  const isTr = lang === 'tr';
+  const text = String(scene?.scriptExcerpt || '').trim();
+  const lower = text.toLocaleLowerCase('tr-TR');
+  const tpl = scene?.template || '';
+  const props = scene?.props || {};
+
+  // 1) Error / crash / crisis / danger / fire -> panic
+  if (
+    isDangerTone(text) ||
+    /\b(panic|broken|bug|error|exploded|fail|failed|hata|patla|yandı|panik)\b/i.test(lower)
+  ) {
+    return {
+      pose: 'panic',
+      anchor: 'bottom-right',
+      scale: 0.32,
+      note: isTr ? 'Bu hiç iyi değil.' : 'Not great.',
+      enterDelaySec: 0.25,
+    };
+  }
+
+  // 2) Budget $0 / zero dollars / broke / loss / fleeced -> fleeced
+  if (
+    /\b(zero dollars|at zero|still at zero|\$0|broke|loss|lost|no money|sıfır dolar|beş parasız|zarar|kaybet)\b/i.test(lower) ||
+    (tpl === 'rolling_counter' && Number(props.toValue ?? props.endValue) === 0) ||
+    (tpl === 'progress_meter' && Number(props.current) === 0)
+  ) {
+    return {
+      pose: 'fleeced',
+      anchor: 'bottom-right',
+      scale: 0.32,
+      note: isTr ? 'Hâlâ sıfırdayız.' : 'Still at $0.',
+      enterDelaySec: 0.25,
+    };
+  }
+
+  // 3) Testing / building / AI / engine / tools / process -> working
+  if (
+    /\b(test|build|built|ai |web project|engine|code|coding|tool|scratch|kur|deney|kod|araç)\b/i.test(lower) ||
+    tpl === 'process_flow' ||
+    tpl === 'timeline_strip'
+  ) {
+    return {
+      pose: 'working',
+      anchor: 'bottom-right',
+      scale: 0.32,
+      note: isTr ? 'Canlı testteyiz.' : 'Testing live.',
+      enterDelaySec: 0.25,
+    };
+  }
+
+  // 4) Evidence / weird stat / rule / quote spotlight -> curious (bottom-left points cleanly at content!)
+  if (
+    tpl === 'callout_zoom' ||
+    tpl === 'stat_grid' ||
+    /\b(rule|proof|report|only one|wait|weird|strange|garip|tuhaf|kural|belge)\b/i.test(lower)
+  ) {
+    return {
+      pose: 'curious',
+      anchor: 'bottom-left',
+      scale: 0.32,
+      note: isTr ? 'Bir dakika?' : 'Wait. What?',
+      enterDelaySec: 0.25,
+    };
+  }
+
+  // 5) Suspicious claim / contrast / skepticism -> skeptical
+  return {
+    pose: 'skeptical',
+    anchor: 'bottom-right',
+    scale: 0.32,
+    note: isTr ? 'Emin misin?' : 'Really?',
+    enterDelaySec: 0.25,
+  };
+}
+
+function sanitizeMascotProp(rawMascot) {
+  if (!rawMascot || typeof rawMascot !== 'object') return undefined;
+  const pose = String(rawMascot.pose || 'none').trim().toLowerCase();
+  if (!ALLOWED_MASCOT_POSES.has(pose) || pose === 'none') return undefined;
+  const anchor = ALLOWED_MASCOT_ANCHORS.has(String(rawMascot.anchor || '').toLowerCase())
+    ? String(rawMascot.anchor).toLowerCase()
+    : pose === 'curious'
+      ? 'bottom-left'
+      : 'bottom-right';
+  const rawScale = Number(rawMascot.scale);
+  const scale = Number.isFinite(rawScale) ? Math.max(0.2, Math.min(0.42, rawScale)) : 0.32;
+  const rawDelay = Number(rawMascot.enterDelaySec);
+  const enterDelaySec = Number.isFinite(rawDelay) ? Math.max(0, Math.min(2, rawDelay)) : 0.25;
+  const note = shortenLabel(rawMascot.note || '', 5, 36);
+  return { pose, anchor, scale, note, enterDelaySec };
+}
 
 export const KNOWN_BRAND_CATALOG = [
   { key: 'bmw', display: 'BMW' },
@@ -1389,10 +1488,13 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { isAutomotive = false, f
           : 'low';
   }
 
-  // Validate shared art-direction params if provided
+  // Validate shared art-direction params & optional 2D sheep mascot if provided
   if (props.accentStyle && !ALLOWED_ACCENT_STYLES.has(props.accentStyle)) delete props.accentStyle;
   if (props.layout && !ALLOWED_LAYOUTS.has(props.layout)) props.layout = 'centered';
   if (props.cameraMove && !ALLOWED_CAMERA_MOVES.has(props.cameraMove)) delete props.cameraMove;
+  const cleanMascot = sanitizeMascotProp(props.mascot);
+  if (cleanMascot) props.mascot = cleanMascot;
+  else delete props.mascot;
 
   return { template, props, overrideReason };
 }
@@ -1707,6 +1809,56 @@ function enforceDirectorGuardrails(
     graphicCounter++;
   }
 
+  // Step 10: Selective 2D Sheep Mascot Budget (~35%–45% of total scenes, on punchy graphic moments only)
+  const gfxList = paced.filter((s) => s.template !== 'broll_placeholder');
+  if (gfxList.length > 0) {
+    const minMascots = Math.min(gfxList.length, Math.max(1, Math.floor(paced.length * 0.35)));
+    const maxMascots = Math.min(gfxList.length, Math.max(minMascots, Math.round(paced.length * 0.45)));
+
+    let withMascot = gfxList.filter((s) => s.props?.mascot?.pose && s.props.mascot.pose !== 'none');
+
+    // Trim if AI over-assigned mascot beyond 45% budget
+    if (withMascot.length > maxMascots) {
+      const keep = new Set(withMascot.slice(0, maxMascots));
+      for (const s of withMascot) {
+        if (!keep.has(s)) delete s.props.mascot;
+      }
+      withMascot = gfxList.filter((s) => s.props?.mascot?.pose && s.props.mascot.pose !== 'none');
+    }
+
+    // Top up to ~35-42% on the most reactive graphic scenes when sparse (or in local fallback mode)
+    if (withMascot.length < minMascots) {
+      const targetCount = Math.min(maxMascots, Math.max(minMascots, Math.round(paced.length * 0.4)));
+      const candidates = gfxList.filter((s) => !s.props?.mascot?.pose || s.props.mascot.pose === 'none');
+      // Prioritize reaction-heavy templates first
+      const rankTpl = (t) =>
+        t === 'progress_meter' || t === 'stat_grid' || t === 'spectrum_gauge'
+          ? 3
+          : t === 'callout_zoom' || t === 'versus_split' || t === 'rolling_counter'
+            ? 2
+            : 1;
+      candidates.sort((a, b) => rankTpl(b.template) - rankTpl(a.template));
+      for (const sc of candidates) {
+        if (withMascot.length >= targetCount) break;
+        sc.props.mascot = inferMascotReaction(sc, lang);
+        withMascot.push(sc);
+      }
+    }
+
+    // Prevent identical mascot pose on consecutive graphic scenes
+    let prevPose = null;
+    const altPoses = ['skeptical', 'curious', 'working', 'fleeced', 'panic'];
+    for (const sc of gfxList) {
+      if (!sc.props?.mascot?.pose) continue;
+      if (sc.props.mascot.pose === prevPose) {
+        const nextPose = altPoses.find((p) => p !== prevPose) || 'skeptical';
+        sc.props.mascot.pose = nextPose;
+        if (nextPose === 'curious') sc.props.mascot.anchor = 'bottom-left';
+      }
+      prevPose = sc.props.mascot.pose;
+    }
+  }
+
   return paced;
 }
 
@@ -1824,7 +1976,11 @@ CRITICAL DIRECTOR RULES:
 6. MINIMAL TEXT: Max 2-4 words per bullet/label.
 7. VARIETY: Target 40%-55% graphic density, zero consecutive identical templates; alternate "theme" ("dark_slate"|"newsprint") and vary "cameraMove" ("zoom_in"|"zoom_out"|"pan_left"|"pan_right").
 8. TOPIC-AGNOSTIC VISUALS: Never use "icon": "car" on non-automotive videos; use "endVariant": "goal" for goal/challenge narratives.
-9. LANGUAGE: ${reasonLangInstruction}
+9. 2D SHEEP MASCOT (SELECTIVE — ~35%-45% OF TOTAL SCENES):
+   - Do NOT put the mascot on every scene! Attach optional "mascot" inside "props" ONLY on punchy reaction/data graphic moments (~35%-45% of total scenes; never on "broll_placeholder"):
+     "mascot": { "pose": "skeptical"|"working"|"curious"|"panic"|"fleeced", "anchor": "bottom-right"|"bottom-left", "scale": 0.32, "note": "<dry 2-4 word editorial margin note in ${isTr ? 'Turkish' : 'English'}>", "enterDelaySec": 0.25 }
+   - Pose guide: error/crash/crisis -> "panic"; $0 budget/loss/failed result -> "fleeced"; weird stat/evidence/rule -> "curious" (prefer "bottom-left"); skeptical claim/contrast -> "skeptical"; building/testing/AI process -> "working".
+10. LANGUAGE: ${reasonLangInstruction}
 
 SCENES:
 ${JSON.stringify(sceneSummary, null, 2)}

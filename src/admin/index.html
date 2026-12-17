@@ -2857,6 +2857,32 @@
             </div>
           </div>
 
+          <!-- 2D Koyun Maskot Katmanı (MVP) -->
+          <div class="grid-3" style="margin-bottom: 14px;">
+            <div class="field" style="margin-bottom: 0;">
+              <label for="cfMascotPoseSelect">Mascot</label>
+              <select id="cfMascotPoseSelect" class="form-select">
+                <option value="none" selected>None</option>
+                <option value="skeptical">Skeptical</option>
+                <option value="working">Working</option>
+                <option value="curious">Curious</option>
+                <option value="panic">Panic</option>
+                <option value="fleeced">Fleeced</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom: 0;">
+              <label for="cfMascotAnchorSelect">Mascot Position</label>
+              <select id="cfMascotAnchorSelect" class="form-select">
+                <option value="bottom-right" selected>Bottom Right</option>
+                <option value="bottom-left">Bottom Left</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom: 0;">
+              <label for="cfMascotNoteInput">Margin Note</label>
+              <input id="cfMascotNoteInput" type="text" placeholder="e.g. Wait. What?" maxlength="44" />
+            </div>
+          </div>
+
           <!-- Ortak Çıktı Ayarları -->
           <div class="grid-3" style="margin-bottom: 14px;">
             <div class="field" style="margin-bottom: 0;">
@@ -3408,6 +3434,17 @@
       ['Camera (2.5D)', 'Kamera (2.5D)'],
       ['Accent Style', 'Vurgu Stili'],
       ['Layout', 'Yerleşim'],
+      ['Mascot', 'Maskot'],
+      ['Mascot Position', 'Maskot Konumu'],
+      ['Margin Note', 'Kenar Notu'],
+      ['Skeptical', 'Şüpheci (Skeptical)'],
+      ['Working', 'Test / Çalışıyor (Working)'],
+      ['Curious', 'Şaşkın / İşaret (Curious)'],
+      ['Panic', 'Panik (Panic)'],
+      ['Fleeced', 'Kırkılmış (Fleeced)'],
+      ['Bottom Right', 'Sağ Alt'],
+      ['Bottom Left', 'Sol Alt'],
+      ['e.g. Wait. What?', 'Örn: Bir dakika?'],
       ['Period Header', 'Üst Dönem Başlığı'],
       ['End Node Style', 'Son Düğüm Stili'],
       ['End Node Rough.js', 'Son Düğüm El Çizimi'],
@@ -5200,10 +5237,24 @@
     }
 
     function collectTemplateProps() {
+      const mPose = document.getElementById('cfMascotPoseSelect')?.value || 'none';
+      const mAnchor = document.getElementById('cfMascotAnchorSelect')?.value || 'bottom-right';
+      const mNote = document.getElementById('cfMascotNoteInput')?.value.trim() || '';
       const sharedArt = {
         cameraMove: document.getElementById('cfCameraMoveSelect')?.value || 'zoom_in',
         accentStyle: document.getElementById('cfAccentStyleSelect')?.value || 'hand_circle',
         layout: document.getElementById('cfLayoutSelect')?.value || 'centered',
+        ...(mPose !== 'none'
+          ? {
+              mascot: {
+                pose: mPose,
+                anchor: mAnchor,
+                scale: 0.32,
+                note: mNote,
+                enterDelaySec: 0.25,
+              },
+            }
+          : {}),
       };
 
       if (cfActiveTemplate === 'rolling_counter') {
@@ -6314,7 +6365,33 @@
       return {};
     }
 
+    function buildMascotPoseOptionsHtml(selectedVal = 'none') {
+      const norm = ['none', 'skeptical', 'working', 'curious', 'panic', 'fleeced'].includes(selectedVal)
+        ? selectedVal
+        : 'none';
+      return `
+        <option value="none" ${norm === 'none' ? 'selected' : ''}>None</option>
+        <option value="skeptical" ${norm === 'skeptical' ? 'selected' : ''}>Skeptical</option>
+        <option value="working" ${norm === 'working' ? 'selected' : ''}>Working</option>
+        <option value="curious" ${norm === 'curious' ? 'selected' : ''}>Curious</option>
+        <option value="panic" ${norm === 'panic' ? 'selected' : ''}>Panic</option>
+        <option value="fleeced" ${norm === 'fleeced' ? 'selected' : ''}>Fleeced</option>
+      `;
+    }
+
+    function buildMascotAnchorOptionsHtml(selectedVal = 'bottom-right') {
+      const norm = selectedVal === 'bottom-left' ? 'bottom-left' : 'bottom-right';
+      return `
+        <option value="bottom-right" ${norm === 'bottom-right' ? 'selected' : ''}>Bottom Right</option>
+        <option value="bottom-left" ${norm === 'bottom-left' ? 'selected' : ''}>Bottom Left</option>
+      `;
+    }
+
     function renderBtSharedArtBarHtml(p) {
+      const m = p?.mascot && typeof p.mascot === 'object' ? p.mascot : {};
+      const mPose = m.pose || 'none';
+      const mAnchor = m.anchor || 'bottom-right';
+      const mNote = m.note || '';
       return `
         <div class="bt-mini-grid-3" style="padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);">
           <div>
@@ -6328,6 +6405,20 @@
           <div>
             <label>Yerleşim</label>
             <select class="form-select" data-bt-field="layout">${buildLayoutOptionsHtml(p.layout || 'centered')}</select>
+          </div>
+        </div>
+        <div class="bt-mini-grid-3" style="padding-top:6px;border-top:1px dashed rgba(255,255,255,0.06);">
+          <div>
+            <label>Mascot</label>
+            <select class="form-select" data-bt-mascot="pose">${buildMascotPoseOptionsHtml(mPose)}</select>
+          </div>
+          <div>
+            <label>Mascot Position</label>
+            <select class="form-select" data-bt-mascot="anchor">${buildMascotAnchorOptionsHtml(mAnchor)}</select>
+          </div>
+          <div>
+            <label>Margin Note</label>
+            <input type="text" data-bt-mascot="note" value="${escapeHtml(mNote)}" placeholder="e.g. Wait. What?" maxlength="44" />
           </div>
         </div>
       `;
@@ -7490,6 +7581,27 @@
       const sc = proj.scenes?.[idx];
       if (!sc) return;
       sc.props = sc.props || {};
+
+      if (el.dataset.btMascot) {
+        const mk = el.dataset.btMascot;
+        const cur = sc.props.mascot && typeof sc.props.mascot === 'object'
+          ? { ...sc.props.mascot }
+          : { pose: 'none', anchor: 'bottom-right', scale: 0.32, note: '', enterDelaySec: 0.25 };
+        cur[mk] = el.value;
+        if (mk === 'pose' && cur.pose === 'none') {
+          delete sc.props.mascot;
+        } else if (cur.pose && cur.pose !== 'none') {
+          sc.props.mascot = {
+            pose: cur.pose,
+            anchor: cur.anchor === 'bottom-left' ? 'bottom-left' : 'bottom-right',
+            scale: Number(cur.scale) || 0.32,
+            note: String(cur.note || '').trim(),
+            enterDelaySec: Number.isFinite(Number(cur.enterDelaySec)) ? Number(cur.enterDelaySec) : 0.25,
+          };
+        }
+        scheduleBtScenesSave();
+        return;
+      }
 
       if (el.dataset.btField) {
         const key = el.dataset.btField;

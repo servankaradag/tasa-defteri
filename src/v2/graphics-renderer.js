@@ -86,7 +86,7 @@ function hashSegment(seg, width, height, fps) {
     .createHash('sha256')
     .update(
       JSON.stringify({
-        engineRev: 'v2.4-phase1-13templates',
+        engineRev: 'v2.5-phase1-sheep-mascot',
         template: seg.template,
         props: seg.props,
         transparent: isTransparentSegment(seg),
@@ -330,6 +330,10 @@ export async function renderMotionGraphicClips({
           ({ key, url }) => window.preloadImages?.([{ key, url }]),
           { key: seg.props.image, url: imgUrl }
         );
+      }
+
+      if (seg.props?.mascot?.pose && seg.props.mascot.pose !== 'none') {
+        await page.evaluate((poses) => window.preloadMascots?.(poses), [seg.props.mascot.pose]);
       }
 
       console.log(
@@ -658,6 +662,10 @@ export async function renderStandaloneGraphicClip({
       );
     }
 
+    if (props.mascot?.pose && props.mascot.pose !== 'none') {
+      await page.evaluate((poses) => window.preloadMascots?.(poses), [props.mascot.pose]);
+    }
+
     const effectiveProps = {
       ...props,
       transparent: isOverlay,
@@ -733,16 +741,6 @@ export async function renderStandaloneGraphicClip({
       elapsedSec,
     };
     await fs.writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf-8');
-    await fs.writeFile(
-      path.join(outputDir, `${safeSlug}_edit-guide.md`),
-      buildEditGuideMarkdown({ ...project, scenes: frameScenes }),
-      'utf-8'
-    ).catch(() => {});
-    await fs.writeFile(
-      path.join(outputDir, `${safeSlug}_edit-guide.srt`),
-      buildEditGuideSrt({ ...project, scenes: frameScenes }),
-      'utf-8'
-    ).catch(() => {});
 
     console.log(
       `[CapCut Klip] Hazir: ${fileName} (${(st.size / (1024 * 1024)).toFixed(2)} MB, ${sfxCount} SFX, ${elapsedSec}s)`
@@ -1047,11 +1045,15 @@ export async function renderBaseTrackVideo({
         }
       });
 
-      // Preload all logos & images referenced across graphic scenes
+      // Preload all logos, images & 2D sheep mascot poses referenced across graphic scenes
       const logoIds = new Set();
+      const mascotPoses = new Set();
       const imageSpecs = [];
       for (const sc of graphicScenes) {
         const p = sc.props || {};
+        if (p.mascot?.pose && p.mascot.pose !== 'none') {
+          mascotPoses.add(String(p.mascot.pose).toLowerCase());
+        }
         if (Array.isArray(p.items)) {
           for (const it of p.items) {
             if (it.logo || it.brand) logoIds.add(String(it.logo || it.brand).toLowerCase());
@@ -1076,6 +1078,9 @@ export async function renderBaseTrackVideo({
       }
       if (imageSpecs.length > 0) {
         await page.evaluate((imgs) => window.preloadImages?.(imgs), imageSpecs);
+      }
+      if (mascotPoses.size > 0) {
+        await page.evaluate((poses) => window.preloadMascots?.(poses), Array.from(mascotPoses));
       }
     }
 
