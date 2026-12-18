@@ -1938,6 +1938,11 @@ app.post('/api/v2/clips/render', async (req, res) => {
       'code_window',
       'browser_card',
       'social_toast',
+      'claim_autopsy',
+      'document_forensics',
+      'chat_thread',
+      'causal_chain',
+      'fork_path',
     ]);
     if (!allowedTemplates.has(template)) {
       return res.status(400).json({ ok: false, error: `Desteklenmeyen sablon: ${template}` });
@@ -2029,6 +2034,11 @@ const ALLOWED_BASETRACK_TEMPLATES = new Set([
   'code_window',
   'browser_card',
   'social_toast',
+  'claim_autopsy',
+  'document_forensics',
+  'chat_thread',
+  'causal_chain',
+  'fork_path',
 ]);
 
 async function writeBaseTrackEditGuides(project, lang = null) {
@@ -2579,6 +2589,7 @@ app.put('/api/v2/basetracks/:id/scenes', async (req, res) => {
           ? Number(sc.durationSec)
           : existing.durationSec || 1,
         scriptExcerpt: typeof sc.scriptExcerpt === 'string' ? sc.scriptExcerpt : existing.scriptExcerpt || '',
+        words: Array.isArray(sc.words) ? sc.words : Array.isArray(existing.words) ? existing.words : [],
         template: tpl,
         props: sc.props && typeof sc.props === 'object' ? sc.props : {},
         aiReason: typeof sc.aiReason === 'string' ? sc.aiReason : existing.aiReason || '',

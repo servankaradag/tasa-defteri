@@ -270,6 +270,7 @@ export function buildProportionalScenes(sentences, totalDurationSec) {
         endSec: end,
         durationSec: round3(Math.max(0.5, end - cursor)),
         scriptExcerpt: '',
+        words: [],
         template: 'broll_placeholder',
         props: {},
       });
@@ -298,6 +299,7 @@ export function buildProportionalScenes(sentences, totalDurationSec) {
       endSec: end,
       durationSec: round3(Math.max(0.5, end - cursor)),
       scriptExcerpt: sentences[i],
+      words: [],
       template: 'broll_placeholder',
       props: {},
     });
@@ -793,12 +795,50 @@ export function alignSentencesToWhisperWords(sentences, whisperWords, totalDurat
   const scenes = sentences.map((sent, i) => {
     const startSec = round3(cuts[i]);
     const endSec = round3(cuts[i + 1]);
+    const durationSec = round3(Math.max(0.3, endSec - startSec));
+
+    // Attach scene-local Whisper word timestamps [{ w, t }] relative to scene startSec
+    const localWords = [];
+    const seenKeys = new Set();
+
+    // 1) Collect Whisper words whose start lies within this scene window
+    for (let j = 0; j < whisperWords.length; j++) {
+      const ww = whisperWords[j];
+      const wStart = Number(ww?.start);
+      if (!Number.isFinite(wStart)) continue;
+      if (wStart < startSec - 0.03 || wStart > endSec + 0.02) continue;
+      const cleanW = String(ww?.word || '').trim();
+      if (!cleanW) continue;
+      const relT = round3(Math.max(0, Math.min(durationSec, wStart - startSec)));
+      const key = `${cleanW.toLowerCase()}|${Math.round(relT * 20)}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      localWords.push({ w: cleanW, t: relT });
+    }
+
+    // 2) Also ensure matched script tokens (preserving exact script spelling like Rough.js / $10,000) are included
+    const { startT, endT } = sentenceTokenRanges[i];
+    for (let tIdx = startT; tIdx < endT; tIdx++) {
+      const wIdx = scriptToWhisper[tIdx];
+      if (wIdx < 0) continue;
+      const wt = whisperTokens[wIdx];
+      const relT = round3(Math.max(0, Math.min(durationSec, wt.start - startSec)));
+      const sTok = scriptTokens[tIdx].tok;
+      const key = `${sTok}|${Math.round(relT * 20)}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      localWords.push({ w: sTok, t: relT });
+    }
+
+    localWords.sort((a, b) => a.t - b.t);
+
     return {
       id: `scene_${String(i + 1).padStart(2, '0')}`,
       startSec,
       endSec,
-      durationSec: round3(Math.max(0.3, endSec - startSec)),
+      durationSec,
       scriptExcerpt: sent,
+      words: localWords,
       template: 'broll_placeholder',
       props: {},
     };

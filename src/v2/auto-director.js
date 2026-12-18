@@ -21,7 +21,198 @@ export const ALLOWED_TEMPLATES = new Set([
   'code_window',
   'browser_card',
   'social_toast',
+  'claim_autopsy',
+  'document_forensics',
+  'chat_thread',
+  'causal_chain',
+  'fork_path',
 ]);
+
+export const TEMPLATE_FAMILIES = {
+  editorial: ['headline_card', 'kinetic_beat', 'quote_card', 'callout_zoom'],
+  data: ['stat_grid', 'progress_meter', 'bar_chart', 'line_chart', 'rolling_counter', 'spectrum_gauge'],
+  flow_decision: ['process_flow', 'timeline_strip', 'checklist_card', 'causal_chain', 'fork_path'],
+  evidence_ui: ['code_window', 'browser_card', 'social_toast', 'document_forensics', 'chat_thread'],
+  claim_contrast: ['claim_autopsy', 'versus_split'],
+  visual_slot: ['broll_placeholder'],
+};
+
+export const TEMPLATE_CATALOG = {
+  // 1. editorial
+  headline_card: {
+    family: 'editorial',
+    requiresNumbers: false,
+    use_when: 'Punchy editorial summary or breaking-note headline (3-8 words).',
+    not_when: 'Do NOT paste a 20+ word subtitle or repeat source/date/badge labels.',
+    schema: '{ "source": "CATEGORY", "date": "", "badge": "DIFFERENT TAG", "headline": "<3-8 words>", "highlightText": "<1-3 words>" }',
+  },
+  kinetic_beat: {
+    family: 'editorial',
+    requiresNumbers: false,
+    use_when: 'Narrative commentary or punchy thesis line with no numbers/UI/code.',
+    not_when: 'Do NOT use when exact numbers, code, or structured contrast are the focus.',
+    schema: '{ "kicker": "2-3 WORDS", "text": "<5-12 words>", "highlightWord": "<1-3 words>", "mood": "neutral"|"accent"|"warning", "icon": "<Lucide icon or empty>" }',
+  },
+  quote_card: {
+    family: 'editorial',
+    requiresNumbers: false,
+    use_when: 'Strong opinion, takeaway rule, or memorable documentary quote.',
+    not_when: 'Do NOT use for raw data comparisons or technical logs.',
+    schema: '{ "kicker": "CATEGORY", "quote": "<6-12 words>", "highlightWord": "<1-3 words>", "attribution": "", "icon": "" }',
+  },
+  callout_zoom: {
+    family: 'editorial',
+    requiresNumbers: false,
+    use_when: 'Spotlighting one short rule, excerpt, or critical phrase.',
+    not_when: 'Do NOT use when a multi-line document or log inspection (document_forensics) fits better.',
+    schema: '{ "sourceLabel": "CATEGORY", "highlightQuote": "<6-12 words>", "calloutNote": "DIFFERENT SHORT NOTE OR EMPTY" }',
+  },
+  // 2. data
+  rolling_counter: {
+    family: 'data',
+    requiresNumbers: true,
+    use_when: 'Single hero metric spoken directly in this sentence.',
+    not_when: 'NEVER fabricate a number; if toValue===0 then fromValue MUST be 0; NEVER use icon:"car".',
+    schema: '{ "fromValue": 0, "toValue": <num>, "prefix": "$/€ or empty", "suffix": "%/K/x or empty", "decimals": 0, "topBadge": "2-3 WORDS", "accentColor": "#E5A93C"|"#D93829", "icon": "<Lucide icon or none>" }',
+  },
+  stat_grid: {
+    family: 'data',
+    requiresNumbers: true,
+    use_when: '2-4 distinct mixed-unit metrics explicitly mentioned in this sentence.',
+    not_when: 'NEVER invent filler stats; do NOT use for a single number.',
+    schema: '{ "title": "2-4 WORDS", "items": [{ "label": "FOLLOWERS", "value": 55, "prefix": "", "suffix": "", "decimals": 0, "highlight": false }] }',
+  },
+  progress_meter: {
+    family: 'data',
+    requiresNumbers: true,
+    use_when: 'Current value toward an explicit target/goal/budget (e.g. $0 / $10,000).',
+    not_when: 'Do NOT use unless both a goal/target and progress context exist.',
+    schema: '{ "title": "2-4 WORDS", "current": 0, "target": 10000, "prefix": "$", "suffix": "", "subtitle": "SHORT NOTE" }',
+  },
+  bar_chart: {
+    family: 'data',
+    requiresNumbers: true,
+    use_when: 'Comparing >=2 same-unit numbers spoken in the sentence.',
+    not_when: 'NEVER mix units; NEVER put bare "USD"/"%" in item.label — use semantic names like CURRENT/GOAL.',
+    schema: '{ "kicker": "DATA", "title": "2-4 WORDS", "unit": "$", "orientation": "vertical"|"horizontal", "items": [{ "label": "CURRENT", "value": 0, "highlight": false }, { "label": "GOAL", "value": 10000, "highlight": true }] }',
+  },
+  line_chart: {
+    family: 'data',
+    requiresNumbers: true,
+    use_when: 'Explicit multi-point numeric progression over time (3+ real data points).',
+    not_when: 'NEVER fabricate intermediate trend numbers.',
+    schema: '{ "kicker": "TREND", "title": "2-4 WORDS", "unit": "$", "points": [{ "label": "DAY 1", "value": 0 }], "highlightIndex": 2, "annotation": "PEAK" }',
+  },
+  spectrum_gauge: {
+    family: 'data',
+    requiresNumbers: false,
+    use_when: 'Explicit risk, probability, difficulty, or 0-100 score statement.',
+    not_when: 'Do NOT force plain narrative sentences into a gauge.',
+    schema: '{ "title": "RISK LEVEL", "leftLabel": "LOW", "rightLabel": "HIGH", "value": 75, "valueDisplay": "HIGH RISK", "zone": "low"|"mid"|"high" }',
+  },
+  // 3. flow_decision
+  process_flow: {
+    family: 'flow_decision',
+    requiresNumbers: false,
+    use_when: 'Neutral sequential pipeline of 3-4 explicit workflow stages (A -> B -> C).',
+    not_when: 'NEVER chop plain prose into fake steps; use causal_chain when there is a cause/twist/effect domino.',
+    schema: '{ "title": "2-4 WORDS", "steps": [{ "label": "1-2 WORDS", "sublabel": "2-3 words", "highlight": false }] }',
+  },
+  timeline_strip: {
+    family: 'flow_decision',
+    requiresNumbers: false,
+    use_when: 'Explicit chronological years or dated milestones.',
+    not_when: 'NEVER invent 2024 or fake years when no dates/phases are mentioned.',
+    schema: '{ "kicker": "TIMELINE", "title": "2-4 WORDS", "endVariant": "goal"|"danger"|"neutral", "steps": [{ "date": "2024", "label": "START", "detail": "2-3 words", "active": false }] }',
+  },
+  checklist_card: {
+    family: 'flow_decision',
+    requiresNumbers: false,
+    use_when: 'Explicit rules, constraints, requirements, or multi-item do/don\'t list (2-4 items).',
+    not_when: 'Do NOT use for single-idea commentary.',
+    schema: '{ "title": "2-4 WORDS", "subtitle": "", "items": [{ "text": "2-4 words", "status": "check"|"cross" }] }',
+  },
+  causal_chain: {
+    family: 'flow_decision',
+    requiresNumbers: false,
+    use_when: 'Cause-and-effect domino sequence ("because", "led to", "triggered", "resulted in", "twist").',
+    not_when: 'NEVER chop unrelated words into events; needs 3-5 genuine causal links.',
+    schema: '{ "kicker": "DOMINO EFFECT", "title": "2-4 WORDS", "events": [{ "label": "2-4 words", "kind": "cause"|"step"|"twist"|"effect", "icon": "<Lucide icon>", "at": "<optional cue word from text>" }] }',
+  },
+  fork_path: {
+    family: 'flow_decision',
+    requiresNumbers: false,
+    use_when: 'Decision point, dilemma, options/branches where one path is chosen and others hit dead ends.',
+    not_when: 'Do NOT use if there is no choice, alternative, or decision tension.',
+    schema: '{ "question": "<4-8 word decision question>", "branches": [{ "label": "2-4 words", "fate": "chosen"|"dead_end"|"risky", "note": "2-4 words", "icon": "<Lucide icon>", "at": "<optional cue word>" }] }',
+  },
+  // 4. evidence_ui
+  code_window: {
+    family: 'evidence_ui',
+    requiresNumbers: false,
+    use_when: 'Sentence explicitly discusses code, CLI commands, APIs, scripts, JSON, or software bugs.',
+    not_when: 'NEVER write fake "const step1 = ..." code for non-technical sentences.',
+    schema: '{ "filename": "script.js", "language": "js"|"bash"|"json"|"text", "codeLines": ["3-6 realistic lines"], "highlightLine": 2, "callout": "SHORT NOTE" }',
+  },
+  browser_card: {
+    family: 'evidence_ui',
+    requiresNumbers: false,
+    use_when: 'Web page, URL, domain, or social profile/post stats.',
+    not_when: 'Do NOT use for generic offline narration.',
+    schema: '{ "url": "x.com/handle", "badge": "LIVE", "title": "2-7 WORDS", "body": "optional short line", "metricPill": "10 Views • 0 Likes", "calloutStyle": "circle"|"underline"|"none", "icon": "globe" }',
+  },
+  social_toast: {
+    family: 'evidence_ui',
+    requiresNumbers: false,
+    use_when: 'Notifications, receipts, payments, alerts, or social engagement pings.',
+    not_when: 'Do NOT use when no alert/payment/social ping is implied.',
+    schema: '{ "kicker": "UPDATES", "toasts": [{ "icon": "receipt", "app": "STRIPE", "title": "2-5 words", "subtitle": "short", "value": "+$250", "tone": "positive"|"negative"|"neutral" }] }',
+  },
+  document_forensics: {
+    family: 'evidence_ui',
+    requiresNumbers: false,
+    use_when: 'Inspecting terms of service, fine print, contracts, system logs, emails, or official reports.',
+    not_when: 'Do NOT use for casual dialogue or pure numerical charts.',
+    schema: '{ "docType": "TERMS OF SERVICE"|"SYSTEM LOG"|"EMAIL"|"REPORT", "title": "2-5 WORDS", "lines": ["3-5 realistic short lines"], "marks": [{ "lineIndex": 1, "type": "highlight"|"circle"|"redact"|"strike", "note": "2-4 words", "at": "<optional cue word>" }], "stamp": "optional 1-2 words" }',
+  },
+  chat_thread: {
+    family: 'evidence_ui',
+    requiresNumbers: false,
+    use_when: 'AI prompt-and-response experiment, chatbot exchange, or catching an AI hallucination/answer.',
+    not_when: 'Do NOT use when no chat, prompt, or conversational exchange is discussed.',
+    schema: '{ "header": "AI ASSISTANT", "messages": [{ "role": "user"|"ai", "text": "short realistic bubble", "at": "<optional cue word>" }], "flag": { "messageIndex": 1, "phrase": "<exact 1-3 words in message>", "note": "2-4 words", "tone": "error"|"funny"|"insight" } }',
+  },
+  // 5. claim_contrast
+  claim_autopsy: {
+    family: 'claim_contrast',
+    requiresNumbers: false,
+    use_when: 'Dissecting, fact-checking, or exposing a bold claim, myth, marketing promise, or headline.',
+    not_when: 'Do NOT use for simple neutral facts with nothing to verify or challenge.',
+    schema: '{ "kicker": "CLAIM AUTOPSY", "claim": "<6-12 word claim>", "parts": [{ "text": "2-5 words", "verdict": "holds"|"shaky"|"false"|"missing", "note": "2-4 words", "at": "<optional cue word>" }], "finalStamp": "UNVERIFIED"|"FALSE"|"VERIFIED"|"PARTIAL" }',
+  },
+  versus_split: {
+    family: 'claim_contrast',
+    requiresNumbers: false,
+    use_when: 'Clear side-by-side X vs Y comparison (expectation vs reality, old way vs new way).',
+    not_when: 'Do NOT use when only one side exists; use claim_autopsy to dissect a single claim.',
+    schema: '{ "title": "2-4 WORDS", "left": { "heading": "OLD WAY", "points": ["2-4 words"], "tone": "negative" }, "right": { "heading": "NEW WAY", "points": ["2-4 words"], "tone": "positive" } }',
+  },
+  brand_vs: {
+    family: 'claim_contrast',
+    requiresNumbers: false,
+    use_when: 'Explicit comparison of >=2 real brand names.',
+    not_when: 'NEVER use for <2 brands.',
+    schema: '{ "title": "A VS B", "left": { "logo": "", "brand": "A", "color": "#D93829" }, "right": { "logo": "", "brand": "B", "color": "#E5A93C" } }',
+  },
+  // 6. visual_slot
+  broll_placeholder: {
+    family: 'visual_slot',
+    requiresNumbers: false,
+    use_when: 'Only in balanced/high density modes when leaving a breathing slot for CapCut B-roll.',
+    not_when: 'NEVER use in full (100%) visual density mode.',
+    schema: '{}',
+  },
+};
 
 export { ALLOWED_ICON_SET, ICON_NAMES, sanitizeIconName };
 
@@ -994,6 +1185,303 @@ export function generateBrollHint(excerpt = '', { lang = 'en' } = {}) {
 /**
  * Scores ONLY genuinely supported templates for a sentence (ZERO word-chopping!).
  */
+// ============================================================================
+// PHASE 4A: 5 CHANNEL-CORE TEMPLATE BUILDERS & 2-STAGE 6-FAMILY CLASSIFIER
+// ============================================================================
+
+function pickCueWordFromText(text, preferRegex = null) {
+  const words = normalizeEditorialText(text)
+    .split(/\s+/)
+    .map((w) => w.replace(/^[^a-z0-9çğıöşü]+|[^a-z0-9çğıöşü]+$/gi, ''))
+    .filter((w) => w.length >= 4 && !STOPWORDS.has(w.toLowerCase()));
+  if (words.length === 0) return '';
+  if (preferRegex) {
+    const m = words.find((w) => preferRegex.test(w));
+    if (m) return m.toLowerCase();
+  }
+  return words[0].toLowerCase();
+}
+
+function buildClaimAutopsyForSentence(text) {
+  const clean = normalizeEditorialText(text);
+  const claim = truncateAtWordBoundary(clean, 86, { maxWords: 12 });
+  const parts = [];
+  const clauses = clean
+    .split(/[,;—–]|\b(?:but|yet|however|while|actually|ama|fakat|ancak|oysa)\b/i)
+    .map((c) => normalizeEditorialText(c))
+    .filter((c) => c.split(/\s+/).length >= 3);
+
+  const isDebunk = /(false|myth|fake|lie|wrong|never|broken|fail|zero|unverified|yalan|yanlış|boş|sıfır|çürüt)/i.test(clean);
+  const isVerified = /(verified|proven|confirmed|true|works|doğru|kanıtlandı|çalışıyor)/i.test(clean);
+
+  if (clauses.length >= 2) {
+    parts.push({
+      text: truncateAtWordBoundary(clauses[0], 42, { maxWords: 6 }),
+      verdict: isDebunk ? 'shaky' : 'holds',
+      note: isDebunk ? 'Bold claim' : 'Core premise',
+      at: pickCueWordFromText(clauses[0]),
+    });
+    parts.push({
+      text: truncateAtWordBoundary(clauses[1], 42, { maxWords: 6 }),
+      verdict: isDebunk ? 'false' : isVerified ? 'holds' : 'shaky',
+      note: isDebunk ? 'Fails reality check' : isVerified ? 'Backed by evidence' : 'Needs proof',
+      at: pickCueWordFromText(clauses[1]),
+    });
+    if (clauses[2]) {
+      parts.push({
+        text: truncateAtWordBoundary(clauses[2], 42, { maxWords: 6 }),
+        verdict: /missing|no data|no source|zero|yok|eksik/i.test(clauses[2]) ? 'missing' : 'shaky',
+        note: 'Evidence gap',
+        at: pickCueWordFromText(clauses[2]),
+      });
+    }
+  } else {
+    parts.push({
+      text: truncateAtWordBoundary(clean, 40, { maxWords: 5 }),
+      verdict: isDebunk ? 'false' : 'shaky',
+      note: isDebunk ? 'Contradicted' : 'Unchecked promise',
+      at: pickCueWordFromText(clean),
+    });
+    parts.push({
+      text: 'Primary source proof',
+      verdict: isVerified ? 'holds' : 'missing',
+      note: isVerified ? 'Confirmed' : 'Not provided',
+      at: '',
+    });
+  }
+
+  return {
+    kicker: 'CLAIM AUTOPSY',
+    claim,
+    parts: parts.slice(0, 4),
+    finalStamp: isDebunk ? 'FALSE' : isVerified ? 'VERIFIED' : 'UNVERIFIED',
+  };
+}
+
+function buildDocumentForensicsForSentence(text) {
+  const clean = normalizeEditorialText(text);
+  const isLog = /\b(log|stdout|stderr|error|trace|crash|stack|system|server|kayıt)\b/i.test(clean);
+  const isEmail = /\b(email|inbox|mail|reply|sender|message|eposta|e-posta)\b/i.test(clean);
+  const isTerms = /\b(terms|tos|policy|fine print|clause|contract|agreement|sözleşme|madde)\b/i.test(clean);
+  const docType = isLog ? 'SYSTEM LOG' : isEmail ? 'EMAIL' : isTerms ? 'TERMS OF SERVICE' : 'DOCUMENT EXCERPT';
+
+  const clauses = clean
+    .split(/[,;:—–]|\b(?:and|but|which|where|ve|ama)\b/i)
+    .map((c) => truncateAtWordBoundary(c, 64, { maxWords: 10 }))
+    .filter((c) => c.split(/\s+/).length >= 3);
+
+  const lines = [];
+  if (clauses.length >= 3) {
+    lines.push(...clauses.slice(0, 4));
+  } else {
+    lines.push(
+      isLog ? '[INFO] Session pipeline initialized' : isTerms ? 'Section 4.1: Standard terms apply to all accounts.' : 'Header: Recorded entry on file.',
+      truncateAtWordBoundary(clean, 66, { maxWords: 11 }),
+      isLog ? '[WARN] Verification check flagged mismatch' : isTerms ? 'Section 4.2: Hidden exceptions override the headline.' : 'Note: Subject to manual audit.'
+    );
+  }
+
+  const focusIdx = 1;
+  const markType = /\b(redact|hidden|censored|secret|gizli)\b/i.test(clean)
+    ? 'redact'
+    : /\b(error|wrong|false|fail|mismatch|hata|yanlış)\b/i.test(clean)
+      ? 'circle'
+      : 'highlight';
+
+  return {
+    docType,
+    title: truncateAtWordBoundary(toTitlePhrase(clean, 4) || docType, 38, { maxWords: 5 }),
+    lines: lines.slice(0, 5),
+    marks: [
+      {
+        lineIndex: Math.min(focusIdx, lines.length - 1),
+        type: markType,
+        note: markType === 'circle' ? 'Flagged detail' : markType === 'redact' ? 'Hidden clause' : 'Key line',
+        at: pickCueWordFromText(clean),
+      },
+    ],
+    stamp: /\b(fail|error|false|rejected|denied|hata|red)\b/i.test(clean) ? 'FLAGGED' : '',
+  };
+}
+
+function buildChatThreadForSentence(text) {
+  const clean = normalizeEditorialText(text);
+  const header = /\b(claude)\b/i.test(clean)
+    ? 'CLAUDE'
+    : /\b(gemini)\b/i.test(clean)
+      ? 'GEMINI FLASH'
+      : /\b(chatgpt|gpt)\b/i.test(clean)
+        ? 'CHATGPT'
+        : 'AI ASSISTANT';
+
+  const parts = clean
+    .split(/\b(?:and it replied|it replied|it said|it told me|it answered|replied|answered|responded|dedi|yanıtladı|cevap verdi)\b[:,]?\s*/i)
+    .map((s) => normalizeEditorialText(s))
+    .filter(Boolean);
+
+  const userMsg =
+    parts.length >= 2
+      ? truncateAtWordBoundary(parts[0], 90, { maxWords: 14 })
+      : truncateAtWordBoundary(`Prompt: ${clean}`, 90, { maxWords: 14 });
+  const aiMsg =
+    parts.length >= 2
+      ? truncateAtWordBoundary(parts[1], 100, { maxWords: 16 })
+      : truncateAtWordBoundary(clean, 100, { maxWords: 16 });
+
+  const isError = /\b(hallucinat|wrong|made up|invented|fake|error|bug|broke|uydurdu|yanlış|hata)\b/i.test(clean);
+  const phrase = pickCueWordFromText(aiMsg);
+
+  return {
+    header,
+    messages: [
+      { role: 'user', text: userMsg, at: pickCueWordFromText(userMsg) },
+      { role: 'ai', text: aiMsg, at: phrase },
+    ],
+    flag: phrase
+      ? {
+          messageIndex: 1,
+          phrase,
+          note: isError ? 'Unverified output' : 'Key AI response',
+          tone: isError ? 'error' : 'insight',
+        }
+      : null,
+  };
+}
+
+function buildCausalChainForSentence(text) {
+  const clean = normalizeEditorialText(text);
+  const parts = clean
+    .split(/\b(?:because|which led to|led to|triggered|caused|which caused|which forced|resulted in|and then|so that|then|sonucunda|tetikledi|yüzünden|bu yüzden)\b/i)
+    .map((p) => truncateAtWordBoundary(p, 28, { maxWords: 4 }))
+    .filter((p) => p.split(/\s+/).length >= 2);
+
+  if (parts.length < 3) return null;
+
+  const events = parts.slice(0, 5).map((lbl, idx, arr) => {
+    const isFirst = idx === 0;
+    const isLast = idx === arr.length - 1;
+    const isTwist = !isFirst && !isLast && /(broke|fail|crash|drift|twist|sudden|surprise|bozul|ters|kriz)/i.test(lbl);
+    return {
+      label: lbl,
+      kind: isFirst ? 'cause' : isLast ? 'effect' : isTwist ? 'twist' : 'step',
+      icon: isFirst ? 'zap' : isLast ? 'target' : isTwist ? 'alert' : 'layers',
+      at: pickCueWordFromText(lbl),
+    };
+  });
+
+  return {
+    kicker: 'CAUSAL CHAIN',
+    title: truncateAtWordBoundary(toTitlePhrase(clean, 4) || 'DOMINO EFFECT', 38, { maxWords: 4 }),
+    events,
+  };
+}
+
+function buildForkPathForSentence(text) {
+  const clean = normalizeEditorialText(text);
+  const rawOptions = clean
+    .split(/\b(?:or|versus|vs\.?|instead of|rather than|ya da|veya|yerine)\b/i)
+    .map((p) => truncateAtWordBoundary(p, 34, { maxWords: 5 }))
+    .filter((p) => p.split(/\s+/).length >= 2);
+
+  if (rawOptions.length < 2) return null;
+
+  const branches = rawOptions.slice(0, 3).map((opt, idx, arr) => {
+    const isChosen = idx === arr.length - 1;
+    return {
+      label: opt,
+      fate: isChosen ? 'chosen' : 'dead_end',
+      note: isChosen ? 'Path taken' : 'Rejected option',
+      icon: isChosen ? 'rocket' : 'x',
+      at: pickCueWordFromText(opt),
+    };
+  });
+
+  return {
+    question: truncateAtWordBoundary(toTitlePhrase(clean, 5) || 'Which path works?', 44, { maxWords: 7 }),
+    branches,
+  };
+}
+
+export function classifySceneFamily(scene, localEval, { prevFamily = null, density = 'full' } = {}) {
+  const text = normalizeEditorialText(scene?.scriptExcerpt || '');
+  const safeDensity = normalizeDensity(density);
+  const metrics = localEval?.metrics || [];
+  const scores = {
+    editorial: 62,
+    data: 0,
+    flow_decision: 0,
+    evidence_ui: 0,
+    claim_contrast: 0,
+    visual_slot: safeDensity === 'full' ? -999 : 48,
+  };
+
+  if (/\b(claim|claims|promise|promises|myth|debunk|autopsy|unverified|fact.?check|really|actually|true or false|iddia|gerçek mi|yalan|test)\b/i.test(text)) {
+    scores.claim_contrast += 92;
+  }
+  if (/\b(versus|vs\.?|instead of|rather than|compared to|old way|new way|yerine|karşısında)\b/i.test(text)) {
+    scores.claim_contrast += 84;
+  }
+  if (/\b(terms of service|fine print|clause|policy|contract|system log|error log|email|memo|official report|document|belge|sözleşme|madde|kayıt)\b/i.test(text)) {
+    scores.evidence_ui += 94;
+  }
+  if (/\b(chatgpt|claude|gemini|prompt|prompted|chatbot|ai replied|ai said|asked ai|llm told|yapay zeka|sohbet)\b/i.test(text)) {
+    scores.evidence_ui += 92;
+  }
+  if (/\b(code|script|api|npm|ffmpeg|playwright|json|bug|console|terminal|server\.js|function|kod|komut)\b/i.test(text)) {
+    scores.evidence_ui += 86;
+  }
+  if (/\b(stripe|notification|alert|views|likes|followers|x\.com|localhost|url|website|bildirim|fiş)\b/i.test(text)) {
+    scores.evidence_ui += 82;
+  }
+  if (/\b(because|led to|triggered|caused|domino|chain reaction|resulted in|which forced|sonucunda|tetikledi|zincirleme)\b/i.test(text)) {
+    scores.flow_decision += 92;
+  }
+  if (/\b(option|options|choice|choose|decide|decision|either|fork|dead end|two paths|seçenek|karar|iki yol)\b/i.test(text)) {
+    scores.flow_decision += 90;
+  }
+  if (/\b(rules|rule|step|workflow|pipeline|timeline|20\d{2}|kurallar|aşama|zaman)\b/i.test(text)) {
+    scores.flow_decision += 80;
+  }
+  if (metrics.length > 0) {
+    scores.data += 88 + Math.min(10, metrics.length * 4);
+  } else if (/\b(risk|odds|probability|difficulty|score|out of 100|riskli|olasılık|skor)\b/i.test(text)) {
+    scores.data += 82;
+  }
+
+  if (prevFamily && scores[prevFamily] > 0 && prevFamily !== 'editorial') {
+    scores[prevFamily] -= 18;
+  }
+
+  const ordered = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  const chosenFamily = ordered[0][0];
+  let candidates = [...(TEMPLATE_FAMILIES[chosenFamily] || TEMPLATE_FAMILIES.editorial)];
+
+  if (chosenFamily === 'data' && metrics.length === 0) {
+    candidates = ['spectrum_gauge', 'kinetic_beat'];
+  }
+  if (chosenFamily !== 'editorial' && chosenFamily !== 'visual_slot' && !candidates.includes('kinetic_beat')) {
+    candidates.push('kinetic_beat');
+  }
+
+  return {
+    family: chosenFamily,
+    candidates,
+    scores,
+  };
+}
+
+function classifyChunkFamilies(chunkScenes, localEvals, { density = 'full', prevFamily = null } = {}) {
+  const assignments = [];
+  let runningPrev = prevFamily;
+  for (const sc of chunkScenes) {
+    const ev = localEvals[sc.sceneIndex];
+    const cls = classifySceneFamily(sc, ev, { prevFamily: runningPrev, density });
+    assignments.push({ sceneIndex: sc.sceneIndex, ...cls });
+    runningPrev = cls.family;
+  }
+  return { assignments, lastFamily: runningPrev };
+}
+
 function evaluateSceneLocally(scene, availableLogos = [], { prevExcerpt = '', lang = 'en' } = {}) {
   const isTr = lang === 'tr';
   const text = normalizeEditorialText(scene.scriptExcerpt || '');
@@ -1323,6 +1811,59 @@ function evaluateSceneLocally(scene, availableLogos = [], { prevExcerpt = '', la
       aiReason: isTr ? 'Bildirim / fiş anı → Bildirim Yığını' : 'Notification / receipt beat → Social Toast selected',
       props: buildGroundedSocialToast(text),
     });
+  }
+
+  // 14b-14f) Phase 4A Channel-Core grounded candidates (strictly lexical-gated, NEVER chopping prose!)
+  if (/\b(claim|claims|promise|promises|myth|debunk|autopsy|unverified|fact.?check|iddia|gerçek mi|çürüt)\b/i.test(text)) {
+    candidates.push({
+      template: 'claim_autopsy',
+      score: 94 - humorPenalty,
+      metricKeys: [],
+      aiReason: isTr ? 'İddia sorgulama / test → İddia Otopsisi' : 'Claim verification beat → Claim Autopsy selected',
+      props: buildClaimAutopsyForSentence(text),
+    });
+  }
+  if (/\b(terms of service|fine print|clause|policy|contract|system log|error log|email|memo|official report|belge|sözleşme|madde)\b/i.test(text)) {
+    candidates.push({
+      template: 'document_forensics',
+      score: 93 - humorPenalty,
+      metricKeys: [],
+      aiReason: isTr ? 'Belge / log inceleme → Belge Adli İnceleme' : 'Document / log inspection → Document Forensics selected',
+      props: buildDocumentForensicsForSentence(text),
+    });
+  }
+  if (/\b(chatgpt|claude|gemini|prompt|prompted|chatbot|ai replied|ai said|asked ai|llm told|yapay zeka.*sor|prompt)\b/i.test(text)) {
+    candidates.push({
+      template: 'chat_thread',
+      score: 93 - humorPenalty,
+      metricKeys: [],
+      aiReason: isTr ? 'AI sohbet / prompt deneyi → Sohbet Akışı' : 'AI prompt exchange → Chat Thread selected',
+      props: buildChatThreadForSentence(text),
+    });
+  }
+  if (/\b(because|which led to|led to|triggered|caused|domino|chain reaction|resulted in|which forced|sonucunda|tetikledi|zincirleme)\b/i.test(text)) {
+    const cc = buildCausalChainForSentence(text);
+    if (cc) {
+      candidates.push({
+        template: 'causal_chain',
+        score: 91 - humorPenalty,
+        metricKeys: [],
+        aiReason: isTr ? 'Sebep-sonuç domino zinciri → Sebep-Sonuç Zinciri' : 'Cause-and-effect domino → Causal Chain selected',
+        props: cc,
+      });
+    }
+  }
+  if (/\b(option|options|choice|choose|decide|decision|either|fork|dead end|two paths|seçenek|karar|iki yol)\b/i.test(text)) {
+    const fp = buildForkPathForSentence(text);
+    if (fp) {
+      candidates.push({
+        template: 'fork_path',
+        score: 91 - humorPenalty,
+        metricKeys: [],
+        aiReason: isTr ? 'Karar çatallanması → Karar Yolu' : 'Decision fork beat → Fork Path selected',
+        props: fp,
+      });
+    }
   }
 
   // 15-18) Safe clean narrative cards (NEVER chop prose into fake charts/flows/code!)
@@ -1796,6 +2337,130 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
       value: truncateAtWordBoundary(t?.value || '', 20, { maxWords: 3 }),
       tone: ['neutral', 'positive', 'negative'].includes(String(t?.tone || '').toLowerCase()) ? String(t.tone).toLowerCase() : 'neutral',
     }));
+  } else if (template === 'claim_autopsy') {
+    const rawParts = Array.isArray(props.parts) ? props.parts.slice(0, 4) : [];
+    const cleanParts = rawParts
+      .map((pt) => ({
+        text: truncateAtWordBoundary(pt?.text || '', 50, { maxWords: 7 }),
+        verdict: ['holds', 'shaky', 'false', 'missing'].includes(String(pt?.verdict || '').toLowerCase())
+          ? String(pt.verdict).toLowerCase()
+          : 'shaky',
+        note: truncateAtWordBoundary(pt?.note || '', 34, { maxWords: 5 }),
+        at: String(pt?.at || '').trim().split(/\s+/)[0] || '',
+      }))
+      .filter((pt) => pt.text);
+    if (cleanParts.length < 2) {
+      template = 'kinetic_beat';
+      props = buildGroundedKineticBeat(cleanExcerpt);
+      overrideReason = 'Incomplete claim_autopsy -> switched to Kinetic Beat';
+    } else {
+      props.kicker = truncateAtWordBoundary(props.kicker || 'CLAIM AUTOPSY', 24, { maxWords: 3 });
+      props.claim = truncateAtWordBoundary(props.claim || cleanExcerpt, 96, { maxWords: 14 });
+      props.parts = cleanParts;
+      props.finalStamp = truncateAtWordBoundary(props.finalStamp || 'UNVERIFIED', 20, { maxWords: 2 }).toUpperCase();
+    }
+  } else if (template === 'document_forensics') {
+    const rawLines = Array.isArray(props.lines)
+      ? props.lines.map((l) => truncateAtWordBoundary(l, 72, { maxWords: 12 })).filter(Boolean).slice(0, 6)
+      : [];
+    if (rawLines.length < 2) {
+      template = 'callout_zoom';
+      props = buildCalloutZoomForSentence(cleanExcerpt);
+      overrideReason = 'Insufficient document_forensics lines -> switched to Callout Zoom';
+    } else {
+      props.docType = truncateAtWordBoundary(props.docType || 'DOCUMENT EXCERPT', 26, { maxWords: 3 }).toUpperCase();
+      props.title = truncateAtWordBoundary(props.title || props.docType, 44, { maxWords: 6 });
+      props.lines = rawLines;
+      const rawMarks = Array.isArray(props.marks) && props.marks.length > 0
+        ? props.marks.slice(0, 3)
+        : [{ lineIndex: 0, type: 'highlight', note: 'Key clause', at: '' }];
+      props.marks = rawMarks.map((m) => ({
+        lineIndex: Math.max(0, Math.min(rawLines.length - 1, Number(m?.lineIndex) || 0)),
+        type: ['highlight', 'circle', 'redact', 'strike'].includes(String(m?.type || '').toLowerCase())
+          ? String(m.type).toLowerCase()
+          : 'highlight',
+        note: truncateAtWordBoundary(m?.note || '', 40, { maxWords: 6 }),
+        at: String(m?.at || '').trim().split(/\s+/)[0] || '',
+      }));
+      props.stamp = props.stamp ? truncateAtWordBoundary(props.stamp, 18, { maxWords: 2 }).toUpperCase() : '';
+    }
+  } else if (template === 'chat_thread') {
+    const rawMsgs = Array.isArray(props.messages) ? props.messages.slice(0, 4) : [];
+    const cleanMsgs = rawMsgs
+      .map((m) => ({
+        role: String(m?.role || 'ai').toLowerCase() === 'user' ? 'user' : 'ai',
+        text: truncateAtWordBoundary(m?.text || '', 120, { maxWords: 18 }),
+        at: String(m?.at || '').trim().split(/\s+/)[0] || '',
+      }))
+      .filter((m) => m.text);
+    if (cleanMsgs.length < 2) {
+      template = 'quote_card';
+      props = buildGroundedQuoteCard(cleanExcerpt);
+      overrideReason = 'Insufficient chat_thread messages -> switched to Quote Card';
+    } else {
+      props.header = truncateAtWordBoundary(props.header || 'AI ASSISTANT', 24, { maxWords: 3 }).toUpperCase();
+      props.messages = cleanMsgs;
+      if (props.flag && typeof props.flag === 'object' && props.flag.note) {
+        props.flag = {
+          messageIndex: Math.max(0, Math.min(cleanMsgs.length - 1, Number(props.flag.messageIndex) || cleanMsgs.length - 1)),
+          phrase: truncateAtWordBoundary(props.flag.phrase || '', 30, { maxWords: 4 }),
+          note: truncateAtWordBoundary(props.flag.note || '', 40, { maxWords: 6 }),
+          tone: ['error', 'funny', 'insight'].includes(String(props.flag.tone || '').toLowerCase())
+            ? String(props.flag.tone).toLowerCase()
+            : 'error',
+        };
+      } else {
+        props.flag = null;
+      }
+    }
+  } else if (template === 'causal_chain') {
+    const rawEvents = Array.isArray(props.events) ? props.events.slice(0, 5) : [];
+    const cleanEvents = rawEvents
+      .map((ev, idx, arr) => ({
+        label: truncateAtWordBoundary(ev?.label || '', 30, { maxWords: 4 }),
+        kind: ['cause', 'step', 'twist', 'effect'].includes(String(ev?.kind || '').toLowerCase())
+          ? String(ev.kind).toLowerCase()
+          : idx === 0
+            ? 'cause'
+            : idx === arr.length - 1
+              ? 'effect'
+              : 'step',
+        icon: sanitizeIconName(ev?.icon || (idx === 0 ? 'zap' : idx === arr.length - 1 ? 'target' : 'layers'), 'layers'),
+        at: String(ev?.at || '').trim().split(/\s+/)[0] || '',
+      }))
+      .filter((ev) => ev.label);
+    if (cleanEvents.length < 3) {
+      template = 'kinetic_beat';
+      props = buildGroundedKineticBeat(cleanExcerpt);
+      overrideReason = 'Insufficient causal_chain events -> switched to Kinetic Beat';
+    } else {
+      props.kicker = truncateAtWordBoundary(props.kicker || 'CAUSAL CHAIN', 24, { maxWords: 3 });
+      props.title = truncateAtWordBoundary(props.title || '', 40, { maxWords: 5 });
+      props.events = cleanEvents;
+    }
+  } else if (template === 'fork_path') {
+    const rawBranches = Array.isArray(props.branches) ? props.branches.slice(0, 4) : [];
+    const cleanBranches = rawBranches
+      .map((br, idx, arr) => ({
+        label: truncateAtWordBoundary(br?.label || '', 38, { maxWords: 5 }),
+        fate: ['chosen', 'dead_end', 'risky'].includes(String(br?.fate || '').toLowerCase())
+          ? String(br.fate).toLowerCase()
+          : idx === arr.length - 1
+            ? 'chosen'
+            : 'dead_end',
+        note: truncateAtWordBoundary(br?.note || '', 42, { maxWords: 6 }),
+        icon: sanitizeIconName(br?.icon || (br?.fate === 'chosen' ? 'rocket' : br?.fate === 'dead_end' ? 'x' : 'alert'), 'compass'),
+        at: String(br?.at || '').trim().split(/\s+/)[0] || '',
+      }))
+      .filter((br) => br.label);
+    if (cleanBranches.length < 2) {
+      template = 'kinetic_beat';
+      props = buildGroundedKineticBeat(cleanExcerpt);
+      overrideReason = 'Insufficient fork_path branches -> switched to Kinetic Beat';
+    } else {
+      props.question = truncateAtWordBoundary(props.question || 'Which path works?', 52, { maxWords: 8 });
+      props.branches = cleanBranches;
+    }
   }
 
   if (props.accentStyle && !ALLOWED_ACCENT_STYLES.has(props.accentStyle)) delete props.accentStyle;
@@ -2245,6 +2910,7 @@ function safeParseGeminiJson(rawText) {
 
 function buildGeminiChunkPrompt({
   chunkScenes,
+  familyAssignments = [],
   videoSummary,
   previousLast3Templates,
   availableLogos,
@@ -2273,38 +2939,40 @@ function buildGeminiChunkPrompt({
     ? 'Her sahne için 1 kısa satırlık Türkçe "aiReason" yaz.'
     : 'Write a concise 1-line English "aiReason" for every scene.';
 
-  const payloadScenes = chunkScenes.map((s) => ({
-    sceneIndex: s.sceneIndex,
-    id: s.id,
-    startSec: s.startSec,
-    endSec: s.endSec,
-    text: normalizeEditorialText(s.scriptExcerpt || ''),
-  }));
+  const famByIndex = new Map(familyAssignments.map((a) => [a.sceneIndex, a]));
+  const candidatePool = new Set(['kinetic_beat', 'quote_card']);
 
-  return `You are a broadcast-grade YouTube documentary art director (Vox / Johnny Harris / MagnatesMedia).
+  const payloadScenes = chunkScenes.map((s) => {
+    const fam = famByIndex.get(s.sceneIndex);
+    const allowedForScene = fam?.candidates?.length ? fam.candidates : TEMPLATE_FAMILIES.editorial;
+    allowedForScene.forEach((t) => candidatePool.add(t));
+    if (safeDensity !== 'full') candidatePool.add('broll_placeholder');
+    return {
+      sceneIndex: s.sceneIndex,
+      id: s.id,
+      startSec: s.startSec,
+      endSec: s.endSec,
+      assignedFamily: fam?.family || 'editorial',
+      allowedTemplates: allowedForScene,
+      text: normalizeEditorialText(s.scriptExcerpt || ''),
+    };
+  });
+
+  // Stage-2 focused catalog: print ONLY the schemas + use_when + not_when for candidate templates in this chunk!
+  const catalogLines = Array.from(candidatePool)
+    .filter((tpl) => TEMPLATE_CATALOG[tpl])
+    .map((tpl, i) => {
+      const meta = TEMPLATE_CATALOG[tpl];
+      return `${i + 1}. "${tpl}" [${meta.family}]: USE WHEN: ${meta.use_when} NOT WHEN: ${meta.not_when} PROPS: ${meta.schema}`;
+    })
+    .join('\n');
+
+  return `You are a broadcast-grade YouTube documentary art director (Vox / Johnny Harris / Johnny-meets-forensics).
 Chunk ${chunkNumber}/${totalChunks}. Overall video topic summary: "${videoSummary}"
 Previous chunk's last 3 templates (DO NOT repeat these at the start of this chunk to preserve cooldown=3): ${JSON.stringify(previousLast3Templates)}
 
-AVAILABLE TEMPLATES (broll_placeholder + 18 Infographics):
-0. "broll_placeholder": props: {}
-1. "kinetic_beat": Clean typographic focus for narrative/commentary lines (NO numbers). props: { "kicker": "2-3 WORD CATEGORY", "text": "<punchy 5-12 word distilled statement>", "highlightWord": "<1-3 words from text>", "mood": "neutral"|"accent"|"warning", "icon": "<allowed Lucide icon or empty>" }
-2. "quote_card": Minimal editorial pull-quote card (for punchy opinions/rules). props: { "kicker": "CATEGORY", "quote": "<6-12 word clean statement>", "highlightWord": "<1-3 words>", "attribution": "", "icon": "" }
-3. "code_window": ONLY for real code, CLI, API, JSON, or bug lines — write 3-6 REALISTIC code/log lines (NEVER fake "const step1 = ..."). props: { "filename": "auto-director.js", "language": "js"|"bash"|"json"|"text", "codeLines": ["..."], "highlightLine": 2, "callout": "SHORT NOTE" }
-4. "browser_card": Web page / URL / social dashboard card. props: { "url": "x.com/handle", "badge": "LIVE", "title": "2-7 WORD HEADLINE", "body": "optional 1 short line", "metricPill": "10 Views • 0 Likes", "calloutStyle": "circle"|"underline"|"none", "icon": "globe" }
-5. "social_toast": 1-3 notification/receipt cards with Lucide icons. props: { "kicker": "UPDATES", "toasts": [{ "icon": "receipt", "app": "STRIPE", "title": "2-5 word title", "subtitle": "short", "value": "+$250", "tone": "positive"|"negative"|"neutral" }] }
-6. "rolling_counter": Single hero number. props: { "fromValue": 0, "toValue": <num>, "prefix": "$/€ or empty", "suffix": "%/x/K or empty", "decimals": 0, "topBadge": "2-3 WORD LABEL", "accentColor": "#E5A93C"|"#D93829", "icon": "<allowed Lucide icon or none>" } (If toValue === 0, fromValue MUST be 0!)
-7. "stat_grid": 2-4 mixed-unit metrics from THIS sentence. props: { "title": "2-4 WORD TITLE", "items": [{ "label": "FOLLOWERS", "value": 55, "prefix": "", "suffix": "", "decimals": 0, "highlight": false }] }
-8. "progress_meter": Current vs target budget/goal. props: { "title": "2-4 WORD TITLE", "current": 0, "target": 10000, "prefix": "$", "suffix": "", "subtitle": "SHORT NOTE" }
-9. "versus_split": ONLY for genuine X vs Y contrast. props: { "title": "2-4 WORD TITLE", "left": { "heading": "OLD WAY", "points": ["2-4 words"], "tone": "negative" }, "right": { "heading": "NEW WAY", "points": ["2-4 words"], "tone": "positive" } }
-10. "checklist_card": Rules/requirements list (2-4 short items). props: { "title": "2-4 WORD TITLE", "subtitle": "", "items": [{ "text": "2-4 words", "status": "check"|"cross" }] }
-11. "process_flow": ONLY when sentence describes >=3 genuine sequential steps. props: { "title": "2-4 WORD TITLE", "steps": [{ "label": "1-2 WORDS", "sublabel": "2-3 words", "highlight": false }] }
-12. "callout_zoom": Document/rule/evidence spotlight. props: { "sourceLabel": "CATEGORY", "highlightQuote": "<6-12 words>", "calloutNote": "DIFFERENT SHORT NOTE OR EMPTY" }
-13. "line_chart": ONLY when sentence has real numeric trend points (NEVER invent numbers). props: { "kicker": "TREND", "title": "2-4 WORD TITLE", "unit": "$", "points": [{ "label": "DAY 1", "value": 0 }], "highlightIndex": 2, "annotation": "PEAK" }
-14. "spectrum_gauge": ONLY for explicit risk/odds/difficulty/score. props: { "title": "RISK LEVEL", "leftLabel": "LOW", "rightLabel": "HIGH", "value": 75, "valueDisplay": "HIGH RISK", "zone": "low"|"mid"|"high" }
-15. "timeline_strip": Chronological years or challenge phases. props: { "kicker": "TIMELINE", "title": "2-4 WORD TITLE", "endVariant": "goal"|"danger"|"neutral", "steps": [{ "date": "2024", "label": "START", "detail": "2-3 words", "active": false }] }
-16. "brand_vs": ONLY when comparing >=2 real brands. props: { "title": "A VS B", "left": { "logo": "", "brand": "A", "color": "#D93829" }, "right": { "logo": "", "brand": "B", "color": "#E5A93C" } }
-17. "bar_chart": ONLY when >=2 comparable same-unit numbers exist (NEVER invent numbers!). Put REAL semantic names ("CURRENT", "GOAL", "BEFORE", "AFTER") in item.label — NEVER "USD" or "%"! props: { "kicker": "DATA", "title": "2-4 WORD TITLE", "unit": "$", "orientation": "vertical"|"horizontal", "items": [{ "label": "CURRENT", "value": 0, "highlight": false }, { "label": "GOAL", "value": 10000, "highlight": true }] }
-18. "headline_card": Editorial clipping card. props: { "source": "CATEGORY", "date": "", "badge": "DIFFERENT TAG", "headline": "<punchy 3-8 word visual summary>", "highlightText": "<1-3 words from headline>" }
+STAGE-2 CANDIDATE TEMPLATE CATALOG (follow each scene's assignedFamily & allowedTemplates strictly; respect NOT WHEN):
+${catalogLines}
 
 ALLOWED 46 LUCIDE ICON KEYS (NEVER use "car" or "car_alert"):
 ${JSON.stringify(ICON_NAMES)}
@@ -2312,13 +2980,15 @@ AVAILABLE LOGOS: ${JSON.stringify(availableLogos)}
 
 STRICT RULES:
 1. EXACT sceneIndex LOCK: Return ONE object for EVERY sceneIndex in SCENES below. Copy "sceneIndex" and "id" EXACTLY. NEVER shift or swap content between scenes!
-2. VISUAL HEADLINE RULE (NO SUBTITLE SLIDES): NEVER copy a 20+ word sentence verbatim onto a card. Distill each scene into a punchy 2-7 word visual headline/label (only kinetic_beat / quote_card / callout_zoom may carry up to 10-12 words). NEVER cut mid-word with "...".
-3. STRICT COOLDOWN = 3: Never repeat any template within 3 scenes (including across the boundary with previousChunkLast3Templates).
-4. STRICT GROUNDING: Never invent numbers, fake "const step1 =" code, or unrelated metrics. For plain prose without data/code/contrast, prefer kinetic_beat, quote_card, callout_zoom, or headline_card.
-5. DISTINCT METADATA: Never repeat the same string across source / badge / date / kicker. Never invent "2024" unless spoken (current year is ${curYear}).
-6. VISUAL DENSITY: ${densityInstruction}
-7. ${mascotInstruction}
-8. ${reasonLangInstruction}
+2. STAGE-2 FAMILY SELECTION: For each scene, pick the BEST template from its "allowedTemplates" array respecting "USE WHEN" and "NOT WHEN". If none of the structured templates fit without fabricating data, pick "kinetic_beat" or "quote_card".
+3. OPTIONAL WORD-LOCKED CUES ("at"): For claim_autopsy.parts, document_forensics.marks, chat_thread.messages, causal_chain.events, and fork_path.branches, set "at" to a single exact keyword spoken in that scene's text (e.g. "weekend") so animation fires 80ms before that spoken word.
+4. VISUAL HEADLINE RULE (NO SUBTITLE SLIDES): NEVER copy a 20+ word sentence verbatim onto a card. Distill into crisp 2-7 word labels (only kinetic_beat / quote_card / callout_zoom / claim_autopsy.claim may be 6-12 words). NEVER cut mid-word with "...".
+5. STRICT COOLDOWN = 3: Never repeat any template within 3 scenes (including across the boundary with previousChunkLast3Templates).
+6. STRICT GROUNDING: Never invent numbers, fake "const step1 =" code, or unrelated metrics.
+7. DISTINCT METADATA: Never repeat the same string across source / badge / date / kicker. Never invent "2024" unless spoken (current year is ${curYear}).
+8. VISUAL DENSITY: ${densityInstruction}
+9. ${mascotInstruction}
+10. ${reasonLangInstruction}
 
 SCENES:
 ${JSON.stringify(payloadScenes, null, 2)}
@@ -2450,6 +3120,7 @@ async function runGeminiAutoDirector(
   const caller = _mockChunkCaller || ((prompt) => callGeminiForChunk(prompt, apiKey));
   const finalByIndex = new Map();
   let last3Templates = [];
+  let lastFamily = null;
   let usedModel = 'gemini-flash';
   let succeededChunks = 0;
   let retryCount = 0;
@@ -2464,8 +3135,13 @@ async function runGeminiAutoDirector(
       );
     }
 
+    // Stage 1: Fast deterministic 6-family classification with soft consecutive-family diversity
+    const stage1 = classifyChunkFamilies(chunk, localEvals, { density: safeDensity, prevFamily: lastFamily });
+    lastFamily = stage1.lastFamily;
+
     const prompt = buildGeminiChunkPrompt({
       chunkScenes: chunk,
+      familyAssignments: stage1.assignments,
       videoSummary,
       previousLast3Templates: last3Templates,
       availableLogos,
@@ -2477,7 +3153,12 @@ async function runGeminiAutoDirector(
     });
 
     try {
-      const res = await caller(prompt, { chunkIndex: cIdx, chunkScenes: chunk, isRetry: false });
+      const res = await caller(prompt, {
+        chunkIndex: cIdx,
+        chunkScenes: chunk,
+        familyAssignments: stage1.assignments,
+        isRetry: false,
+      });
       usedModel = res.model || usedModel;
       succeededChunks++;
 
@@ -2490,6 +3171,7 @@ async function runGeminiAutoDirector(
         try {
           const retryPrompt = buildGeminiChunkPrompt({
             chunkScenes: missingScenes,
+            familyAssignments: stage1.assignments,
             videoSummary,
             previousLast3Templates: last3Templates,
             availableLogos,
@@ -2499,7 +3181,12 @@ async function runGeminiAutoDirector(
             chunkNumber: cIdx + 1,
             totalChunks: chunks.length,
           });
-          const retryRes = await caller(retryPrompt, { chunkIndex: cIdx, chunkScenes: missingScenes, isRetry: true });
+          const retryRes = await caller(retryPrompt, {
+            chunkIndex: cIdx,
+            chunkScenes: missingScenes,
+            familyAssignments: stage1.assignments,
+            isRetry: true,
+          });
           const retryMapped = mapAndValidateChunkResponse(retryRes.scenes, missingScenes, indexedScenes, localEvals);
           for (const [k, v] of retryMapped.matchedMap.entries()) finalByIndex.set(k, v);
         } catch {

@@ -2916,6 +2916,26 @@
               <span class="cf-tpl-icon">🔔</span>
               <span>Bildirim Yığını</span>
             </button>
+            <button class="cf-tpl-btn" type="button" data-template="claim_autopsy">
+              <span class="cf-tpl-icon">🔬</span>
+              <span>İddia Otopsisi</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="document_forensics">
+              <span class="cf-tpl-icon">📄</span>
+              <span>Belge İnceleme</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="chat_thread">
+              <span class="cf-tpl-icon">🤖</span>
+              <span>AI Sohbet</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="causal_chain">
+              <span class="cf-tpl-icon">⛓️</span>
+              <span>Domino Zinciri</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="fork_path">
+              <span class="cf-tpl-icon">🔀</span>
+              <span>Karar Çatalı</span>
+            </button>
           </div>
 
           <!-- Dinamik Şablon Form Alanları -->
@@ -4516,6 +4536,11 @@
         code_window: L('Code Window', 'Kod Penceresi'),
         browser_card: L('Browser Card', 'Tarayıcı Kartı'),
         social_toast: L('Social Toast', 'Bildirim Yığını'),
+        claim_autopsy: L('Claim Autopsy', 'İddia Otopsisi'),
+        document_forensics: L('Doc Forensics', 'Belge İnceleme'),
+        chat_thread: L('AI Chat Thread', 'AI Sohbet'),
+        causal_chain: L('Causal Chain', 'Domino Zinciri'),
+        fork_path: L('Fork Path', 'Karar Çatalı'),
       };
       return labels[tpl] || tpl;
     }
@@ -5598,6 +5623,170 @@ console.log("Ready:", plan.scenes.length);</textarea>
             </div>
           </div>
         `;
+        return;
+      }
+
+      if (template === 'claim_autopsy') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCaKicker">${L('Kicker', 'Üst Etiket')}</label>
+              <input id="cfCaKicker" type="text" value="CLAIM AUTOPSY" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCaStamp">${L('Final Stamp', 'Final Damga')}</label>
+              <input id="cfCaStamp" type="text" value="UNVERIFIED" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCaTheme">${L('Theme', 'Tema')}</label>
+              <select id="cfCaTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfCaClaim">${L('Main Claim (max 14 words)', 'Ana İddia (maks 14 kelime)')}</label>
+            <input id="cfCaClaim" type="text" value="AI agents can replace an entire film studio in one weekend." />
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfCaParts">${L('Parts (one per line: text | holds/shaky/false/missing | note | atWord)', 'Parçalar (her satır: metin | holds/shaky/false/missing | not | atKelime)')}</label>
+            <textarea id="cfCaParts" rows="3" style="font-size:12px;">Fast draft generation | holds | Works well | agents
+Studio-grade accuracy | false | Breaks under scrutiny | studio
+Zero manual editing | missing | Still needs review | weekend</textarea>
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'document_forensics') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfDfType">${L('Doc Type', 'Belge Türü')}</label>
+              <input id="cfDfType" type="text" value="TERMS OF SERVICE" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfDfTitle">${L('Title', 'Başlık')}</label>
+              <input id="cfDfTitle" type="text" value="Section 4.2 Usage Clause" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfDfStamp">${L('Stamp (Optional)', 'Damga (Opsiyonel)')}</label>
+              <input id="cfDfStamp" type="text" value="FLAGGED" />
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfDfLines">${L('Document Lines (3-6 lines)', 'Belge Satırları (3-6 satır)')}</label>
+            <textarea id="cfDfLines" rows="4" style="font-size:12px;">Clause 4.1: Standard free usage covers personal drafts.
+Clause 4.2: Commercial rights revoke automatically on export.
+Clause 4.3: Hidden platform fee applies after 1,000 views.</textarea>
+          </div>
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfDfMarkLine">${L('Mark Line # (0-based)', 'İşaret Satır # (0-tabanlı)')}</label>
+              <input id="cfDfMarkLine" type="number" min="0" max="5" value="1" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfDfMarkType">${L('Mark Style', 'İşaret Stili')}</label>
+              <select id="cfDfMarkType" class="form-select">
+                <option value="highlight" selected>highlight</option>
+                <option value="circle">circle</option>
+                <option value="redact">redact</option>
+                <option value="strike">strike</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfDfMarkNote">${L('Margin Note', 'Kenar Notu')}</label>
+              <input id="cfDfMarkNote" type="text" value="Hidden catch in fine print" />
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'chat_thread') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCtHeader">${L('Chat Header', 'Sohbet Başlığı')}</label>
+              <input id="cfCtHeader" type="text" value="AI DIRECTOR" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCtTheme">${L('Theme', 'Tema')}</label>
+              <select id="cfCtTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfCtMsgs">${L('Messages (one per line: user/ai | text | atWord)', 'Mesajlar (her satır: user/ai | metin | atKelime)')}</label>
+            <textarea id="cfCtMsgs" rows="3" style="font-size:12px;">user | Did we actually verify these revenue numbers? | verify
+ai | Yes, revenues tripled in Q4 2024 according to internal files. | tripled</textarea>
+          </div>
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCtFlagPhrase">${L('Flagged Phrase', 'İşaretli İfade')}</label>
+              <input id="cfCtFlagPhrase" type="text" value="tripled in Q4 2024" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCtFlagNote">${L('Flag Note', 'Uyarı Notu')}</label>
+              <input id="cfCtFlagNote" type="text" value="Hallucinated metric" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCtFlagTone">${L('Tone', 'Ton')}</label>
+              <select id="cfCtFlagTone" class="form-select">
+                <option value="error" selected>error</option>
+                <option value="funny">funny</option>
+                <option value="insight">insight</option>
+              </select>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'causal_chain') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCcKicker">${L('Kicker', 'Üst Etiket')}</label>
+              <input id="cfCcKicker" type="text" value="DOMINO EFFECT" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCcTitle">${L('Title', 'Başlık')}</label>
+              <input id="cfCcTitle" type="text" value="HOW ONE BUG BROKE THE TIMELINE" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCcTheme">${L('Theme', 'Tema')}</label>
+              <select id="cfCcTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfCcEvents">${L('Events (3-5 lines: label | cause/step/twist/effect | icon | atWord)', 'Halkalar (3-5 satır: etiket | cause/step/twist/effect | ikon | atKelime)')}</label>
+            <textarea id="cfCcEvents" rows="4" style="font-size:12px;">Token Limit Hit | cause | zap | token
+JSON Truncated | step | bug | json
+Index Shifted | twist | alert | shifted
+Wrong Charts Shown | effect | target | charts</textarea>
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'fork_path') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfFpQuestion">${L('Decision Question', 'Karar Sorusu')}</label>
+              <input id="cfFpQuestion" type="text" value="How do we fund the project?" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfFpTheme">${L('Theme', 'Tema')}</label>
+              <select id="cfFpTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfFpBranches">${L('Branches (2-4 lines: label | chosen/dead_end/risky | note | icon | atWord)', 'Dallar (2-4 satır: etiket | chosen/dead_end/risky | not | ikon | atKelime)')}</label>
+            <textarea id="cfFpBranches" rows="3" style="font-size:12px;">Bank Loan | dead_end | Instant debt trap | lock | loan
+Beg Sponsors | dead_end | 55 followers ignored | x | sponsors
+Build Public Tools | chosen | 100% transparent fund | rocket | tools</textarea>
+          </div>
+        `;
+        return;
       }
     }
 
@@ -5909,6 +6098,120 @@ console.log("Ready:", plan.scenes.length);</textarea>
           kicker: document.getElementById('cfStKicker')?.value.trim() || '',
           toasts,
           theme: document.getElementById('cfStTheme')?.value || 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'claim_autopsy') {
+        const parts = String(document.getElementById('cfCaParts')?.value || '')
+          .split(/\r?\n/)
+          .map((ln) => ln.split('|').map((x) => x.trim()))
+          .filter((c) => c[0])
+          .slice(0, 4)
+          .map((c) => ({
+            text: c[0],
+            verdict: ['holds', 'shaky', 'false', 'missing'].includes((c[1] || '').toLowerCase()) ? c[1].toLowerCase() : 'shaky',
+            note: c[2] || '',
+            at: c[3] || '',
+          }));
+        return {
+          ...sharedArt,
+          kicker: document.getElementById('cfCaKicker')?.value.trim() || 'CLAIM AUTOPSY',
+          claim: document.getElementById('cfCaClaim')?.value.trim() || 'Claim under test.',
+          parts: parts.length >= 2 ? parts : [{ text: 'Premise', verdict: 'shaky', note: '' }, { text: 'Evidence', verdict: 'missing', note: '' }],
+          finalStamp: document.getElementById('cfCaStamp')?.value.trim() || 'UNVERIFIED',
+          theme: document.getElementById('cfCaTheme')?.value || 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'document_forensics') {
+        const lines = String(document.getElementById('cfDfLines')?.value || '')
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .slice(0, 6);
+        return {
+          ...sharedArt,
+          docType: document.getElementById('cfDfType')?.value.trim() || 'DOCUMENT',
+          title: document.getElementById('cfDfTitle')?.value.trim() || 'Record',
+          lines: lines.length >= 2 ? lines : ['Line 1', 'Line 2'],
+          marks: [
+            {
+              lineIndex: Number(document.getElementById('cfDfMarkLine')?.value) || 0,
+              type: document.getElementById('cfDfMarkType')?.value || 'highlight',
+              note: document.getElementById('cfDfMarkNote')?.value.trim() || '',
+              at: '',
+            },
+          ],
+          stamp: document.getElementById('cfDfStamp')?.value.trim() || '',
+          theme: 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'chat_thread') {
+        const messages = String(document.getElementById('cfCtMsgs')?.value || '')
+          .split(/\r?\n/)
+          .map((ln) => ln.split('|').map((x) => x.trim()))
+          .filter((c) => c[1])
+          .slice(0, 4)
+          .map((c) => ({
+            role: (c[0] || '').toLowerCase() === 'user' ? 'user' : 'ai',
+            text: c[1],
+            at: c[2] || '',
+          }));
+        const phrase = document.getElementById('cfCtFlagPhrase')?.value.trim() || '';
+        const note = document.getElementById('cfCtFlagNote')?.value.trim() || '';
+        return {
+          ...sharedArt,
+          header: document.getElementById('cfCtHeader')?.value.trim() || 'AI ASSISTANT',
+          messages: messages.length >= 2 ? messages : [{ role: 'user', text: 'Question?' }, { role: 'ai', text: 'Answer.' }],
+          flag: note ? { messageIndex: Math.max(0, messages.length - 1), phrase, note, tone: document.getElementById('cfCtFlagTone')?.value || 'error' } : null,
+          theme: document.getElementById('cfCtTheme')?.value || 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'causal_chain') {
+        const events = String(document.getElementById('cfCcEvents')?.value || '')
+          .split(/\r?\n/)
+          .map((ln) => ln.split('|').map((x) => x.trim()))
+          .filter((c) => c[0])
+          .slice(0, 5)
+          .map((c, idx, arr) => ({
+            label: c[0],
+            kind: ['cause', 'step', 'twist', 'effect'].includes((c[1] || '').toLowerCase())
+              ? c[1].toLowerCase()
+              : idx === 0 ? 'cause' : idx === arr.length - 1 ? 'effect' : 'step',
+            icon: c[2] || 'layers',
+            at: c[3] || '',
+          }));
+        return {
+          ...sharedArt,
+          kicker: document.getElementById('cfCcKicker')?.value.trim() || 'CAUSAL CHAIN',
+          title: document.getElementById('cfCcTitle')?.value.trim() || '',
+          events: events.length >= 3 ? events : [{ label: 'Cause', kind: 'cause', icon: 'zap' }, { label: 'Twist', kind: 'twist', icon: 'alert' }, { label: 'Effect', kind: 'effect', icon: 'target' }],
+          theme: document.getElementById('cfCcTheme')?.value || 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'fork_path') {
+        const branches = String(document.getElementById('cfFpBranches')?.value || '')
+          .split(/\r?\n/)
+          .map((ln) => ln.split('|').map((x) => x.trim()))
+          .filter((c) => c[0])
+          .slice(0, 4)
+          .map((c, idx, arr) => ({
+            label: c[0],
+            fate: ['chosen', 'dead_end', 'risky'].includes((c[1] || '').toLowerCase())
+              ? c[1].toLowerCase()
+              : idx === arr.length - 1 ? 'chosen' : 'dead_end',
+            note: c[2] || '',
+            icon: c[3] || 'compass',
+            at: c[4] || '',
+          }));
+        return {
+          ...sharedArt,
+          question: document.getElementById('cfFpQuestion')?.value.trim() || 'Which path?',
+          branches: branches.length >= 2 ? branches : [{ label: 'Option A', fate: 'dead_end', note: '', icon: 'x' }, { label: 'Option B', fate: 'chosen', note: '', icon: 'rocket' }],
+          theme: document.getElementById('cfFpTheme')?.value || 'dark_slate',
         };
       }
 
@@ -6575,6 +6878,11 @@ console.log("Ready:", plan.scenes.length);</textarea>
         { id: 'code_window', label: L('💻 Code Window (code_window)', '💻 Kod Penceresi (code_window)') },
         { id: 'browser_card', label: L('🌐 Browser Card (browser_card)', '🌐 Tarayıcı Kartı (browser_card)') },
         { id: 'social_toast', label: L('🔔 Social Toast (social_toast)', '🔔 Bildirim Yığını (social_toast)') },
+        { id: 'claim_autopsy', label: L('🔬 Claim Autopsy (claim_autopsy)', '🔬 İddia Otopsisi (claim_autopsy)') },
+        { id: 'document_forensics', label: L('📄 Doc Forensics (document_forensics)', '📄 Belge İnceleme (document_forensics)') },
+        { id: 'chat_thread', label: L('🤖 AI Chat Thread (chat_thread)', '🤖 AI Sohbet (chat_thread)') },
+        { id: 'causal_chain', label: L('⛓️ Causal Chain (causal_chain)', '⛓️ Domino Zinciri (causal_chain)') },
+        { id: 'fork_path', label: L('🔀 Fork Path (fork_path)', '🔀 Karar Çatalı (fork_path)') },
       ];
     }
 
@@ -6893,6 +7201,75 @@ console.log("Ready:", plan.scenes.length);</textarea>
               value: '+1',
               tone: 'neutral',
             },
+          ],
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'claim_autopsy') {
+        return {
+          kicker: 'CLAIM AUTOPSY',
+          claim: String(excerpt || 'Bold claim under inspection.').trim().slice(0, 90),
+          parts: [
+            { text: 'Headline promise', verdict: 'shaky', note: 'Needs context', at: '' },
+            { text: 'Verified proof', verdict: 'missing', note: 'No source', at: '' },
+          ],
+          finalStamp: 'UNVERIFIED',
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'document_forensics') {
+        return {
+          docType: 'DOCUMENT EXCERPT',
+          title: 'Internal Record',
+          lines: [
+            'Section 4.1: Standard clause applies by default.',
+            String(excerpt || 'Key line flagged for review.').trim().slice(0, 70),
+            'Section 4.3: Manual audit required.',
+          ],
+          marks: [{ lineIndex: 1, type: 'highlight', note: 'Key clause', at: '' }],
+          stamp: '',
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'chat_thread') {
+        return {
+          header: 'AI ASSISTANT',
+          messages: [
+            { role: 'user', text: 'Verify the exact facts behind this.', at: '' },
+            { role: 'ai', text: String(excerpt || 'Here is an unverified answer.').trim().slice(0, 100), at: '' },
+          ],
+          flag: { messageIndex: 1, phrase: '', note: 'Check source', tone: 'error' },
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'causal_chain') {
+        return {
+          kicker: 'CAUSAL CHAIN',
+          title: 'DOMINO EFFECT',
+          events: [
+            { label: 'Trigger Event', kind: 'cause', icon: 'zap', at: '' },
+            { label: 'Unexpected Twist', kind: 'twist', icon: 'alert', at: '' },
+            { label: 'Final Result', kind: 'effect', icon: 'target', at: '' },
+          ],
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'fork_path') {
+        return {
+          question: 'Which path actually works?',
+          branches: [
+            { label: 'Old Way', fate: 'dead_end', note: 'Dead end', icon: 'x', at: '' },
+            { label: 'New Way', fate: 'chosen', note: 'Chosen path', icon: 'rocket', at: '' },
           ],
           theme: 'dark_slate',
           cameraMove: 'zoom_in',
@@ -7561,6 +7938,172 @@ console.log("Ready:", plan.scenes.length);</textarea>
               <div><label>${L('Theme', 'Tema')}</label><select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select></div>
             </div>
             <div class="cf-node-list">${rowsHtml}</div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'claim_autopsy') {
+        const parts = Array.isArray(p.parts) && p.parts.length >= 2 ? p.parts : [{ text: '', verdict: 'shaky', note: '', at: '' }, { text: '', verdict: 'missing', note: '', at: '' }];
+        const rowsHtml = parts
+          .map(
+            (pt, pi) => `
+              <div class="cf-node-row" style="grid-template-columns:1.5fr 0.9fr 1.1fr 0.7fr;">
+                <input type="text" data-bt-part="${pi}" data-bt-pk="text" value="${escapeHtml(pt.text || '')}" placeholder="${L('Part text', 'Parça')}" />
+                <select class="form-select" data-bt-part="${pi}" data-bt-pk="verdict">
+                  <option value="holds" ${pt.verdict === 'holds' ? 'selected' : ''}>holds</option>
+                  <option value="shaky" ${(pt.verdict || 'shaky') === 'shaky' ? 'selected' : ''}>shaky</option>
+                  <option value="false" ${pt.verdict === 'false' ? 'selected' : ''}>false</option>
+                  <option value="missing" ${pt.verdict === 'missing' ? 'selected' : ''}>missing</option>
+                </select>
+                <input type="text" data-bt-part="${pi}" data-bt-pk="note" value="${escapeHtml(pt.note || '')}" placeholder="${L('Note', 'Not')}" />
+                <input type="text" data-bt-part="${pi}" data-bt-pk="at" value="${escapeHtml(pt.at || '')}" placeholder="at:word" />
+              </div>`
+          )
+          .join('');
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div><label>${L('Kicker', 'Üst Etiket')}</label><input type="text" data-bt-field="kicker" value="${escapeHtml(p.kicker || '')}" /></div>
+              <div><label>${L('Final Stamp', 'Final Damga')}</label><input type="text" data-bt-field="finalStamp" value="${escapeHtml(p.finalStamp || '')}" /></div>
+              <div><label>${L('Theme', 'Tema')}</label><select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select></div>
+            </div>
+            <div><label>${L('Claim', 'Ana İddia')}</label><input type="text" data-bt-field="claim" value="${escapeHtml(p.claim || '')}" /></div>
+            <div class="cf-node-list">${rowsHtml}</div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'document_forensics') {
+        const linesText = Array.isArray(p.lines) ? p.lines.join('\n') : '';
+        const marks = Array.isArray(p.marks) && p.marks.length > 0 ? p.marks : [{ lineIndex: 0, type: 'highlight', note: '', at: '' }];
+        const marksHtml = marks
+          .map(
+            (m, mi) => `
+              <div class="cf-node-row" style="grid-template-columns:0.6fr 0.9fr 1.5fr 0.8fr;">
+                <input type="number" min="0" max="5" data-bt-mark="${mi}" data-bt-mk="lineIndex" value="${escapeHtml(m.lineIndex ?? 0)}" />
+                <select class="form-select" data-bt-mark="${mi}" data-bt-mk="type">
+                  <option value="highlight" ${(m.type || 'highlight') === 'highlight' ? 'selected' : ''}>highlight</option>
+                  <option value="circle" ${m.type === 'circle' ? 'selected' : ''}>circle</option>
+                  <option value="redact" ${m.type === 'redact' ? 'selected' : ''}>redact</option>
+                  <option value="strike" ${m.type === 'strike' ? 'selected' : ''}>strike</option>
+                </select>
+                <input type="text" data-bt-mark="${mi}" data-bt-mk="note" value="${escapeHtml(m.note || '')}" placeholder="${L('Note', 'Not')}" />
+                <input type="text" data-bt-mark="${mi}" data-bt-mk="at" value="${escapeHtml(m.at || '')}" placeholder="at:word" />
+              </div>`
+          )
+          .join('');
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div><label>${L('Doc Type', 'Belge Türü')}</label><input type="text" data-bt-field="docType" value="${escapeHtml(p.docType || '')}" /></div>
+              <div><label>${L('Title', 'Başlık')}</label><input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" /></div>
+              <div><label>${L('Stamp', 'Damga')}</label><input type="text" data-bt-field="stamp" value="${escapeHtml(p.stamp || '')}" /></div>
+            </div>
+            <div><label>${L('Lines (one per line)', 'Satırlar (satır satır)')}</label><textarea rows="3" data-bt-field="lines" style="font-size:12px;">${escapeHtml(linesText)}</textarea></div>
+            <div class="cf-node-list">${marksHtml}</div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'chat_thread') {
+        const msgs = Array.isArray(p.messages) && p.messages.length >= 2 ? p.messages : [{ role: 'user', text: '', at: '' }, { role: 'ai', text: '', at: '' }];
+        const fl = p.flag && typeof p.flag === 'object' ? p.flag : { messageIndex: msgs.length - 1, phrase: '', note: '', tone: 'error' };
+        const msgsHtml = msgs
+          .map(
+            (m, mi) => `
+              <div class="cf-node-row" style="grid-template-columns:0.7fr 2fr 0.7fr;">
+                <select class="form-select" data-bt-msg="${mi}" data-bt-mgk="role">
+                  <option value="user" ${m.role === 'user' ? 'selected' : ''}>user</option>
+                  <option value="ai" ${m.role !== 'user' ? 'selected' : ''}>ai</option>
+                </select>
+                <input type="text" data-bt-msg="${mi}" data-bt-mgk="text" value="${escapeHtml(m.text || '')}" placeholder="${L('Message', 'Mesaj')}" />
+                <input type="text" data-bt-msg="${mi}" data-bt-mgk="at" value="${escapeHtml(m.at || '')}" placeholder="at:word" />
+              </div>`
+          )
+          .join('');
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-2">
+              <div><label>${L('Header', 'Başlık')}</label><input type="text" data-bt-field="header" value="${escapeHtml(p.header || '')}" /></div>
+              <div><label>${L('Theme', 'Tema')}</label><select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select></div>
+            </div>
+            <div class="cf-node-list">${msgsHtml}</div>
+            <div class="bt-mini-grid-3">
+              <div><label>${L('Flag Phrase', 'İşaretli İfade')}</label><input type="text" data-bt-flag="phrase" value="${escapeHtml(fl.phrase || '')}" /></div>
+              <div><label>${L('Flag Note', 'Uyarı Notu')}</label><input type="text" data-bt-flag="note" value="${escapeHtml(fl.note || '')}" /></div>
+              <div>
+                <label>${L('Flag Tone', 'Ton')}</label>
+                <select class="form-select" data-bt-flag="tone">
+                  <option value="error" ${(fl.tone || 'error') === 'error' ? 'selected' : ''}>error</option>
+                  <option value="funny" ${fl.tone === 'funny' ? 'selected' : ''}>funny</option>
+                  <option value="insight" ${fl.tone === 'insight' ? 'selected' : ''}>insight</option>
+                </select>
+              </div>
+            </div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'causal_chain') {
+        const events = Array.isArray(p.events) && p.events.length >= 3 ? p.events : [{ label: '', kind: 'cause', icon: 'zap', at: '' }, { label: '', kind: 'twist', icon: 'alert', at: '' }, { label: '', kind: 'effect', icon: 'target', at: '' }];
+        const evHtml = events
+          .map(
+            (ev, ei) => `
+              <div class="cf-node-row" style="grid-template-columns:1.5fr 0.9fr 0.9fr 0.7fr;">
+                <input type="text" data-bt-ev="${ei}" data-bt-ek="label" value="${escapeHtml(ev.label || '')}" placeholder="${L('Label', 'Etiket')}" />
+                <select class="form-select" data-bt-ev="${ei}" data-bt-ek="kind">
+                  <option value="cause" ${ev.kind === 'cause' ? 'selected' : ''}>cause</option>
+                  <option value="step" ${(ev.kind || 'step') === 'step' ? 'selected' : ''}>step</option>
+                  <option value="twist" ${ev.kind === 'twist' ? 'selected' : ''}>twist</option>
+                  <option value="effect" ${ev.kind === 'effect' ? 'selected' : ''}>effect</option>
+                </select>
+                <select class="form-select" data-bt-ev="${ei}" data-bt-ek="icon">${buildLucideIconOptionsHtml(ev.icon || 'layers')}</select>
+                <input type="text" data-bt-ev="${ei}" data-bt-ek="at" value="${escapeHtml(ev.at || '')}" placeholder="at:word" />
+              </div>`
+          )
+          .join('');
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div><label>${L('Kicker', 'Üst Etiket')}</label><input type="text" data-bt-field="kicker" value="${escapeHtml(p.kicker || '')}" /></div>
+              <div><label>${L('Title', 'Başlık')}</label><input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" /></div>
+              <div><label>${L('Theme', 'Tema')}</label><select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select></div>
+            </div>
+            <div class="cf-node-list">${evHtml}</div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'fork_path') {
+        const branches = Array.isArray(p.branches) && p.branches.length >= 2 ? p.branches : [{ label: '', fate: 'dead_end', note: '', icon: 'x', at: '' }, { label: '', fate: 'chosen', note: '', icon: 'rocket', at: '' }];
+        const brHtml = branches
+          .map(
+            (br, bi) => `
+              <div class="cf-node-row" style="grid-template-columns:1.3fr 0.9fr 1.1fr 0.8fr 0.7fr;">
+                <input type="text" data-bt-br="${bi}" data-bt-brk="label" value="${escapeHtml(br.label || '')}" placeholder="${L('Branch', 'Dal')}" />
+                <select class="form-select" data-bt-br="${bi}" data-bt-brk="fate">
+                  <option value="chosen" ${br.fate === 'chosen' ? 'selected' : ''}>chosen</option>
+                  <option value="dead_end" ${(br.fate || 'dead_end') === 'dead_end' ? 'selected' : ''}>dead_end</option>
+                  <option value="risky" ${br.fate === 'risky' ? 'selected' : ''}>risky</option>
+                </select>
+                <input type="text" data-bt-br="${bi}" data-bt-brk="note" value="${escapeHtml(br.note || '')}" placeholder="${L('Note', 'Not')}" />
+                <select class="form-select" data-bt-br="${bi}" data-bt-brk="icon">${buildLucideIconOptionsHtml(br.icon || 'compass')}</select>
+                <input type="text" data-bt-br="${bi}" data-bt-brk="at" value="${escapeHtml(br.at || '')}" placeholder="at:word" />
+              </div>`
+          )
+          .join('');
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-2">
+              <div><label>${L('Decision Question', 'Karar Sorusu')}</label><input type="text" data-bt-field="question" value="${escapeHtml(p.question || '')}" /></div>
+              <div><label>${L('Theme', 'Tema')}</label><select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select></div>
+            </div>
+            <div class="cf-node-list">${brHtml}</div>
             ${renderBtSharedArtBarHtml(p)}
           </div>
         `;
@@ -8373,6 +8916,12 @@ console.log("Ready:", plan.scenes.length);</textarea>
             .split(/\r?\n/)
             .filter((l) => l.trim().length > 0)
             .slice(0, 8);
+        } else if (key === 'lines') {
+          sc.props.lines = String(el.value || '')
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .slice(0, 6);
         } else if (key === 'decimals') {
           sc.props.decimals = el.value === '' ? 0 : Math.max(0, Math.min(4, Math.floor(Number(el.value) || 0)));
         } else if (key === 'roughType') {
@@ -8471,6 +9020,67 @@ console.log("Ready:", plan.scenes.length);</textarea>
         if (!Array.isArray(sc.props.toasts)) sc.props.toasts = [];
         if (!sc.props.toasts[ti]) sc.props.toasts[ti] = { icon: 'bell', app: 'ALERT', title: '', subtitle: '', value: '', tone: 'neutral' };
         sc.props.toasts[ti][tk] = el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+
+      if (el.dataset.btPart !== undefined) {
+        const pi = Number(el.dataset.btPart);
+        const pk = el.dataset.btPk;
+        if (!Array.isArray(sc.props.parts)) sc.props.parts = [];
+        if (!sc.props.parts[pi]) sc.props.parts[pi] = { text: '', verdict: 'shaky', note: '', at: '' };
+        sc.props.parts[pi][pk] = el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+
+      if (el.dataset.btMark !== undefined) {
+        const mi = Number(el.dataset.btMark);
+        const mk = el.dataset.btMk;
+        if (!Array.isArray(sc.props.marks)) sc.props.marks = [];
+        if (!sc.props.marks[mi]) sc.props.marks[mi] = { lineIndex: 0, type: 'highlight', note: '', at: '' };
+        sc.props.marks[mi][mk] = mk === 'lineIndex' ? Number(el.value) || 0 : el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+
+      if (el.dataset.btMsg !== undefined) {
+        const mi = Number(el.dataset.btMsg);
+        const mgk = el.dataset.btMgk;
+        if (!Array.isArray(sc.props.messages)) sc.props.messages = [];
+        if (!sc.props.messages[mi]) sc.props.messages[mi] = { role: 'ai', text: '', at: '' };
+        sc.props.messages[mi][mgk] = el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+
+      if (el.dataset.btFlag) {
+        const fk = el.dataset.btFlag;
+        const msgCount = Array.isArray(sc.props.messages) ? sc.props.messages.length : 2;
+        sc.props.flag = sc.props.flag && typeof sc.props.flag === 'object'
+          ? { ...sc.props.flag }
+          : { messageIndex: Math.max(0, msgCount - 1), phrase: '', note: '', tone: 'error' };
+        sc.props.flag[fk] = el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+
+      if (el.dataset.btEv !== undefined) {
+        const ei = Number(el.dataset.btEv);
+        const ek = el.dataset.btEk;
+        if (!Array.isArray(sc.props.events)) sc.props.events = [];
+        if (!sc.props.events[ei]) sc.props.events[ei] = { label: '', kind: 'step', icon: 'layers', at: '' };
+        sc.props.events[ei][ek] = el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+
+      if (el.dataset.btBr !== undefined) {
+        const bi = Number(el.dataset.btBr);
+        const brk = el.dataset.btBrk;
+        if (!Array.isArray(sc.props.branches)) sc.props.branches = [];
+        if (!sc.props.branches[bi]) sc.props.branches[bi] = { label: '', fate: 'dead_end', note: '', icon: 'compass', at: '' };
+        sc.props.branches[bi][brk] = el.value;
         scheduleBtScenesSave();
         return;
       }

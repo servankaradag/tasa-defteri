@@ -52,6 +52,11 @@ export function resolveEase(name) {
       };
     } else if (name.startsWith('power1.out')) {
       fn = (x) => 1 - Math.pow(1 - clamp01(x), 2);
+    } else if (name.startsWith('expo.out')) {
+      fn = (x) => {
+        const t = clamp01(x);
+        return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+      };
     } else if (name.startsWith('back.out')) {
       const m = name.match(/\(([\d.]+)\)/);
       const s = m ? Number(m[1]) : 1.4;
@@ -181,4 +186,193 @@ export function computeDeterministicSeed(input, offset = 0) {
 export function getAccentBoilSeed(baseSeed, currentMs, boilFps = 6) {
   const step = Math.floor(Math.max(0, currentMs) / (1000 / Math.max(1, boilFps)));
   return baseSeed + (step % 3) * 17;
+}
+
+/**
+ * Selective 8 FPS organic hand-drawn "boil" seed for high-energy editorial accents
+ * (red circles, underlines, arrows, highlight strokes — never structural frames or axes).
+ */
+export function boilSeed(baseSeed, tSec, fps = 8) {
+  const base = Number.isFinite(Number(baseSeed)) ? Math.floor(Number(baseSeed)) : 41;
+  const safeFps = Math.max(1, Number(fps) || 8);
+  const step = Math.floor(Math.max(0, Number(tSec) || 0) * safeFps) % 3;
+  return base + step;
+}
+
+function normalizeMatchWord(w) {
+  return String(w || '')
+    .toLowerCase()
+    .normalize('NFKC')
+    .replace(/^[^a-z0-9çğıöşü$%]+|[^a-z0-9çğıöşü$%]+$/gi, '')
+    .trim();
+}
+
+/**
+ * Resolves a word-locked entrance beat time (in seconds) using scene-local Whisper words `[{ w, t }]`.
+ * Starts 0.08s (80ms) early when matched so visual beats land right on the spoken accent.
+ * Falls back cleanly to `fallbackRatio * duration` when Whisper words are absent or unmatched.
+ */
+export function resolveBeatTime(scene, atWord, fallbackRatio = 0.2, duration = 4) {
+  const safeDur = Math.max(0.2, Number(duration) || 4);
+  const fallback = clamp01(fallbackRatio) * safeDur;
+  const targetRaw = String(atWord || '').trim();
+  if (!targetRaw) return fallback;
+
+  const words = Array.isArray(scene)
+    ? scene
+    : Array.isArray(scene?.words)
+      ? scene.words
+      : Array.isArray(scene?._sceneWords)
+        ? scene._sceneWords
+        : [];
+  if (words.length === 0) return fallback;
+
+  const targetTokens = targetRaw
+    .split(/\s+/)
+    .map(normalizeMatchWord)
+    .filter(Boolean);
+  if (targetTokens.length === 0) return fallback;
+
+  const primary = targetTokens[0];
+  for (let i = 0; i < words.length; i++) {
+    const item = words[i];
+    const wNorm = normalizeMatchWord(item?.w ?? item?.word ?? '');
+    if (!wNorm) continue;
+    const isMatch =
+      wNorm === primary ||
+      (primary.length >= 4 && (wNorm.startsWith(primary) || primary.startsWith(wNorm)));
+    if (isMatch) {
+      const rawT = Number(item?.t ?? item?.start);
+      if (Number.isFinite(rawT)) {
+        return Math.max(0, Math.min(Math.max(0.05, safeDur - 0.12), rawT - 0.08));
+      }
+    }
+  }
+
+  return fallback;
+}
+
+const _svgPathLenCache = new Map();
+let _hiddenMeasurePathEl = null;
+
+function measureSvgPathLength(d) {
+  const key = String(d || '');
+  if (!key) return 0;
+  if (_svgPathLenCache.has(key)) return _svgPathLenCache.get(key);
+
+  let len = 0;
+  if (typeof document !== 'undefined' && typeof document.createElementNS === 'function') {
+    try {
+      if (!_hiddenMeasurePathEl) {
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.style.position = 'fixed';
+        svg.style.width = '0';
+        svg.style.height = '0';
+        svg.style.opacity = '0';
+        svg.style.pointerEvents = 'none';
+        const pEl = document.createElementNS(svgNS, 'path');
+        svg.appendChild(pEl);
+        if (document.body) {
+          document.body.appendChild(svg);
+        }
+        _hiddenMeasurePathEl = pEl;
+      }
+      _hiddenMeasurePathEl.setAttribute('d', key);
+      const measured = _hiddenMeasurePathEl.getTotalLength();
+      if (Number.isFinite(measured) && measured > 0) len = measured;
+    } catch {
+      len = 0;
+    }
+  }
+  if (len <= 0) {
+    // Pure-math conservative fallback length estimation when DOM SVG is unavailable
+    len = Math.max(60, key.length * 4);
+  }
+  if (_svgPathLenCache.size > 4000) {
+    _svgPathLenCache.clear();
+  }
+  _svgPathLenCache.set(key, len);
+  return len;
+}
+
+/**
+ * Progressive pen-stroke "draw-on" animation for any Rough.js drawable using cached SVG path lengths
+ * and `Path2D` + `setLineDash` / `lineDashOffset`. Always resets lineDash after drawing.
+ */
+export function drawOnDrawable(ctx, rc, drawable, progress, style = {}) {
+  if (!ctx || !rc || !drawable) return;
+  const p = clamp01(progress);
+  if (p <= 0.002) return;
+
+  const gen = rc.generator || (typeof window !== 'undefined' && window.rough ? window.rough.generator() : null);
+  if (!gen || typeof gen.toPaths !== 'function') {
+    if (typeof rc.draw === 'function') rc.draw(drawable);
+    return;
+  }
+
+  const pathInfos = gen.toPaths(drawable);
+  if (!Array.isArray(pathInfos) || pathInfos.length === 0) return;
+
+  const strokePaths = [];
+  const fillPaths = [];
+  for (let i = 0; i < pathInfos.length; i++) {
+    const info = pathInfos[i];
+    if (!info || !info.d) continue;
+    const isStroke = info.stroke && info.stroke !== 'none';
+    const isFill = info.fill && info.fill !== 'none';
+    if (isFill && !isStroke) {
+      fillPaths.push(info);
+    } else {
+      strokePaths.push({ info, len: measureSvgPathLength(info.d) });
+    }
+  }
+
+  const totalLen = strokePaths.reduce((acc, s) => acc + s.len, 0) || 1;
+  let remaining = totalLen * p;
+
+  ctx.save();
+  if (Number.isFinite(style.alpha)) {
+    ctx.globalAlpha *= clamp01(style.alpha);
+  }
+  ctx.lineCap = style.lineCap || 'round';
+  ctx.lineJoin = style.lineJoin || 'round';
+
+  // Render subtle fills progressively once stroke begins
+  if (fillPaths.length > 0 && p > 0.15) {
+    const fillAlpha = clamp01((p - 0.15) / 0.65);
+    ctx.save();
+    ctx.globalAlpha *= fillAlpha;
+    for (let i = 0; i < fillPaths.length; i++) {
+      const f = fillPaths[i];
+      ctx.fillStyle = style.fill || f.fill;
+      ctx.fill(new Path2D(f.d));
+    }
+    ctx.restore();
+  }
+
+  // Render stroke paths sequentially with true dash-offset pen reveal
+  for (let i = 0; i < strokePaths.length; i++) {
+    if (remaining <= 0.01) break;
+    const { info, len } = strokePaths[i];
+    const localP = clamp01(remaining / Math.max(1, len));
+    remaining -= len;
+
+    const p2d = new Path2D(info.d);
+    ctx.strokeStyle = style.stroke || info.stroke || '#D93829';
+    ctx.lineWidth = Number(style.strokeWidth || info.strokeWidth || 2.5);
+    if (localP >= 0.999) {
+      ctx.setLineDash([]);
+      ctx.lineDashOffset = 0;
+    } else {
+      ctx.setLineDash([len, len]);
+      ctx.lineDashOffset = len * (1 - localP);
+    }
+    ctx.stroke(p2d);
+  }
+
+  ctx.setLineDash([]);
+  ctx.lineDashOffset = 0;
+  ctx.restore();
 }
