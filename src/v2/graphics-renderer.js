@@ -98,7 +98,7 @@ function hashSegment(seg, width, height, fps) {
     .createHash('sha256')
     .update(
       JSON.stringify({
-        engineRev: 'v2.7-phase3-gsap-parallel-hachure',
+        engineRev: 'v2.8-phase3-6bugfix-chunking',
         template: seg.template,
         props: seg.props,
         transparent: isTransparentSegment(seg),
@@ -507,7 +507,7 @@ function buildTemplateSfxCues(template, props = {}, durationSec = 4.5) {
   } else if (template === 'spectrum_gauge') {
     cues.push({ file: 'whoosh_clean.mp3', atSec: 0.24, volumeDb: -9 });
     cues.push({ file: 'pop_hit.mp3', atSec: 0.72, volumeDb: -6 });
-  } else if (template === 'kinetic_beat') {
+  } else if (template === 'kinetic_beat' || template === 'quote_card') {
     cues.push({ file: 'whoosh_clean.mp3', atSec: 0.08, volumeDb: -10 });
     cues.push({ file: 'pop_hit.mp3', atSec: 0.42, volumeDb: -8 });
   } else if (template === 'code_window') {

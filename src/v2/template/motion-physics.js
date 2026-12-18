@@ -133,8 +133,8 @@ export function staggerProgress(t, index = 0, baseDelay = 0.14, step = 0.16, dur
  * Soft exit fade + subtle settle during the final ~0.28s of a scene using GSAP `power2.in`.
  * Eliminates harsh hard-cut feel while keeping Full Visual transitions crisp and clean.
  */
-export function exitFade(t, duration, exitWindow = 0.28) {
-  if (!Number.isFinite(duration) || duration <= exitWindow * 2.2) {
+export function exitFade(t, duration, exitWindow = 0.24) {
+  if (!Number.isFinite(duration) || duration <= exitWindow * 2.4) {
     return { alpha: 1, scale: 1, y: 0 };
   }
   const remaining = duration - t;
@@ -143,10 +143,11 @@ export function exitFade(t, duration, exitWindow = 0.28) {
   }
   const exitRaw = clamp01((exitWindow - Math.max(0, remaining)) / Math.max(0.001, exitWindow));
   const eased = resolveEase('power2.in')(exitRaw);
+  // Floor alpha at 0.36 so final frame NEVER flashes a blank empty grid before the cut!
   return {
-    alpha: clamp01(1 - eased),
-    scale: lerp(1.0, 0.982, eased),
-    y: lerp(0, -8, eased),
+    alpha: clamp01(lerp(1.0, 0.36, eased)),
+    scale: lerp(1.0, 0.985, eased),
+    y: lerp(0, -6, eased),
   };
 }
 

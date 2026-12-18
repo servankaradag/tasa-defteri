@@ -2900,6 +2900,10 @@
               <span class="cf-tpl-icon">⚡</span>
               <span>Kinetik Tipografi</span>
             </button>
+            <button class="cf-tpl-btn" type="button" data-template="quote_card">
+              <span class="cf-tpl-icon">💬</span>
+              <span>Alıntı Kartı</span>
+            </button>
             <button class="cf-tpl-btn" type="button" data-template="code_window">
               <span class="cf-tpl-icon">💻</span>
               <span>Kod Penceresi</span>
@@ -4508,6 +4512,7 @@
         headline_card: L('Headline Card', 'Küpür Kartı'),
         bar_chart: L('Bar Chart', 'Bar Grafik'),
         kinetic_beat: L('Kinetic Beat', 'Kinetik Tipografi'),
+        quote_card: L('Quote Card', 'Alıntı Kartı'),
         code_window: L('Code Window', 'Kod Penceresi'),
         browser_card: L('Browser Card', 'Tarayıcı Kartı'),
         social_toast: L('Social Toast', 'Bildirim Yığını'),
@@ -4700,13 +4705,13 @@
     }
 
     function buildIconOptionsHtml(selectedVal = 'none') {
-      const norm = selectedVal === 'car_alert' ? 'car' : selectedVal || 'none';
+      const raw = String(selectedVal || '').trim().toLowerCase();
+      const norm = raw === 'car_alert' || raw === 'car' || raw === 'none' ? '' : raw;
       return `
-        <option value="none" ${norm === 'none' ? 'selected' : ''}>İkonsuz (Temiz)</option>
-        <option value="money" ${norm === 'money' ? 'selected' : ''}>Para / Dolar ($)</option>
-        <option value="target" ${norm === 'target' ? 'selected' : ''}>Hedef (Target)</option>
-        <option value="warning" ${norm === 'warning' ? 'selected' : ''}>Uyarı Üçgeni (!)</option>
-        <option value="car" ${norm === 'car' ? 'selected' : ''}>Araç + Uyarı (Car)</option>
+        <option value="none" ${!norm ? 'selected' : ''}>${L('None (Clean)', 'İkonsuz (Temiz)')}</option>
+        ${LOCAL_LUCIDE_ICONS.map(
+          (name) => `<option value="${name}" ${norm === name ? 'selected' : ''}>${name}</option>`
+        ).join('')}
       `;
     }
 
@@ -5412,6 +5417,40 @@
         return;
       }
 
+      if (template === 'quote_card') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfQcKicker">${L('Kicker Tag', 'Üst Etiket')}</label>
+              <input id="cfQcKicker" type="text" value="KEY INSIGHT" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfQcAttr">${L('Attribution (Optional)', 'Kaynak (Opsiyonel)')}</label>
+              <input id="cfQcAttr" type="text" value="" placeholder="Field Log" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfQcIcon">${L('Lucide Icon', 'Lucide İkon')}</label>
+              <select id="cfQcIcon" class="form-select">${buildLucideIconOptionsHtml('message', true)}</select>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfQcQuote">${L('Quote (max 12 words)', 'Alıntı (maks 12 kelime)')}</label>
+            <textarea id="cfQcQuote" rows="2">Good visuals summarize the point instead of reading subtitles.</textarea>
+          </div>
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfQcHighlight">${L('Highlight Phrase', 'Vurgulanacak İfade')}</label>
+              <input id="cfQcHighlight" type="text" value="summarize the point" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfQcTheme">${L('Editorial Theme', 'Editoryal Tema')}</label>
+              <select id="cfQcTheme" class="form-select">${buildThemeOptionsHtml('newsprint')}</select>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
       if (template === 'code_window') {
         cfEls.cfDynamicForm.innerHTML = `
           <div class="cf-form-grid-3">
@@ -5798,6 +5837,18 @@ console.log("Ready:", plan.scenes.length);</textarea>
           mood: document.getElementById('cfKbMood')?.value || 'accent',
           icon: document.getElementById('cfKbIcon')?.value || '',
           theme: document.getElementById('cfKbTheme')?.value || 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'quote_card') {
+        return {
+          ...sharedArt,
+          kicker: document.getElementById('cfQcKicker')?.value.trim() || '',
+          quote: document.getElementById('cfQcQuote')?.value.trim() || 'Every detail matters.',
+          highlightWord: document.getElementById('cfQcHighlight')?.value.trim() || '',
+          attribution: document.getElementById('cfQcAttr')?.value.trim() || '',
+          icon: document.getElementById('cfQcIcon')?.value || '',
+          theme: document.getElementById('cfQcTheme')?.value || 'newsprint',
         };
       }
 
@@ -6520,6 +6571,7 @@ console.log("Ready:", plan.scenes.length);</textarea>
         { id: 'bar_chart', label: L('📊 Bar Chart (bar_chart)', '📊 Çubuk Grafik (bar_chart)') },
         { id: 'headline_card', label: L('📰 Headline Card (headline_card)', '📰 Küpür Kartı (headline_card)') },
         { id: 'kinetic_beat', label: L('⚡ Kinetic Beat (kinetic_beat)', '⚡ Kinetik Tipografi (kinetic_beat)') },
+        { id: 'quote_card', label: L('💬 Quote Card (quote_card)', '💬 Alıntı Kartı (quote_card)') },
         { id: 'code_window', label: L('💻 Code Window (code_window)', '💻 Kod Penceresi (code_window)') },
         { id: 'browser_card', label: L('🌐 Browser Card (browser_card)', '🌐 Tarayıcı Kartı (browser_card)') },
         { id: 'social_toast', label: L('🔔 Social Toast (social_toast)', '🔔 Bildirim Yığını (social_toast)') },
@@ -6785,6 +6837,19 @@ console.log("Ready:", plan.scenes.length);</textarea>
           layout: 'centered',
         };
       }
+      if (template === 'quote_card') {
+        const clean = String(excerpt || 'Every detail matters.').trim();
+        return {
+          kicker: 'KEY INSIGHT',
+          quote: clean.split(/\s+/).slice(0, 12).join(' '),
+          highlightWord: clean.split(/\s+/).slice(-2).join(' '),
+          attribution: '',
+          icon: 'message',
+          theme: 'newsprint',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
       if (template === 'code_window') {
         return {
           filename: 'auto-director.js',
@@ -6903,7 +6968,7 @@ console.log("Ready:", plan.scenes.length);</textarea>
 
       if (tpl === 'rolling_counter') {
         const roughType = typeof p.roughEmphasis === 'object' && p.roughEmphasis ? p.roughEmphasis.type : 'none';
-        const curIcon = p.icon === 'car_alert' ? 'car' : p.icon || 'none';
+        const curIcon = p.icon === 'car_alert' || p.icon === 'car' ? 'none' : p.icon || 'none';
         return `
           <div class="bt-scene-props" data-props-idx="${idx}">
             <div class="bt-mini-grid-3">
@@ -7385,6 +7450,26 @@ console.log("Ready:", plan.scenes.length);</textarea>
             </div>
             <div class="bt-mini-grid-2">
               <div><label>${L('Text', 'Metin')}</label><input type="text" data-bt-field="text" value="${escapeHtml(p.text || (Array.isArray(p.lines) ? p.lines.join(' ') : ''))}" /></div>
+              <div><label>${L('Highlight Word', 'Vurgu Kelimesi')}</label><input type="text" data-bt-field="highlightWord" value="${escapeHtml(p.highlightWord || '')}" /></div>
+            </div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'quote_card') {
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div><label>${L('Kicker', 'Üst Etiket')}</label><input type="text" data-bt-field="kicker" value="${escapeHtml(p.kicker || '')}" /></div>
+              <div><label>${L('Attribution', 'Kaynak')}</label><input type="text" data-bt-field="attribution" value="${escapeHtml(p.attribution || '')}" /></div>
+              <div>
+                <label>${L('Icon', 'İkon')}</label>
+                <select class="form-select" data-bt-field="icon">${buildLucideIconOptionsHtml(p.icon || '', true)}</select>
+              </div>
+            </div>
+            <div class="bt-mini-grid-2">
+              <div><label>${L('Quote', 'Alıntı')}</label><input type="text" data-bt-field="quote" value="${escapeHtml(p.quote || p.text || '')}" /></div>
               <div><label>${L('Highlight Word', 'Vurgu Kelimesi')}</label><input type="text" data-bt-field="highlightWord" value="${escapeHtml(p.highlightWord || '')}" /></div>
             </div>
             ${renderBtSharedArtBarHtml(p)}
