@@ -13,8 +13,15 @@ import { getAudioDurationSec, resolveTrack } from './services/stitcher.js';
 import {
   buildEditGuideMarkdown,
   buildEditGuideSrt,
+  normalizeDensity,
   planBaseTrackWithDirector,
 } from './v2/auto-director.js';
+import {
+  alignScriptToAudio,
+  buildProportionalScenes,
+  getWhisperProviderConfig,
+  smartSplitSentences,
+} from './v2/audio-aligner.js';
 import {
   executePublishJob,
   getAllSocialStatuses,
@@ -2241,83 +2248,12 @@ function inferSmartBaseTrackScene(sentence, prevTemplate = null) {
 }
 
 /**
- * Splits a user's REAL pasted script into sentences (. ! ?) and maps them proportionally
- * by word count across the exact ffprobe audio duration, with smart default graphic pre-selection.
+ * Splits a user's REAL pasted script using smartSplitSentences (preserving Rough.js, 55.0%, v2.5, etc.)
+ * and maps them proportionally across duration as a fast synchronous baseline.
  */
 function splitRealScriptToBaseTrackScenes(scriptText, totalDurationSec) {
-  const clean = String(scriptText || '').replace(/\s+/g, ' ').trim();
-  const total = Math.max(1.5, Number(Number(totalDurationSec).toFixed(3)));
-  const round3 = (n) => Number(n.toFixed(3));
-
-  if (!clean) {
-    const count = Math.max(1, Math.min(12, Math.round(total / 5)));
-    const step = round3(total / count);
-    const scenes = [];
-    let cursor = 0;
-    for (let i = 0; i < count; i++) {
-      const isLast = i === count - 1;
-      const dur = isLast ? round3(Math.max(0.5, total - cursor)) : step;
-      const end = round3(cursor + dur);
-      scenes.push({
-        id: `scene_${String(i + 1).padStart(2, '0')}`,
-        startSec: cursor,
-        endSec: end,
-        durationSec: dur,
-        scriptExcerpt: '',
-        template: 'broll_placeholder',
-        props: {},
-      });
-      cursor = end;
-    }
-    return scenes;
-  }
-
-  const rawSentences = (clean.match(/[^.!?]+[.!?]+["'”’]?|[^.!?]+$/g) || [clean])
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  // Merge tiny 1-2 word fragments cleanly into previous sentence
-  const sentences = [];
-  for (const s of rawSentences) {
-    const wc = s.split(/\s+/).filter(Boolean).length;
-    if (wc <= 2 && sentences.length > 0) {
-      sentences[sentences.length - 1] = `${sentences[sentences.length - 1]} ${s}`.trim();
-    } else {
-      sentences.push(s);
-    }
-  }
-
-  const wordCounts = sentences.map((s) => Math.max(1, s.split(/\s+/).filter(Boolean).length));
-  const totalWords = wordCounts.reduce((a, b) => a + b, 0) || 1;
-
-  const scenes = [];
-  let cursor = 0;
-  let prevTemplate = null;
-  for (let i = 0; i < sentences.length; i++) {
-    const isLast = i === sentences.length - 1;
-    const remaining = round3(Math.max(0.5, total - cursor));
-    const rawDur = round3((wordCounts[i] / totalWords) * total);
-    const minLeftForRest = (sentences.length - 1 - i) * 0.6;
-    const dur = isLast
-      ? remaining
-      : round3(Math.max(0.6, Math.min(rawDur, Math.max(0.6, total - cursor - minLeftForRest))));
-    const end = isLast ? total : round3(cursor + dur);
-    const inferred = inferSmartBaseTrackScene(sentences[i], prevTemplate);
-    prevTemplate = inferred.template;
-
-    scenes.push({
-      id: `scene_${String(i + 1).padStart(2, '0')}`,
-      startSec: cursor,
-      endSec: end,
-      durationSec: round3(Math.max(0.5, end - cursor)),
-      scriptExcerpt: sentences[i],
-      template: inferred.template,
-      props: inferred.props,
-    });
-    cursor = end;
-  }
-
-  return scenes;
+  const sentences = smartSplitSentences(scriptText);
+  return buildProportionalScenes(sentences, totalDurationSec);
 }
 
 async function listBaseTrackProjects() {
@@ -2407,6 +2343,8 @@ app.get('/api/v2/basetracks', async (req, res) => {
       folderPath: BASE_TRACKS_OUT_DIR,
       directorStatus: {
         geminiConfigured: Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
+        whisperConfigured: Boolean(getWhisperProviderConfig()),
+        whisperProvider: getWhisperProviderConfig()?.provider || null,
       },
       queueState: renderQueue.getState(),
     });
@@ -2495,32 +2433,48 @@ app.post('/api/v2/basetracks/:id/script', async (req, res) => {
     const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
     const script = String(req.body?.script || '').trim();
     const lang = req.body?.lang === 'tr' ? 'tr' : 'en';
+    const density = normalizeDensity(req.body?.density ?? project.density ?? 'full');
+    const autoMascot = req.body?.autoMascot === true;
     project.uiLang = lang;
+    project.density = density;
+    project.autoMascot = autoMascot;
     if (req.body?.title && String(req.body.title).trim()) {
       project.title = String(req.body.title).trim();
     }
 
     project.script = script;
-    const rawScenes = splitRealScriptToBaseTrackScenes(script, project.durationSec);
+    const absVoicePath = project.voicePath ? path.resolve(PROJECT_ROOT, project.voicePath) : '';
+    const aligned = await alignScriptToAudio({
+      scriptText: script,
+      audioPath: absVoicePath,
+      durationSec: project.durationSec,
+      lang,
+      onLog: (text) => broadcast({ type: 'log', text }),
+    });
+    project.syncMeta = aligned.syncMeta;
+    project.alignedScenes = aligned.scenes;
+
     if (script) {
       const logos = await listAvailableLogos();
       const directed = await planBaseTrackWithDirector({
-        scenes: rawScenes,
+        scenes: aligned.scenes,
         availableLogos: logos,
         lang,
+        density,
+        autoMascot,
         onLog: (text) => broadcast({ type: 'log', text }),
       });
       project.scenes = directed.scenes;
       project.directorMeta = directed.directorMeta;
     } else {
-      project.scenes = rawScenes;
+      project.scenes = aligned.scenes;
       project.directorMeta = null;
     }
     project.updatedAt = new Date().toISOString();
 
     await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
     const guides = await writeBaseTrackEditGuides(project, lang).catch(() => null);
-    res.json({ ok: true, project, directorMeta: project.directorMeta, guides });
+    res.json({ ok: true, project, directorMeta: project.directorMeta, syncMeta: project.syncMeta, guides });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -2537,14 +2491,33 @@ app.post('/api/v2/basetracks/:id/auto-direct', async (req, res) => {
     const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
     const incomingScript = typeof req.body?.script === 'string' ? req.body.script.trim() : null;
     const lang = req.body?.lang === 'tr' ? 'tr' : 'en';
+    const density = normalizeDensity(req.body?.density ?? project.density ?? 'full');
+    const autoMascot = req.body?.autoMascot === true;
     project.uiLang = lang;
+    project.density = density;
+    project.autoMascot = autoMascot;
 
-    let baseScenes = Array.isArray(project.scenes) ? project.scenes : [];
-    if (incomingScript !== null && incomingScript !== String(project.script || '').trim()) {
-      project.script = incomingScript;
-      baseScenes = splitRealScriptToBaseTrackScenes(incomingScript, project.durationSec);
-    } else if (baseScenes.length === 0 && project.script) {
-      baseScenes = splitRealScriptToBaseTrackScenes(project.script, project.durationSec);
+    const absVoicePath = project.voicePath ? path.resolve(PROJECT_ROOT, project.voicePath) : '';
+    const scriptChanged = incomingScript !== null && incomingScript !== String(project.script || '').trim();
+    let baseScenes = Array.isArray(project.alignedScenes) && project.alignedScenes.length > 0
+      ? project.alignedScenes
+      : Array.isArray(project.scenes)
+        ? project.scenes
+        : [];
+
+    // Re-align with Smart Splitter + Whisper whenever script changed, scenes are empty, or alignedScenes missing
+    if (scriptChanged || baseScenes.length === 0 || !project.syncMeta || !Array.isArray(project.alignedScenes)) {
+      if (incomingScript !== null) project.script = incomingScript;
+      const aligned = await alignScriptToAudio({
+        scriptText: project.script || '',
+        audioPath: absVoicePath,
+        durationSec: project.durationSec,
+        lang,
+        onLog: (text) => broadcast({ type: 'log', text }),
+      });
+      baseScenes = aligned.scenes;
+      project.alignedScenes = aligned.scenes;
+      project.syncMeta = aligned.syncMeta;
     }
 
     const logos = await listAvailableLogos();
@@ -2552,6 +2525,8 @@ app.post('/api/v2/basetracks/:id/auto-direct', async (req, res) => {
       scenes: baseScenes,
       availableLogos: logos,
       lang,
+      density,
+      autoMascot,
       onLog: (text) => broadcast({ type: 'log', text }),
     });
 
@@ -2561,7 +2536,7 @@ app.post('/api/v2/basetracks/:id/auto-direct', async (req, res) => {
 
     await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
     const guides = await writeBaseTrackEditGuides(project, lang).catch(() => null);
-    res.json({ ok: true, project, directorMeta: directed.directorMeta, guides });
+    res.json({ ok: true, project, directorMeta: directed.directorMeta, syncMeta: project.syncMeta, guides });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }

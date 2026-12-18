@@ -2325,6 +2325,80 @@
       color: #e9d5ff;
     }
 
+    .bt-sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(148, 163, 184, 0.10);
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    .bt-sync-badge.whisper {
+      border-color: rgba(34, 197, 94, 0.42);
+      background: rgba(34, 197, 94, 0.12);
+      color: #86efac;
+    }
+
+    .bt-plan-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+    }
+
+    .bt-plan-control-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .bt-density-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .bt-density-wrap select {
+      width: auto;
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .bt-automascot-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .bt-automascot-wrap input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--amber);
+      cursor: pointer;
+    }
+
     .bt-scene-quote {
       font-size: 14px;
       line-height: 1.5;
@@ -3049,11 +3123,27 @@
                 rows="4"
                 placeholder="Videoda gerçekten okuduğun metni buraya yapıştır. Nokta (.), ünlem (!) veya soru işareti (?) ile cümlelere bölünüp kelime sayısına göre ses süresine orantılanır..."
               ></textarea>
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
-                <span id="btScriptStatus" class="card-sub">Metnini yapıştırıp sesini sürüklediğinde AI Yönetmen sahneleri otomatik planlar.</span>
+              <div class="bt-plan-controls">
+                <div class="bt-plan-control-group">
+                  <label class="bt-density-wrap" for="btDensitySelect">
+                    <span>Grafik Yoğunluğu</span>
+                    <select id="btDensitySelect">
+                      <option value="full" selected>Tam Görsel (%100)</option>
+                      <option value="high">Yüksek (~%75)</option>
+                      <option value="balanced">Dengeli (~%45)</option>
+                    </select>
+                  </label>
+                  <label class="bt-automascot-wrap" for="btAutoMascotCheck">
+                    <input id="btAutoMascotCheck" type="checkbox" />
+                    <span>Otomatik Maskot</span>
+                  </label>
+                </div>
                 <button id="btSyncScriptBtn" class="btn" type="button" style="padding: 7px 13px; font-size: 12.5px;">
                   ✨ AI Yönetmen ile Otomatik Planla
                 </button>
+              </div>
+              <div style="margin-top: 6px;">
+                <span id="btScriptStatus" class="card-sub">Metnini yapıştırıp sesini sürüklediğinde AI Yönetmen sahneleri otomatik planlar.</span>
               </div>
             </div>
 
@@ -3099,6 +3189,7 @@
                 <div class="card-sub">AI Yönetmen sahnelerin ~%35–50'sini en vurucu grafiklere ayırır; her sahneyi elle değiştirebilirsin</div>
               </div>
               <div class="bt-director-bar">
+                <span id="btSyncBadge" class="bt-sync-badge">Senkron: Tahmini</span>
                 <span id="btDirectorBadge" class="bt-director-badge">✨ AI Yönetmen · Yerel Motor</span>
                 <span id="btGraphicCountBadge" class="mini-pill" style="margin: 0;">0 sahne</span>
                 <a id="btExportMdLink" class="btn" href="#" download style="display: none; padding: 6px 10px; font-size: 11.5px;">
@@ -3543,6 +3634,13 @@
       ['Real Spoken Script / Transcript', 'Gerçek Konuşma Metni / Senaryo'],
       ['Paste your script and drop your audio — AI Director automatically plans all scenes.', 'Metnini yapıştırıp sesini sürüklediğinde AI Yönetmen sahneleri otomatik planlar.'],
       ['✨ Auto-Plan with AI Director', '✨ AI Yönetmen ile Otomatik Planla'],
+      ['Visual Density', 'Grafik Yoğunluğu'],
+      ['Full Visual (100%)', 'Tam Görsel (%100)'],
+      ['High (~75%)', 'Yüksek (~%75)'],
+      ['Balanced (~45%)', 'Dengeli (~%45)'],
+      ['Auto-Mascot', 'Otomatik Maskot'],
+      ['Sync: Whisper', 'Senkron: Whisper'],
+      ['Sync: Estimated', 'Senkron: Tahmini'],
       ['Drag & drop your voiceover here', 'Ses kaydını buraya sürükleyip bırak'],
       ['Uploading...', 'Yükleniyor...'],
       ['Voice ready', 'Ses hazır'],
@@ -6054,6 +6152,8 @@
       titleInput: document.getElementById('btProjectTitleInput'),
       scriptInput: document.getElementById('btScriptInput'),
       scriptStatus: document.getElementById('btScriptStatus'),
+      densitySelect: document.getElementById('btDensitySelect'),
+      autoMascotCheck: document.getElementById('btAutoMascotCheck'),
       syncScriptBtn: document.getElementById('btSyncScriptBtn'),
       dropzone: document.getElementById('btVoiceDropzone'),
       dropTitle: document.getElementById('btDropTitle'),
@@ -6070,6 +6170,7 @@
       projectList: document.getElementById('btProjectList'),
 
       scenesHeading: document.getElementById('btScenesHeading'),
+      syncBadge: document.getElementById('btSyncBadge'),
       directorBadge: document.getElementById('btDirectorBadge'),
       graphicCountBadge: document.getElementById('btGraphicCountBadge'),
       exportMdLink: document.getElementById('btExportMdLink'),
@@ -6898,6 +6999,11 @@
         btEls.activeVoiceBar.style.display = 'none';
         btEls.scenesHeading.textContent = L('2. Voice-Synced Scenes', '2. Sese Senkronlu Sahneler');
         btEls.graphicCountBadge.textContent = L('0 scenes', '0 sahne');
+        if (btEls.syncBadge) {
+          btEls.syncBadge.className = 'bt-sync-badge';
+          btEls.syncBadge.textContent = L('Sync: Estimated', 'Senkron: Tahmini');
+          btEls.syncBadge.title = '';
+        }
         btEls.sceneList.innerHTML = `<div class="card-sub" style="padding:8px 2px;">${L('Upload an audio file above to automatically map sentences into synced scene cards here.', 'Yukarıdan bir ses dosyası yüklediğinde gerçek konuşma metnin cümlelere bölünüp sahne kartları olarak burada listelenecek.')}</div>`;
         btEls.renderBtn.disabled = true;
         return;
@@ -6922,6 +7028,19 @@
         proj.directorMeta?.engineLabel ||
         (btDirectorStatus.geminiConfigured ? 'Gemini Flash' : L('Local Smart Engine', 'Yerel Akıllı Motor'));
       btEls.directorBadge.textContent = `✨ ${L('AI Director', 'AI Yönetmen')} · ${engineLabel}`;
+      if (btEls.syncBadge) {
+        const isWhisper = proj.syncMeta?.mode === 'whisper';
+        btEls.syncBadge.className = `bt-sync-badge ${isWhisper ? 'whisper' : ''}`.trim();
+        btEls.syncBadge.textContent = isWhisper
+          ? L('Sync: Whisper', 'Senkron: Whisper')
+          : L('Sync: Estimated', 'Senkron: Tahmini');
+        if (isWhisper) {
+          const matchPct = Math.round((proj.syncMeta?.matchedRatio || 0) * 100);
+          btEls.syncBadge.title = `${proj.syncMeta?.provider || 'whisper'} (${proj.syncMeta?.model || ''}) · ${matchPct}% match`;
+        } else {
+          btEls.syncBadge.title = proj.syncMeta?.fallbackReason || L('Proportional ffprobe timing', 'Orantılı ffprobe zamanlaması');
+        }
+      }
       btEls.autoDirectBtn.disabled = scenes.length === 0;
       btEls.renderBtn.disabled = btIsRendering || !proj.voiceExists;
       if (btEls.exportMdLink && btEls.exportSrtLink) {
@@ -7210,13 +7329,18 @@
 
         const createdId = data.project.id;
 
-        // If user already pasted real script text, split it immediately across exact audio duration
+        // If user already pasted real script text, align & plan immediately with selected density + autoMascot
         if (pastedScript) {
-          btEls.uploadProgressLabel.textContent = L('Mapping sentences with AI Director...', 'Gerçek metin AI Yönetmen ile planlanıyor...');
+          btEls.uploadProgressLabel.textContent = L('Aligning audio & planning with AI Director...', 'Ses hizalanıyor ve AI Yönetmen ile planlanıyor...');
           await fetch(`/api/v2/basetracks/${encodeURIComponent(createdId)}/script`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ script: pastedScript, lang: currentLang }),
+            body: JSON.stringify({
+              script: pastedScript,
+              lang: currentLang,
+              density: btEls.densitySelect?.value || 'full',
+              autoMascot: Boolean(btEls.autoMascotCheck?.checked),
+            }),
           });
         }
 
@@ -7260,7 +7384,12 @@
         const res = await fetch(`/api/v2/basetracks/${encodeURIComponent(proj.id)}/script`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ script, lang: currentLang }),
+          body: JSON.stringify({
+            script,
+            lang: currentLang,
+            density: btEls.densitySelect?.value || 'full',
+            autoMascot: Boolean(btEls.autoMascotCheck?.checked),
+          }),
         });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || L('Failed to sync script.', 'Metin eşleştirilemedi.'));
@@ -7291,7 +7420,12 @@
         const res = await fetch(`/api/v2/basetracks/${encodeURIComponent(proj.id)}/auto-direct`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ script: btEls.scriptInput.value.trim(), lang: currentLang }),
+          body: JSON.stringify({
+            script: btEls.scriptInput.value.trim(),
+            lang: currentLang,
+            density: btEls.densitySelect?.value || 'full',
+            autoMascot: Boolean(btEls.autoMascotCheck?.checked),
+          }),
         });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || L('AI Director planning failed.', 'AI Yönetmen planlaması başarısız.'));
@@ -7420,6 +7554,28 @@
     // Sub-tab bindings
     btEls.subBtnClips.addEventListener('click', () => switchV2SubTab('clips'));
     btEls.subBtnBaseTrack.addEventListener('click', () => switchV2SubTab('basetrack'));
+
+    // Persist Visual Density (default 'full') and Auto-Mascot (default false) in localStorage
+    try {
+      const savedDensity = localStorage.getItem('td_v2_density');
+      if (btEls.densitySelect && ['full', 'high', 'balanced'].includes(savedDensity)) {
+        btEls.densitySelect.value = savedDensity;
+      }
+      const savedAutoMascot = localStorage.getItem('td_v2_automascot');
+      if (btEls.autoMascotCheck && savedAutoMascot !== null) {
+        btEls.autoMascotCheck.checked = savedAutoMascot === '1';
+      }
+    } catch {}
+    btEls.densitySelect?.addEventListener('change', () => {
+      try {
+        localStorage.setItem('td_v2_density', btEls.densitySelect.value);
+      } catch {}
+    });
+    btEls.autoMascotCheck?.addEventListener('change', () => {
+      try {
+        localStorage.setItem('td_v2_automascot', btEls.autoMascotCheck.checked ? '1' : '0');
+      } catch {}
+    });
 
     // Upload & Script bindings
     btEls.syncScriptBtn.addEventListener('click', syncBtScript);
