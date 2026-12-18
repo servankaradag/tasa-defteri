@@ -22,6 +22,7 @@ import {
   getWhisperProviderConfig,
   smartSplitSentences,
 } from './v2/audio-aligner.js';
+import { getRenderConcurrency } from './v2/graphics-renderer.js';
 import {
   executePublishJob,
   getAllSocialStatuses,
@@ -2353,6 +2354,7 @@ app.get('/api/v2/basetracks', async (req, res) => {
         geminiConfigured: Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
         whisperConfigured: Boolean(getWhisperProviderConfig()),
         whisperProvider: getWhisperProviderConfig()?.provider || null,
+        renderConcurrency: getRenderConcurrency(),
       },
       queueState: renderQueue.getState(),
     });

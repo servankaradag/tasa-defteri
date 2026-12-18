@@ -24,9 +24,9 @@ async function main() {
     fps: spec.fps,
     includeSfx: spec.includeSfx !== false,
     outputName: spec.outputName,
-    onProgress: ({ pct, frame, totalFrames, sceneIdx, sceneCount }) => {
+    onProgress: ({ pct, frame, totalFrames, sceneIdx, sceneCount, avgFps, elapsedSec, workers }) => {
       process.stdout.write(
-        `\r[Ana Video] ${pct}% (Sahne ${sceneIdx}/${sceneCount} · ${frame}/${totalFrames} kare)`
+        `\r[Ana Video] ${pct}% (${sceneIdx}/${sceneCount} sahne · ${frame}/${totalFrames} kare · ${avgFps || 0} FPS · ${workers || 1} worker · ${elapsedSec || 0}s)`
       );
     },
   });

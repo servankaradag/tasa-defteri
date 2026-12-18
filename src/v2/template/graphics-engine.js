@@ -1,9 +1,24 @@
 import { ICON_NAMES, drawIcon, sanitizeIconName } from './icon-registry.js';
+import {
+  clamp01,
+  lerp as mpLerp,
+  isGsapActive,
+  resolveEase,
+  enterBlock,
+  popEmphasis,
+  drawStroke,
+  staggerProgress,
+  exitFade,
+  cinematicCameraEase,
+  computeDeterministicSeed,
+} from './motion-physics.js';
 
 const WIDTH = 1920;
 const HEIGHT = 1080;
 
 window.__V2_ICON_NAMES__ = ICON_NAMES;
+window.__V2_GSAP_ACTIVE__ = isGsapActive();
+let _activeSceneSeed = 42;
 
 const COLORS = {
   bgCenter: '#1A1C21',
@@ -122,22 +137,19 @@ function drawTabularNumber(text, cx, cy) {
 const canvas = document.getElementById('stage16x9');
 const ctx = canvas.getContext('2d');
 
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const lerp = (a, b, t) => a + (b - a) * clamp01(t);
-const easeOutCubic = (t) => 1 - Math.pow(1 - clamp01(t), 3);
+const lerp = (a, b, t) => mpLerp(a, b, clamp01(t));
+const easeOutCubic = (t) => resolveEase('power3.out')(clamp01(t));
 const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp01(t)));
 
 /**
- * Spring overshoot easing (gentle lively bounce for cards, icons & badges).
+ * GSAP-backed spring overshoot easing (deterministic back.out for cards, icons & badges).
  */
-function easeOutBack(t, overshoot = 1.45) {
-  const x = clamp01(t);
-  const c3 = overshoot + 1;
-  return 1 + c3 * Math.pow(x - 1, 3) + overshoot * Math.pow(x - 1, 2);
+function easeOutBack(t, overshoot = 1.4) {
+  return resolveEase(`back.out(${overshoot})`)(clamp01(t));
 }
 
 /**
- * Subtle broadcast spring easing (~4.8% peak overshoot) for editorial cards, bars & hero numbers.
+ * Subtle broadcast spring easing powered by GSAP back.out for editorial cards, bars & hero numbers.
  */
 function easeSpring(t, overshoot = 1.15) {
   return easeOutBack(t, overshoot);
@@ -504,12 +516,12 @@ function drawEditorialAccent(accentStyle, box, currentMs, delayMs = 850, opts = 
   if (!box || accentStyle === 'none' || accentStyle === false) return;
   const style = String(accentStyle || 'hand_circle').trim().toLowerCase();
   const durMs = Number(opts.durationMs ?? 520);
-  const progress = clamp01((currentMs - delayMs) / durMs);
+  const progress = drawStroke(currentMs / 1000, delayMs / 1000, durMs / 1000);
   if (progress <= 0.01) return;
 
   const color = opts.color || COLORS.danger;
   const strokeWidth = Number(opts.strokeWidth) || 5;
-  const seed = Number(opts.seed) || 42;
+  const seed = Number(opts.seed) ? (_activeSceneSeed + Number(opts.seed)) % 999983 + 1 : _activeSceneSeed;
 
   if (style === 'highlighter') {
     drawHighlighterStroke(
@@ -1635,11 +1647,9 @@ function drawBarChart(props, currentMs, durationMs) {
     ctx.stroke();
 
     bars.forEach((bar, idx) => {
-      const delayMs = 180 + idx * 150;
-      const growDur = Math.max(620, durationMs * 0.4);
-      const rawT = clamp01((currentMs - delayMs) / growDur);
-      const springP = easeOutBack(rawT, 1.12);
-      const valueP = easeOutCubic(rawT);
+      const st = staggerProgress(currentMs / 1000, idx, 0.16, 0.14, Math.max(0.56, (durationMs / 1000) * 0.34), 0);
+      const springP = st.pop;
+      const valueP = st.p;
       const numericVal = Number(bar.value) || 0;
       const targetW = (numericVal / maxVal) * barMaxW;
       const w = numericVal <= 0 ? 10 : Math.max(12, targetW * springP);
@@ -1669,16 +1679,30 @@ function drawBarChart(props, currentMs, durationMs) {
       ctx.fill();
       ctx.restore();
 
-      if (isHighlight && rawT > 0.72 && typeof rough !== 'undefined') {
-        try {
-          const rc = rough.canvas(canvas);
-          rc.rectangle(barLeft + 2, y - 3, Math.max(20, w), barH + 6, {
+      // Deterministic Rough.js editorial texture: hachure + crisp frame on highlighted bar, thin hand border on muted bars
+      if (rc && w > 18) {
+        const barSeed = _activeSceneSeed + 31 + idx * 13;
+        if (isHighlight) {
+          rc.rectangle(barLeft + 2, y, Math.max(18, w), barH, {
+            fill: th.isLight ? 'rgba(201, 42, 30, 0.24)' : 'rgba(255, 245, 220, 0.22)',
+            fillStyle: 'hachure',
+            hachureAngle: -41,
+            hachureGap: 11,
+            fillWeight: 1.8,
             stroke: th.danger,
             strokeWidth: 2.6,
-            roughness: 1.4,
-            seed: 31 + idx,
+            roughness: 1.25,
+            bowing: 1.1,
+            seed: barSeed,
           });
-        } catch {}
+        } else {
+          rc.rectangle(barLeft + 2, y, Math.max(18, w), barH, {
+            stroke: th.isLight ? 'rgba(20, 21, 24, 0.26)' : 'rgba(242, 239, 233, 0.20)',
+            strokeWidth: 1.5,
+            roughness: 0.9,
+            seed: barSeed,
+          });
+        }
       }
 
       const itemPrefix = bar.prefix !== undefined ? bar.prefix : chartPrefix;
@@ -1740,11 +1764,11 @@ function drawBarChart(props, currentMs, durationMs) {
     const barW = Math.min(185, slotW * 0.56);
 
     bars.forEach((bar, idx) => {
-      const delayMs = 200 + idx * 170;
-      const growDur = Math.max(680, durationMs * 0.42);
-      const rawT = clamp01((currentMs - delayMs) / growDur);
-      const springP = easeOutBack(rawT, 1.15);
-      const valueP = easeOutCubic(rawT);
+      const delayMs = 180 + idx * 155;
+      const growDur = Math.max(640, durationMs * 0.38);
+      const st = staggerProgress(currentMs / 1000, idx, 0.18, 0.155, growDur / 1000, 0);
+      const springP = st.pop;
+      const valueP = st.p;
       const numericVal = Number(bar.value) || 0;
       const targetH = (numericVal / maxVal) * chartH;
       const h = numericVal <= 0 ? 6 : Math.max(8, targetH * springP);
@@ -1761,6 +1785,30 @@ function drawBarChart(props, currentMs, durationMs) {
       ctx.fillStyle = isHighlight ? th.accent : th.barMuted;
       ctx.fill();
       ctx.restore();
+
+      if (rc && h > 16) {
+        const barSeed = _activeSceneSeed + 57 + idx * 11;
+        if (isHighlight) {
+          rc.rectangle(x, y, barW, h, {
+            fill: th.isLight ? 'rgba(201, 42, 30, 0.22)' : 'rgba(255, 245, 220, 0.20)',
+            fillStyle: 'hachure',
+            hachureAngle: -41,
+            hachureGap: 12,
+            fillWeight: 1.8,
+            stroke: th.danger,
+            strokeWidth: 2.5,
+            roughness: 1.25,
+            seed: barSeed,
+          });
+        } else {
+          rc.rectangle(x, y, barW, h, {
+            stroke: th.isLight ? 'rgba(20, 21, 24, 0.25)' : 'rgba(242, 239, 233, 0.18)',
+            strokeWidth: 1.5,
+            roughness: 0.9,
+            seed: barSeed,
+          });
+        }
+      }
 
       const itemPrefix = bar.prefix !== undefined ? bar.prefix : chartPrefix;
       const itemSuffix = bar.suffix !== undefined ? bar.suffix : chartSuffix;
@@ -3105,6 +3153,18 @@ function drawProgressMeter(props, currentMs, durationMs) {
     drawRoundedRect(trackX + 4, trackY + 4, Math.max(18, fillW - 8), trackH - 8, 12);
     ctx.fillStyle = fillGrad;
     ctx.fill();
+    if (rc && fillW > 28) {
+      rc.rectangle(trackX + 6, trackY + 6, Math.max(16, fillW - 12), trackH - 12, {
+        fill: th.isLight ? 'rgba(20, 21, 24, 0.14)' : 'rgba(255, 250, 235, 0.22)',
+        fillStyle: 'hachure',
+        hachureAngle: -45,
+        hachureGap: 14,
+        fillWeight: 1.5,
+        stroke: 'transparent',
+        roughness: 1.1,
+        seed: _activeSceneSeed + 19,
+      });
+    }
   } else {
     const markerP = easeOutBack(clamp01((currentMs - 260) / 500), 1.5);
     const pinX = trackX + 12;
@@ -3592,8 +3652,8 @@ function drawLineChart(props, currentMs, durationMs) {
   ctx.lineTo(chartRight, chartBottom);
   ctx.stroke();
 
-  const drawDur = Math.min(2200, Math.max(950, durationMs * 0.56));
-  const lineProgress = easeOutCubic(clamp01((currentMs - 220) / drawDur));
+  const drawDur = Math.min(2100, Math.max(920, durationMs * 0.54));
+  const lineProgress = drawStroke(currentMs / 1000, 0.2, drawDur / 1000);
   const revealX = chartLeft + chartW * lineProgress;
 
   if (lineProgress > 0.01 && coords.length >= 2) {
@@ -3602,12 +3662,28 @@ function drawLineChart(props, currentMs, durationMs) {
     ctx.rect(chartLeft - 20, chartTop - 60, revealX - chartLeft + 24, chartH + 120);
     ctx.clip();
 
+    const traceSmoothCurve = () => {
+      ctx.moveTo(coords[0].x, coords[0].y);
+      if (coords.length === 2) {
+        ctx.lineTo(coords[1].x, coords[1].y);
+        return;
+      }
+      for (let i = 1; i < coords.length - 1; i++) {
+        const midX = (coords[i].x + coords[i + 1].x) / 2;
+        const midY = (coords[i].y + coords[i + 1].y) / 2;
+        ctx.quadraticCurveTo(coords[i].x, coords[i].y, midX, midY);
+      }
+      const last = coords[coords.length - 1];
+      ctx.lineTo(last.x, last.y);
+    };
+
     const areaGrad = ctx.createLinearGradient(0, chartTop, 0, chartBottom);
     areaGrad.addColorStop(0, th.isLight ? 'rgba(196, 129, 18, 0.22)' : 'rgba(229, 169, 60, 0.24)');
     areaGrad.addColorStop(1, 'rgba(229, 169, 60, 0.0)');
     ctx.beginPath();
     ctx.moveTo(coords[0].x, chartBottom);
-    coords.forEach((c) => ctx.lineTo(c.x, c.y));
+    ctx.lineTo(coords[0].x, coords[0].y);
+    traceSmoothCurve();
     ctx.lineTo(coords[coords.length - 1].x, chartBottom);
     ctx.closePath();
     ctx.fillStyle = areaGrad;
@@ -3622,10 +3698,7 @@ function drawLineChart(props, currentMs, durationMs) {
       ctx.shadowBlur = 18;
     }
     ctx.beginPath();
-    ctx.moveTo(coords[0].x, coords[0].y);
-    for (let i = 1; i < coords.length; i++) {
-      ctx.lineTo(coords[i].x, coords[i].y);
-    }
+    traceSmoothCurve();
     ctx.stroke();
     clearShadow();
     ctx.restore();
@@ -3694,6 +3767,12 @@ function drawLineChart(props, currentMs, durationMs) {
           hlReachMs,
           { color: th.danger, seed: 67 }
         );
+        drawRoughArrow(bx + bw * 0.72, by + bh + 4, c.x - 10, c.y - 26, {
+          color: th.danger,
+          strokeWidth: 3.2,
+          progress: drawStroke(currentMs / 1000, (hlReachMs + 120) / 1000, 0.36),
+          seed: _activeSceneSeed + 71,
+        });
       }
     }
   });
@@ -4185,7 +4264,7 @@ function drawKineticBeat(props, currentMs, durationMs) {
 
         const styleChoice = props.accentStyle || (mood === 'neutral' ? 'underline' : 'highlighter');
         if (styleChoice === 'highlighter') {
-          const wipeP = clamp01((currentMs - hlDelay) / 420);
+          const wipeP = drawStroke(currentMs / 1000, hlDelay / 1000, 0.42);
           const wipeColor =
             mood === 'warning'
               ? th.isLight
@@ -4651,12 +4730,11 @@ function drawSocialToast(props, currentMs, durationMs) {
   const beatStepMs = Math.min(340, Math.max(180, (durationMs * 0.36) / Math.max(1, toasts.length)));
 
   toasts.forEach((toast, idx) => {
-    const delayMs = 120 + idx * beatStepMs;
-    const t = clamp01((currentMs - delayMs) / 420);
-    if (t <= 0.01) return;
-    const alpha = easeOutCubic(t);
-    const pop = easeOutBack(t, 1.32);
-    const slideY = lerp(52, 0, easeOutCubic(t));
+    const st = staggerProgress(currentMs / 1000, idx, 0.12, beatStepMs / 1000, 0.42, 46);
+    if (st.alpha <= 0.01) return;
+    const alpha = st.alpha;
+    const pop = st.pop;
+    const slideY = st.y;
 
     const tone = ['positive', 'negative', 'neutral'].includes(String(toast?.tone || '').toLowerCase())
       ? String(toast.tone).toLowerCase()
@@ -4676,7 +4754,7 @@ function drawSocialToast(props, currentMs, durationMs) {
 
     const cy = startY + idx * (cardH + gap) + slideY;
     const iconName = sanitizeIconName(toast?.icon || 'bell', 'bell');
-    const appLabel = String(toast?.app || 'ALERT').trim().toLocaleUpperCase('tr-TR');
+    const appLabel = smartUpper(String(toast?.app || 'ALERT').trim());
     const titleStr = String(toast?.title || '').trim();
     const subStr = String(toast?.subtitle || '').trim();
     const valStr = String(toast?.value || '').trim();
@@ -4736,7 +4814,7 @@ function drawSocialToast(props, currentMs, durationMs) {
           'hand_circle',
           { cx: vx + valPillW / 2, cy: vy + valPillH / 2, w: valPillW + 38, h: valPillH + 26 },
           currentMs,
-          delayMs + 420,
+          (120 + idx * beatStepMs) + 420,
           { color: toneColor, seed: 101 + idx }
         );
       }
@@ -4914,10 +4992,13 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
   const p = props || {};
+  _activeSceneSeed = computeDeterministicSeed(
+    `${template}|${p._sceneSeedKey || p.title || p.headline || p.text || p.filename || p.url || p.kicker || ''}`
+  );
   const isChroma = Boolean(p.chromaGreen || p.backgroundMode === 'chroma_green');
   const isTransparent = !isChroma && Boolean(p.transparent || p.backgroundMode === 'capcut_overlay');
   const progress = clamp01(currentMs / Math.max(1, durationMs));
-  const motionP = p.seamlessLoop ? 0.5 - 0.5 * Math.cos(progress * Math.PI * 2) : progress;
+  const motionP = p.seamlessLoop ? 0.5 - 0.5 * Math.cos(progress * Math.PI * 2) : cinematicCameraEase(progress);
 
   // 2.5D Fake Parallax camera rig: background moves slower (1.00 -> 1.02) than foreground (1.00 -> 1.055)
   const camMove = String(p.cameraMove || 'zoom_in').trim().toLowerCase();
@@ -4959,9 +5040,11 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
     drawEditorialBackdrop(p.accentColor || COLORS.amber, bgScale, getThemePalette(p), bgPanX, bgPanY);
   }
 
-  const exitFadeMs = Number(p.exitFadeMs) || 0;
-  const remaining = durationMs - currentMs;
-  const exitAlpha = exitFadeMs > 0 && remaining < exitFadeMs ? clamp01(remaining / exitFadeMs) : 1;
+  const tSec = currentMs / 1000;
+  const durSec = Math.max(0.2, durationMs / 1000);
+  const useExitFade = template !== 'broll_placeholder' && !p.seamlessLoop && p.disableExitFade !== true;
+  const customExitWindow = Number(p.exitFadeMs) > 0 ? Number(p.exitFadeMs) / 1000 : 0.28;
+  const exitState = useExitFade ? exitFade(tSec, durSec, customExitWindow) : { alpha: 1, scale: 1, y: 0 };
 
   // Layout placement ("centered" | "split_left" | "split_right") for CapCut side-by-side overlays
   const layoutMode = String(p.layout || 'centered').trim().toLowerCase();
@@ -4970,9 +5053,9 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
     layoutMode === 'split_left' ? -WIDTH * 0.20 : layoutMode === 'split_right' ? WIDTH * 0.20 : 0;
 
   ctx.save();
-  ctx.globalAlpha = exitAlpha;
-  ctx.translate(WIDTH / 2 + layoutOffsetX + fgPanX, HEIGHT / 2 + fgPanY);
-  ctx.scale(fgScale * layoutScale, fgScale * layoutScale);
+  ctx.globalAlpha = exitState.alpha;
+  ctx.translate(WIDTH / 2 + layoutOffsetX + fgPanX, HEIGHT / 2 + fgPanY + exitState.y);
+  ctx.scale(fgScale * layoutScale * exitState.scale, fgScale * layoutScale * exitState.scale);
   ctx.translate(-WIDTH / 2, -HEIGHT / 2);
 
   if (template === 'rolling_counter') {

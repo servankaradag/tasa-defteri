@@ -7653,9 +7653,14 @@ console.log("Ready:", plan.scenes.length);</textarea>
 
       btSelectedOutputFile = out.fileName;
       const sfxTxt = out.includeSfx ? ` · ${out.sfxCount || 0} SFX` : L(' · Silent SFX', ' · Sessiz SFX');
+      const perfTxt = out.avgFps
+        ? ` · ${out.elapsedSec}s (${out.avgFps} FPS · ${out.workers || 1}W)`
+        : out.elapsedSec
+          ? ` · ${out.elapsedSec}s`
+          : '';
       btEls.previewMeta.textContent = L(
-        `${out.durationSec || '?'}s · ${out.sceneCount || 0} scenes (${out.graphicCount || 0} graphics) · -14 LUFS${sfxTxt} · ${formatBytes(out.size)}`,
-        `${out.durationSec || '?'}s · ${out.sceneCount || 0} sahne (${out.graphicCount || 0} grafik) · -14 LUFS${sfxTxt} · ${formatBytes(out.size)}`
+        `${out.durationSec || '?'}s · ${out.sceneCount || 0} scenes (${out.graphicCount || 0} graphics) · -14 LUFS${sfxTxt}${perfTxt} · ${formatBytes(out.size)}`,
+        `${out.durationSec || '?'}s · ${out.sceneCount || 0} sahne (${out.graphicCount || 0} grafik) · -14 LUFS${sfxTxt}${perfTxt} · ${formatBytes(out.size)}`
       );
       btEls.downloadBtn.style.display = 'inline-flex';
       btEls.downloadBtn.href = out.fileUrl;
@@ -8041,7 +8046,7 @@ console.log("Ready:", plan.scenes.length);</textarea>
         } else if (text.includes('miksleniyor')) {
           btEls.progressFill.style.width = '96%';
           btEls.progressPct.textContent = '%96';
-          btEls.progressLabel.textContent = 'Ses (-14 LUFS) + vuruşa senkron SFX miksleniyor...';
+          btEls.progressLabel.textContent = L('Mixing audio (-14 LUFS) + beat-synced SFX...', 'Ses (-14 LUFS) + vuruşa senkron SFX miksleniyor...');
         }
       }
     }
@@ -8050,13 +8055,19 @@ console.log("Ready:", plan.scenes.length);</textarea>
       btIsRendering = false;
       const proj = getActiveBtProject();
       btEls.renderBtn.disabled = !proj || !proj.voiceExists;
-      btEls.renderBtn.textContent = '🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)';
-      btEls.progressLabel.textContent = `✓ ${btMeta?.fileName || 'Ana video'} hazır!`;
+      btEls.renderBtn.textContent = L('🎙️ Generate Voice-Synced Base Track (.mp4)', '🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)');
+      const perfInfo = btMeta?.avgFps
+        ? ` · ${btMeta.elapsedSec}s · ${btMeta.avgFps} FPS (${btMeta.workers || 1}W)`
+        : '';
+      btEls.progressLabel.textContent = L(
+        `✓ ${btMeta?.fileName || 'Base Track'} ready${perfInfo}!`,
+        `✓ ${btMeta?.fileName || 'Ana video'} hazır${perfInfo}!`
+      );
       btEls.progressPct.textContent = '%100';
       btEls.progressFill.style.width = '100%';
       setTimeout(() => {
         btEls.progressCard.classList.remove('show');
-      }, 2800);
+      }, 3600);
     }
 
     // Sub-tab bindings

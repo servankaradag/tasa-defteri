@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +16,14 @@ const TEMPLATE_DIR = path.join(__dirname, 'template');
 const ASSETS_DIR = path.join(PROJECT_ROOT, 'assets');
 const LOGOS_DIR = path.join(ASSETS_DIR, 'logos');
 const ROUGH_JS_PATH = path.join(PROJECT_ROOT, 'src', 'template', 'rough.min.js');
+const GSAP_JS_PATH = path.join(PROJECT_ROOT, 'node_modules', 'gsap', 'dist', 'gsap.min.js');
+
+export function getRenderConcurrency() {
+  const envVal = Number(process.env.RENDER_CONCURRENCY);
+  if (Number.isInteger(envVal) && envVal >= 1 && envVal <= 8) return envVal;
+  const cpuCount = Math.max(2, os.cpus()?.length || 4);
+  return Math.min(4, Math.max(2, Math.floor(cpuCount / 2)));
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -40,6 +49,9 @@ function startGraphicsServer() {
       if (pathname === '/rough.min.js') {
         target = ROUGH_JS_PATH;
         allowedRoot = path.dirname(ROUGH_JS_PATH);
+      } else if (pathname === '/gsap.min.js') {
+        target = GSAP_JS_PATH;
+        allowedRoot = path.dirname(GSAP_JS_PATH);
       } else if (pathname.startsWith('/logos/')) {
         target = path.resolve(path.join(LOGOS_DIR, pathname.slice('/logos/'.length)));
         allowedRoot = LOGOS_DIR;
@@ -86,7 +98,7 @@ function hashSegment(seg, width, height, fps) {
     .createHash('sha256')
     .update(
       JSON.stringify({
-        engineRev: 'v2.6-phase2-icons-and-templates',
+        engineRev: 'v2.7-phase3-gsap-parallel-hachure',
         template: seg.template,
         props: seg.props,
         transparent: isTransparentSegment(seg),
@@ -114,13 +126,14 @@ async function fileExists(p) {
  * Uses lossless RGBA PNG-in-MOV when alpha transparency is required for B-roll overlay,
  * or H.264 MP4 for opaque motion graphics.
  */
-function createClipEncoder({ outputPath, fps = 30, transparent = false, codecMode = 'auto' }) {
+function createClipEncoder({ outputPath, fps = 30, transparent = false, codecMode = 'auto', inputCodec = 'png' }) {
+  const safeInputCodec = !transparent && inputCodec === 'mjpeg' ? 'mjpeg' : 'png';
   const args = [
     '-y',
     '-f',
     'image2pipe',
     '-vcodec',
-    'png',
+    safeInputCodec,
     '-framerate',
     String(fps),
     '-i',
@@ -149,7 +162,7 @@ function createClipEncoder({ outputPath, fps = 30, transparent = false, codecMod
       '-c:v',
       'libx264',
       '-preset',
-      'medium',
+      'veryfast',
       '-crf',
       '20',
       '-maxrate',
@@ -214,7 +227,16 @@ function createClipEncoder({ outputPath, fps = 30, transparent = false, codecMod
     return done;
   };
 
-  return { writeFrame, finish };
+  const abort = () => {
+    try {
+      proc.stdin.destroy();
+    } catch {}
+    try {
+      if (!proc.killed) proc.kill('SIGKILL');
+    } catch {}
+  };
+
+  return { writeFrame, finish, abort, proc };
 }
 
 /**
@@ -967,8 +989,8 @@ export async function renderBaseTrackVideo({
   const height = 1080;
   const safeFps = Number(fps) === 60 ? 60 : 30;
   const totalDurationSec = Math.max(1.5, Number(project.durationSec) || 5);
-  const totalFrames = Math.ceil(totalDurationSec * safeFps);
-  const deltaSec = 1 / safeFps;
+  const totalFrames = Math.max(1, Math.round(totalDurationSec * safeFps));
+  const exactTotalDurSec = totalFrames / safeFps;
 
   const rawScenes = Array.isArray(project.scenes) && project.scenes.length > 0
     ? project.scenes
@@ -1018,17 +1040,25 @@ export async function renderBaseTrackVideo({
   const tmpDir = path.join(outputDir, `_bt_tmp_${safeSlug}_${Date.now()}`);
   await fs.mkdir(tmpDir, { recursive: true });
 
-  // Compute exact telescoping integer frame counts per scene so total frames match audio with ZERO drift
+  // CRITICAL: Cumulative telescoping integer frame math -> sum(segFrames) === totalFrames (ZERO Whisper drift!)
+  let cursorFrame = 0;
   const frameScenes = scenes.map((sc, idx) => {
     const isLast = idx === scenes.length - 1;
-    const startFrame = Math.round(sc.startSec * safeFps);
-    const endFrame = isLast ? totalFrames : Math.max(startFrame + 1, Math.round(sc.endSec * safeFps));
+    const startFrame = cursorFrame;
+    const remainingAfter = scenes.length - 1 - idx;
+    const targetEndFrame = isLast ? totalFrames : Math.round(sc.endSec * safeFps);
+    const endFrame = isLast
+      ? totalFrames
+      : Math.max(startFrame + 1, Math.min(totalFrames - remainingAfter, targetEndFrame));
     const segFrames = Math.max(1, endFrame - startFrame);
+    cursorFrame = endFrame;
     return {
       ...sc,
+      idx,
       startFrame,
       endFrame,
       segFrames,
+      exactStartSec: startFrame / safeFps,
       exactDurSec: segFrames / safeFps,
     };
   });
@@ -1040,11 +1070,49 @@ export async function renderBaseTrackVideo({
   const placeholderCacheReady = await isNonEmptyFile(cacheLoopTarget, 32768);
   const needsBrowser = graphicCount > 0 || (placeholderScenes.length > 0 && !placeholderCacheReady);
 
+  const configuredConcurrency = getRenderConcurrency();
+  const workerCount = needsBrowser
+    ? Math.max(1, Math.min(configuredConcurrency, Math.max(1, graphicCount)))
+    : Math.max(1, Math.min(configuredConcurrency, frameScenes.length));
+
   let server = null;
   let browser = null;
+  let context = null;
+  const workerPages = [];
+  const activeEncoders = new Set();
 
   try {
-    let page = null;
+    // Collect shared preload assets once for all parallel Playwright worker pages
+    const logoIds = new Set();
+    const mascotPoses = new Set();
+    const imageSpecs = [];
+    for (const sc of graphicScenes) {
+      const p = sc.props || {};
+      if (p.mascot?.pose && p.mascot.pose !== 'none') {
+        mascotPoses.add(String(p.mascot.pose).toLowerCase());
+      }
+      if (Array.isArray(p.items)) {
+        for (const it of p.items) {
+          if (it.logo || it.brand) logoIds.add(String(it.logo || it.brand).toLowerCase());
+        }
+      }
+      if (p.left?.logo) logoIds.add(String(p.left.logo).toLowerCase());
+      if (p.right?.logo) logoIds.add(String(p.right.logo).toLowerCase());
+      const rawDocImg = p.image || p.imagePath;
+      if (rawDocImg) {
+        const rawImg = String(rawDocImg).replace(/\\/g, '/');
+        const imgUrl =
+          rawImg.startsWith('http://') || rawImg.startsWith('https://') || rawImg.startsWith('/')
+            ? rawImg
+            : rawImg.startsWith('assets/')
+              ? `/${rawImg}`
+              : `/assets/${rawImg}`;
+        imageSpecs.push({ key: rawDocImg, url: imgUrl });
+      }
+    }
+    const logoList = Array.from(logoIds);
+    const mascotList = Array.from(mascotPoses);
+
     if (needsBrowser) {
       const srv = await startGraphicsServer();
       server = srv.server;
@@ -1053,87 +1121,80 @@ export async function renderBaseTrackVideo({
         args: CHROMIUM_LINUX_ARGS,
       });
 
-      const context = await browser.newContext({
+      context = await browser.newContext({
         viewport: { width, height },
         deviceScaleFactor: 1,
       });
-      page = await context.newPage();
-      page.on('pageerror', (err) => {
-        console.error(`\n[Ana Video Browser Hatasi] ${err.message}`);
-      });
 
-      await page.goto(`http://127.0.0.1:${srv.port}/`, { waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(() => window.__V2_GRAPHICS_READY__ === true, { timeout: 15000 });
-      await page.evaluate(async () => {
-        try {
-          await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
-        } catch {
-          // Offline fallback
-        }
-      });
-
-      // Preload all logos, images & 2D sheep mascot poses referenced across graphic scenes
-      const logoIds = new Set();
-      const mascotPoses = new Set();
-      const imageSpecs = [];
-      for (const sc of graphicScenes) {
-        const p = sc.props || {};
-        if (p.mascot?.pose && p.mascot.pose !== 'none') {
-          mascotPoses.add(String(p.mascot.pose).toLowerCase());
-        }
-        if (Array.isArray(p.items)) {
-          for (const it of p.items) {
-            if (it.logo || it.brand) logoIds.add(String(it.logo || it.brand).toLowerCase());
+      const pageUrl = `http://127.0.0.1:${srv.port}/`;
+      const createdPages = await Promise.all(
+        Array.from({ length: workerCount }, async (_, wIdx) => {
+          const p = await context.newPage();
+          p.on('pageerror', (err) => {
+            console.error(`\n[Ana Video Worker #${wIdx + 1} Browser Hatasi] ${err.message}`);
+          });
+          await p.goto(pageUrl, { waitUntil: 'domcontentloaded' });
+          await p.waitForFunction(() => window.__V2_GRAPHICS_READY__ === true, { timeout: 15000 });
+          await p.evaluate(async () => {
+            try {
+              await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
+            } catch {
+              // Offline fallback
+            }
+          });
+          if (logoList.length > 0) {
+            await p.evaluate((ids) => window.preloadLogos?.(ids), logoList);
           }
-        }
-        if (p.left?.logo) logoIds.add(String(p.left.logo).toLowerCase());
-        if (p.right?.logo) logoIds.add(String(p.right.logo).toLowerCase());
-        const rawDocImg = p.image || p.imagePath;
-        if (rawDocImg) {
-          const rawImg = String(rawDocImg).replace(/\\/g, '/');
-          const imgUrl =
-            rawImg.startsWith('http://') || rawImg.startsWith('https://') || rawImg.startsWith('/')
-              ? rawImg
-              : rawImg.startsWith('assets/')
-                ? `/${rawImg}`
-                : `/assets/${rawImg}`;
-          imageSpecs.push({ key: rawDocImg, url: imgUrl });
-        }
-      }
-      if (logoIds.size > 0) {
-        await page.evaluate((ids) => window.preloadLogos?.(ids), Array.from(logoIds));
-      }
-      if (imageSpecs.length > 0) {
-        await page.evaluate((imgs) => window.preloadImages?.(imgs), imageSpecs);
-      }
-      if (mascotPoses.size > 0) {
-        await page.evaluate((poses) => window.preloadMascots?.(poses), Array.from(mascotPoses));
-      }
+          if (imageSpecs.length > 0) {
+            await p.evaluate((imgs) => window.preloadImages?.(imgs), imageSpecs);
+          }
+          if (mascotList.length > 0) {
+            await p.evaluate((poses) => window.preloadMascots?.(poses), mascotList);
+          }
+          return p;
+        })
+      );
+      workerPages.push(...createdPages);
     }
 
     let placeholderLoopPath = null;
     if (placeholderScenes.length > 0) {
-      const loopInfo = await ensurePlaceholderLoopClip({ fps: safeFps, page });
+      const loopInfo = await ensurePlaceholderLoopClip({ fps: safeFps, page: workerPages[0] || null });
       placeholderLoopPath = loopInfo.cachePath;
     }
 
     const startTime = Date.now();
     console.log(
-      `[Ana Video] Hizli hibrit uretim: ${fileName} [${frameScenes.length} sahne: ${graphicCount} grafik + ${placeholderScenes.length} hizli FFmpeg placeholder, ${totalDurationSec.toFixed(2)}s @ ${safeFps}fps]`
+      `[Ana Video] Paralel render (${workerCount} worker): ${fileName} [${frameScenes.length} sahne: ${graphicCount} grafik + ${placeholderScenes.length} placeholder, ${totalFrames} kare @ ${safeFps}fps]`
     );
 
-    const segmentPaths = [];
+    const segmentPaths = new Array(frameScenes.length);
     let completedFrames = 0;
+    let completedScenes = 0;
     let previewCaptured = false;
     const firstGraphicIdx = frameScenes.findIndex((s) => s.template !== 'broll_placeholder');
 
-    for (let idx = 0; idx < frameScenes.length; idx++) {
-      const sc = frameScenes[idx];
+    const emitTelemetry = () => {
+      const elapsedSec = Math.max(0.1, (Date.now() - startTime) / 1000);
+      const avgFps = Number((completedFrames / elapsedSec).toFixed(1));
+      onProgress({
+        frame: Math.min(totalFrames, completedFrames),
+        totalFrames,
+        pct: Math.min(99, Math.round((completedFrames / totalFrames) * 100)),
+        sceneIdx: completedScenes,
+        sceneCount: frameScenes.length,
+        avgFps,
+        elapsedSec: Number(elapsedSec.toFixed(1)),
+        workers: workerCount,
+      });
+    };
+
+    const renderSingleScene = async (sc, workerPage) => {
+      const idx = sc.idx;
       const segPath = path.join(tmpDir, `seg_${String(idx + 1).padStart(3, '0')}.mp4`);
-      segmentPaths.push(segPath);
+      segmentPaths[idx] = segPath;
 
       if (sc.template === 'broll_placeholder') {
-        // Ultra-fast FFmpeg loop slice directly from cached 4s dark-grain placeholder (ZERO Playwright frames!)
         await runFfmpegArgs(
           [
             '-y',
@@ -1166,58 +1227,83 @@ export async function renderBaseTrackVideo({
           ],
           `FFmpeg placeholder kesim hatasi (${sc.id})`
         );
-
         completedFrames += sc.segFrames;
-        onProgress({
-          frame: Math.min(totalFrames, completedFrames),
-          totalFrames,
-          pct: Math.min(99, Math.round((completedFrames / totalFrames) * 100)),
-          sceneIdx: idx + 1,
-          sceneCount: frameScenes.length,
-        });
-      } else {
-        // Render ONLY genuine infographic scenes frame-by-frame via Playwright + graphics-engine.js
-        const encoder = createClipEncoder({
-          outputPath: segPath,
-          fps: safeFps,
-          transparent: false,
-          codecMode: 'h264_basetrack',
-        });
+        completedScenes++;
+        emitTelemetry();
+        return;
+      }
 
+      // Fast direct JPEG->FFmpeg stdin pipe (zero per-frame disk PNG I/O, ~6-8x faster capture)
+      const encoder = createClipEncoder({
+        outputPath: segPath,
+        fps: safeFps,
+        transparent: false,
+        codecMode: 'h264_basetrack',
+        inputCodec: 'mjpeg',
+      });
+      activeEncoders.add(encoder);
+
+      try {
         const sceneDurMs = Math.max(200, sc.exactDurSec * 1000);
         const deltaMs = 1000 / safeFps;
         const capturePreviewHere = !previewCaptured && idx === firstGraphicIdx;
-        const previewLocalFrame = Math.min(sc.segFrames - 1, Math.round(sc.segFrames * 0.75));
-        const effectiveProps = { ...sc.props, transparent: false, backgroundMode: 'mp4_full' };
+        const previewLocalFrame = Math.min(sc.segFrames - 1, Math.round(sc.segFrames * 0.6));
+        const effectiveProps = {
+          ...sc.props,
+          _sceneSeedKey: `${sc.id}|${sc.template}|${idx}`,
+          transparent: false,
+          backgroundMode: 'mp4_full',
+        };
 
         for (let lf = 0; lf < sc.segFrames; lf++) {
           const localMs = lf * deltaMs;
-          await page.evaluate(
+          await workerPage.evaluate(
             ({ tpl, p, ms, dur }) => window.renderGraphic(tpl, p, ms, dur),
             { tpl: sc.template, p: effectiveProps, ms: localMs, dur: sceneDurMs }
           );
-          const pngBuf = await page.screenshot({ type: 'png', omitBackground: false });
-          if (capturePreviewHere && lf === previewLocalFrame) {
-            await fs.writeFile(previewPath, pngBuf);
+          if (capturePreviewHere && lf === previewLocalFrame && !previewCaptured) {
             previewCaptured = true;
+            const thumbPng = await workerPage.screenshot({ type: 'png', omitBackground: false });
+            await fs.writeFile(previewPath, thumbPng);
           }
-          await encoder.writeFrame(pngBuf);
+          const jpgBuf = await workerPage.screenshot({ type: 'jpeg', quality: 95 });
+          await encoder.writeFrame(jpgBuf);
 
           completedFrames++;
           if ((lf + 1) % 15 === 0 || lf + 1 === sc.segFrames) {
-            onProgress({
-              frame: Math.min(totalFrames, completedFrames),
-              totalFrames,
-              pct: Math.min(99, Math.round((completedFrames / totalFrames) * 100)),
-              sceneIdx: idx + 1,
-              sceneCount: frameScenes.length,
-            });
+            emitTelemetry();
           }
         }
 
         await encoder.finish();
+        completedScenes++;
+        emitTelemetry();
+      } catch (err) {
+        encoder.abort();
+        throw err;
+      } finally {
+        activeEncoders.delete(encoder);
       }
-    }
+    };
+
+    // Shared atomic queue pulled concurrently by all N Playwright worker pages
+    let nextTaskIdx = 0;
+    let firstWorkerError = null;
+    const poolRunners = Array.from({ length: workerCount }, async (_, wIdx) => {
+      const wPage = workerPages[wIdx] || null;
+      while (!firstWorkerError) {
+        const cur = nextTaskIdx++;
+        if (cur >= frameScenes.length) break;
+        try {
+          await renderSingleScene(frameScenes[cur], wPage);
+        } catch (err) {
+          if (!firstWorkerError) firstWorkerError = err;
+          break;
+        }
+      }
+    });
+    await Promise.all(poolRunners);
+    if (firstWorkerError) throw firstWorkerError;
 
     if (!previewCaptured && placeholderLoopPath) {
       await runFfmpegArgs(
@@ -1259,8 +1345,8 @@ export async function renderBaseTrackVideo({
         if (sc.template === 'broll_placeholder') continue;
         const localCues = buildTemplateSfxCues(sc.template, sc.props, sc.exactDurSec);
         for (const c of localCues) {
-          const globalAt = Number((sc.startSec + c.atSec).toFixed(3));
-          if (globalAt < totalDurationSec - 0.1) {
+          const globalAt = Number((sc.exactStartSec + c.atSec).toFixed(3));
+          if (globalAt < exactTotalDurSec - 0.1) {
             timelineCues.push({ ...c, atSec: globalAt });
           }
         }
@@ -1275,18 +1361,20 @@ export async function renderBaseTrackVideo({
       voicePath: absVoicePath,
       outputPath: finalPath,
       cues: timelineCues,
-      durationSec: totalDurationSec,
+      durationSec: exactTotalDurSec,
     });
 
     const st = await fs.stat(finalPath);
     const elapsedSec = Number(((Date.now() - startTime) / 1000).toFixed(1));
+    const avgFps = Number((totalFrames / Math.max(0.1, elapsedSec)).toFixed(1));
     const meta = {
       fileName,
       baseName: safeSlug,
       projectId: project.id,
       title: project.title || safeSlug,
-      durationSec: Number(totalDurationSec.toFixed(2)),
+      durationSec: Number(exactTotalDurSec.toFixed(3)),
       fps: safeFps,
+      totalFrames,
       sceneCount: frameScenes.length,
       graphicCount,
       includeSfx: Boolean(includeSfx && sfxCount > 0),
@@ -1296,6 +1384,8 @@ export async function renderBaseTrackVideo({
       previewUrl: `/output/base_tracks/${encodeURIComponent(previewName)}`,
       createdAt: new Date().toISOString(),
       elapsedSec,
+      avgFps,
+      workers: workerCount,
     };
     await fs.writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf-8');
     await fs.writeFile(
@@ -1310,12 +1400,19 @@ export async function renderBaseTrackVideo({
     ).catch(() => {});
 
     console.log(
-      `[Ana Video] Hazir: ${fileName} (${(st.size / (1024 * 1024)).toFixed(2)} MB, ${frameScenes.length} sahne, ${sfxCount} SFX, ${elapsedSec}s)`
+      `[Ana Video] Hazir: ${fileName} (${(st.size / (1024 * 1024)).toFixed(2)} MB, ${frameScenes.length} sahne, ${totalFrames} kare, ${elapsedSec}s, ${avgFps} FPS · ${workerCount} worker)`
     );
     return { ...meta, outputPath: finalPath };
   } finally {
+    for (const enc of activeEncoders) {
+      enc.abort();
+    }
+    activeEncoders.clear();
+    await Promise.all(workerPages.map((p) => p.close().catch(() => {})));
+    if (context) await context.close().catch(() => {});
     if (browser) await browser.close().catch(() => {});
     if (server) await new Promise((resolve) => server.close(resolve));
+    await fs.unlink(silentVideoPath).catch(() => {});
     await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
 }
