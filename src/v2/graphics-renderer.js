@@ -86,7 +86,7 @@ function hashSegment(seg, width, height, fps) {
     .createHash('sha256')
     .update(
       JSON.stringify({
-        engineRev: 'v2.5-phase1-sheep-mascot',
+        engineRev: 'v2.6-phase2-icons-and-templates',
         template: seg.template,
         props: seg.props,
         transparent: isTransparentSegment(seg),
@@ -401,13 +401,19 @@ function buildTemplateSfxCues(template, props = {}, durationSec = 4.5) {
       cues.push({ file: 'pop_hit.mp3', atSec: Number(((spinMs * 0.75) / 1000).toFixed(2)), volumeDb: -6 });
     }
   } else if (template === 'timeline_strip') {
-    const nodes = Array.isArray(props.nodes) && props.nodes.length >= 2 ? props.nodes : [0, 1, 2];
+    const nodes =
+      Array.isArray(props.steps) && props.steps.length >= 2
+        ? props.steps
+        : Array.isArray(props.nodes) && props.nodes.length >= 2
+          ? props.nodes
+          : [0, 1, 2];
     const beatStepMs = Math.min(680, Math.max(380, (durMs * 0.48) / Math.max(1, nodes.length)));
     cues.push({ file: 'whoosh_clean.mp3', atSec: 0.14, volumeDb: -10 });
     nodes.forEach((n, idx) => {
       const tSec = Number(((280 + idx * beatStepMs) / 1000).toFixed(2));
-      cues.push({ file: 'pop_hit.mp3', atSec: tSec, volumeDb: n?.critical ? -5 : -8 });
-      if (n?.critical) {
+      const isCrit = Boolean(n?.critical || n?.active);
+      cues.push({ file: 'pop_hit.mp3', atSec: tSec, volumeDb: isCrit ? -5 : -8 });
+      if (isCrit) {
         cues.push({ file: 'whoosh_clean.mp3', atSec: Number((tSec + 0.34).toFixed(2)), volumeDb: -8 });
       }
     });
@@ -427,7 +433,12 @@ function buildTemplateSfxCues(template, props = {}, durationSec = 4.5) {
     cues.push({ file: 'counter_rise.mp3', atSec: Number(hlDelay.toFixed(2)), volumeDb: -12 });
     cues.push({ file: 'pop_hit.mp3', atSec: Number((hlDelay + 0.52).toFixed(2)), volumeDb: -7 });
   } else if (template === 'bar_chart') {
-    const bars = Array.isArray(props.bars) ? props.bars : [{}, {}, {}, {}];
+    const bars =
+      Array.isArray(props.items) && props.items.length > 0
+        ? props.items
+        : Array.isArray(props.bars)
+          ? props.bars
+          : [{}, {}, {}, {}];
     bars.forEach((b, idx) => {
       const tSec = Number(((200 + idx * 170) / 1000).toFixed(2));
       cues.push({ file: 'pop_hit.mp3', atSec: tSec, volumeDb: b?.highlight ? -6 : -10 });
@@ -474,6 +485,22 @@ function buildTemplateSfxCues(template, props = {}, durationSec = 4.5) {
   } else if (template === 'spectrum_gauge') {
     cues.push({ file: 'whoosh_clean.mp3', atSec: 0.24, volumeDb: -9 });
     cues.push({ file: 'pop_hit.mp3', atSec: 0.72, volumeDb: -6 });
+  } else if (template === 'kinetic_beat') {
+    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.08, volumeDb: -10 });
+    cues.push({ file: 'pop_hit.mp3', atSec: 0.42, volumeDb: -8 });
+  } else if (template === 'code_window') {
+    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.1, volumeDb: -10 });
+    cues.push({ file: 'pop_hit.mp3', atSec: 0.56, volumeDb: -8 });
+  } else if (template === 'browser_card') {
+    cues.push({ file: 'whoosh_clean.mp3', atSec: 0.1, volumeDb: -9 });
+    cues.push({ file: 'pop_hit.mp3', atSec: 0.52, volumeDb: -7 });
+  } else if (template === 'social_toast') {
+    const toasts = Array.isArray(props.toasts) && props.toasts.length > 0 ? props.toasts.slice(0, 3) : [{}];
+    const beatMs = Math.min(340, Math.max(180, (durMs * 0.36) / toasts.length));
+    toasts.forEach((t, idx) => {
+      const tSec = Number(((120 + idx * beatMs) / 1000).toFixed(2));
+      cues.push({ file: 'pop_hit.mp3', atSec: tSec, volumeDb: t?.tone === 'negative' ? -6 : -8 });
+    });
   }
 
   return cues.filter((c) => c.atSec < durationSec - 0.15);

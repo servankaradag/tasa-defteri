@@ -1,5 +1,9 @@
+import { ICON_NAMES, drawIcon, sanitizeIconName } from './icon-registry.js';
+
 const WIDTH = 1920;
 const HEIGHT = 1080;
+
+window.__V2_ICON_NAMES__ = ICON_NAMES;
 
 const COLORS = {
   bgCenter: '#1A1C21',
@@ -1529,23 +1533,179 @@ function drawRollingCounter(props, currentMs, durationMs) {
 /**
  * Template 2: bar_chart (Clean Flexible Formatting + Theme + Spring Pop + Rough.js Emphasis)
  */
+function resolveUnitAffixes(props = {}) {
+  let prefix = props.prefix !== undefined && props.prefix !== null ? String(props.prefix) : '';
+  let suffix = props.suffix !== undefined && props.suffix !== null ? String(props.suffix) : '';
+  const unit = String(props.unit || '').trim();
+  if (unit && !prefix && !suffix) {
+    if (/^[$€£₺]$/.test(unit)) {
+      prefix = unit;
+    } else if (/^[%xX+]$/.test(unit)) {
+      suffix = unit;
+    } else {
+      suffix = ` ${unit}`;
+    }
+  }
+  return { prefix, suffix };
+}
+
+function smartUpper(str) {
+  const s = String(str || '');
+  return /[çğıöşüÇĞİÖŞÜ]/.test(s) ? s.toLocaleUpperCase('tr-TR') : s.toUpperCase();
+}
+
+function drawEditorialKicker(kicker, th, alpha = 1, yPos = 96, iconName = '') {
+  const txt = String(kicker || '').trim();
+  if (!txt) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = "800 20px 'Plus Jakarta Sans', sans-serif";
+  const label = smartUpper(txt);
+  const hasIcon = Boolean(iconName && iconName !== 'none');
+  const textW = ctx.measureText(label).width;
+  const pillW = Math.min(820, textW + (hasIcon ? 64 : 40));
+  const pillH = 40;
+  const px = WIDTH / 2 - pillW / 2;
+  const py = yPos - pillH / 2;
+  drawRoundedRect(px, py, pillW, pillH, 999);
+  ctx.fillStyle = th.badgeFill;
+  ctx.fill();
+  ctx.strokeStyle = th.badgeStroke;
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  if (hasIcon) {
+    drawIcon(ctx, iconName, px + 16, yPos - 10, 20, th.accent, 2.2);
+  }
+  ctx.fillStyle = th.accent;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, WIDTH / 2 + (hasIcon ? 12 : 0), yPos + 1);
+  ctx.restore();
+}
+
 function drawBarChart(props, currentMs, durationMs) {
   const th = getThemePalette(props);
-  const bars = Array.isArray(props.bars) ? props.bars : [];
+  const rawList =
+    Array.isArray(props.items) && props.items.length > 0
+      ? props.items
+      : Array.isArray(props.bars)
+        ? props.bars
+        : [];
+  const bars = rawList.slice(0, 6);
   const intro = easeOutCubic(clamp01(currentMs / 400));
+  const orientation = String(props.orientation || 'vertical').trim().toLowerCase() === 'horizontal' ? 'horizontal' : 'vertical';
+  const { prefix: chartPrefix, suffix: chartSuffix } = resolveUnitAffixes(props);
+  const chartDecimals = props.decimals;
 
   ctx.save();
   ctx.globalAlpha = intro;
 
+  if (props.kicker) {
+    drawEditorialKicker(props.kicker, th, intro, 94);
+  }
+
   if (props.title) {
+    const titleY = props.kicker ? 158 : 165;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = th.text;
-    ctx.font = "800 54px 'Plus Jakarta Sans', sans-serif";
-    ctx.fillText(props.title, WIDTH / 2, 165);
-    drawRoundedRect(WIDTH / 2 - 70, 212, 140, 5, 3);
+    const fSize = fitFontSize(String(props.title), 1460, 52, 32, 800);
+    ctx.font = `800 ${fSize}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillText(String(props.title), WIDTH / 2, titleY);
+    drawRoundedRect(WIDTH / 2 - 70, titleY + 44, 140, 5, 3);
     ctx.fillStyle = th.accent;
     ctx.fill();
+  }
+
+  if (orientation === 'horizontal' && bars.length > 0) {
+    const maxVal = Math.max(...bars.map((b) => Number(b.value) || 0), 1) * 1.12;
+    const labelRight = 460;
+    const barLeft = 490;
+    const barMaxW = 1040;
+    const topY = props.title ? 268 : 210;
+    const availH = 910 - topY;
+    const rowStep = availH / bars.length;
+    const barH = Math.min(82, Math.max(42, rowStep * 0.56));
+
+    ctx.strokeStyle = th.axisLine;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(barLeft, topY - 14);
+    ctx.lineTo(barLeft, topY + availH - 12);
+    ctx.stroke();
+
+    bars.forEach((bar, idx) => {
+      const delayMs = 180 + idx * 150;
+      const growDur = Math.max(620, durationMs * 0.4);
+      const rawT = clamp01((currentMs - delayMs) / growDur);
+      const springP = easeOutBack(rawT, 1.12);
+      const valueP = easeOutCubic(rawT);
+      const numericVal = Number(bar.value) || 0;
+      const targetW = (numericVal / maxVal) * barMaxW;
+      const w = numericVal <= 0 ? 10 : Math.max(12, targetW * springP);
+      const cy = topY + rowStep * idx + rowStep * 0.5;
+      const y = cy - barH / 2;
+      const isHighlight = Boolean(bar.highlight);
+
+      const lbl = String(bar.label || '');
+      const lblFont = fitFontSize(lbl, 310, 30, 20, isHighlight ? 800 : 700);
+      ctx.font = `${isHighlight ? 800 : 700} ${lblFont}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillStyle = isHighlight ? th.text : th.muted;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(lbl, labelRight, cy);
+
+      drawRoundedRect(barLeft + 2, y, barMaxW, barH, [0, 14, 14, 0]);
+      ctx.fillStyle = th.barTrack;
+      ctx.fill();
+
+      ctx.save();
+      if (isHighlight && !th.isLight) {
+        ctx.shadowColor = 'rgba(229, 169, 60, 0.36)';
+        ctx.shadowBlur = 24;
+      }
+      drawRoundedRect(barLeft + 2, y, w, barH, [0, 14, 14, 0]);
+      ctx.fillStyle = isHighlight ? th.accent : th.barMuted;
+      ctx.fill();
+      ctx.restore();
+
+      if (isHighlight && rawT > 0.72 && typeof rough !== 'undefined') {
+        try {
+          const rc = rough.canvas(canvas);
+          rc.rectangle(barLeft + 2, y - 3, Math.max(20, w), barH + 6, {
+            stroke: th.danger,
+            strokeWidth: 2.6,
+            roughness: 1.4,
+            seed: 31 + idx,
+          });
+        } catch {}
+      }
+
+      const itemPrefix = bar.prefix !== undefined ? bar.prefix : chartPrefix;
+      const itemSuffix = bar.suffix !== undefined ? bar.suffix : chartSuffix;
+      const itemDecimals =
+        bar.decimals !== undefined && bar.decimals !== null && bar.decimals !== ''
+          ? bar.decimals
+          : chartDecimals !== undefined && chartDecimals !== null && chartDecimals !== ''
+            ? chartDecimals
+            : Number.isInteger(numericVal)
+              ? 0
+              : 1;
+      const valText = formatMetricNumber(numericVal * valueP, {
+        prefix: itemPrefix,
+        suffix: itemSuffix,
+        decimals: itemDecimals,
+        useCommas: true,
+      });
+      ctx.font = "800 34px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillStyle = isHighlight ? th.accent : th.text;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(valText, Math.min(WIDTH - 190, barLeft + w + 24), cy);
+    });
+
+    ctx.restore();
+    return;
   }
 
   const chartLeft = 250;
@@ -1578,9 +1738,6 @@ function drawBarChart(props, currentMs, durationMs) {
     const maxVal = Math.max(...bars.map((b) => Number(b.value) || 0), 1) * 1.15;
     const slotW = chartW / bars.length;
     const barW = Math.min(185, slotW * 0.56);
-    const chartPrefix = props.prefix || '';
-    const chartSuffix = props.suffix ?? '';
-    const chartDecimals = props.decimals;
 
     bars.forEach((bar, idx) => {
       const delayMs = 200 + idx * 170;
@@ -1637,9 +1794,11 @@ function drawBarChart(props, currentMs, durationMs) {
         );
       }
 
+      const lblStr = String(bar.label || '');
+      const lblFont = fitFontSize(lblStr, Math.max(120, slotW - 18), 30, 18, 700);
       ctx.fillStyle = isHighlight ? th.text : th.muted;
-      ctx.font = "700 30px 'Plus Jakarta Sans', sans-serif";
-      ctx.fillText(bar.label || '', x + barW / 2, chartBottom + 54);
+      ctx.font = `700 ${lblFont}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillText(lblStr, x + barW / 2, chartBottom + 54);
     });
   }
 
@@ -2309,7 +2468,20 @@ function drawTimelineStrip(props, currentMs, durationMs) {
     { year: '2022', value: '14.5M', label: 'ESCALATION', critical: false },
     { year: '2026', value: '32.0M', label: 'MILESTONE', critical: true },
   ];
-  const nodes = Array.isArray(props.nodes) && props.nodes.length >= 2 ? props.nodes : defaultNodes;
+  const mappedSteps =
+    Array.isArray(props.steps) && props.steps.length >= 2
+      ? props.steps.slice(0, 5).map((st) => ({
+          year: String(st.date || st.year || ''),
+          value: String(st.label || st.value || ''),
+          label: String(st.detail || ''),
+          critical: Boolean(st.active || st.critical),
+        }))
+      : null;
+  const nodes = (
+    mappedSteps ||
+    (Array.isArray(props.nodes) && props.nodes.length >= 2 ? props.nodes : defaultNodes)
+  ).slice(0, 5);
+  const hasExplicitCritical = nodes.some((n) => Boolean(n.critical));
   const rawVariant = String(props.endVariant || 'neutral').trim().toLowerCase();
   const endVariant = rawVariant === 'danger' || rawVariant === 'goal' ? rawVariant : 'neutral';
 
@@ -2318,8 +2490,8 @@ function drawTimelineStrip(props, currentMs, durationMs) {
   const panX = lerp(34, -34, easeOutCubic(progress));
 
   const titleAlpha = easeOutCubic(clamp01(currentMs / 320));
-  const trackLeft = 240;
-  const trackRight = WIDTH - 240;
+  const trackLeft = 300;
+  const trackRight = WIDTH - 300;
   const trackY = 560;
   const trackSpan = trackRight - trackLeft;
   const lineDurMs = Math.min(2400, Math.max(1100, durationMs * 0.55));
@@ -2328,23 +2500,30 @@ function drawTimelineStrip(props, currentMs, durationMs) {
   ctx.save();
   ctx.translate(panX, 0);
 
+  if (props.kicker) {
+    drawEditorialKicker(props.kicker, th, titleAlpha, 92);
+  }
+
   // Top header pill
   const headerText = String(props.title || `${nodes[0].year} — ${nodes[nodes.length - 1].year}`).trim();
   if (headerText) {
+    const headerY = props.kicker ? 168 : 169;
     ctx.save();
     ctx.globalAlpha = titleAlpha;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = "800 32px 'Plus Jakarta Sans', sans-serif";
-    const pillW = Math.max(220, ctx.measureText(headerText).width + 72);
-    drawRoundedRect(WIDTH / 2 - pillW / 2, 138, pillW, 60, 999);
+    const hUpper = smartUpper(headerText);
+    const hFont = fitFontSize(hUpper, 1320, 32, 22, 800);
+    ctx.font = `800 ${hFont}px 'Plus Jakarta Sans', sans-serif`;
+    const pillW = Math.min(1400, Math.max(220, ctx.measureText(hUpper).width + 72));
+    drawRoundedRect(WIDTH / 2 - pillW / 2, headerY - 30, pillW, 60, 999);
     ctx.fillStyle = th.badgeFill;
     ctx.fill();
     ctx.strokeStyle = th.badgeStroke;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = th.accent;
-    ctx.fillText(headerText.toLocaleUpperCase('tr-TR'), WIDTH / 2, 169);
+    ctx.fillText(hUpper, WIDTH / 2, headerY);
     ctx.restore();
   }
 
@@ -2391,7 +2570,7 @@ function drawTimelineStrip(props, currentMs, durationMs) {
     const pop = easeOutBack(localT, 1.65);
     if (alpha <= 0.01) return;
 
-    const isEndOrHighlighted = Boolean(node.critical) || idx === nodes.length - 1;
+    const isEndOrHighlighted = Boolean(node.critical) || (!hasExplicitCritical && idx === nodes.length - 1);
     const isDangerNode = isEndOrHighlighted && endVariant === 'danger';
     const isGoalNode = isEndOrHighlighted && endVariant === 'goal';
     const isNeutralEnd = isEndOrHighlighted && endVariant === 'neutral';
@@ -2447,18 +2626,20 @@ function drawTimelineStrip(props, currentMs, durationMs) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isDangerNode ? th.dangerBright : isGoalNode ? th.accent : th.text;
-    ctx.font = `800 ${isDangerNode || isGoalNode ? 80 : 66}px 'Plus Jakarta Sans', sans-serif`;
+    const yearStr = String(node.year || '');
+    const maxYearW = Math.max(170, stepX * 0.85);
+    const yearFont = fitFontSize(yearStr, maxYearW, isDangerNode || isGoalNode ? 76 : 62, 32, 800);
+    ctx.font = `800 ${yearFont}px 'Plus Jakarta Sans', sans-serif`;
     if ((isDangerNode || isGoalNode) && !th.isLight) {
       ctx.shadowColor = isDangerNode ? 'rgba(217, 56, 41, 0.45)' : 'rgba(229, 169, 60, 0.40)';
       ctx.shadowBlur = 22;
     }
-    const yearStr = String(node.year || '');
     const yearW = ctx.measureText(yearStr).width;
     ctx.fillText(yearStr, nx, yearY);
     ctx.shadowBlur = 0;
 
     // Metric card below node
-    const cardW = Math.min(340, Math.max(240, stepX * 0.72));
+    const cardW = Math.min(340, Math.max(210, stepX * 0.80));
     const cardH = node.label ? 156 : 112;
     const cardY = trackY + 72 + (1 - pop) * 32;
 
@@ -2484,14 +2665,18 @@ function drawTimelineStrip(props, currentMs, durationMs) {
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = isDangerNode ? (th.isLight ? th.danger : COLORS.paper) : isGoalNode ? th.accent : th.accent;
-    ctx.font = `800 ${isDangerNode || isGoalNode ? 52 : 44}px 'Plus Jakarta Sans', sans-serif`;
-    ctx.fillText(String(node.value || ''), nx, cardY + (node.label ? 58 : cardH / 2));
+    const valStr = String(node.value || '');
+    const valFont = fitFontSize(valStr, cardW - 28, isDangerNode || isGoalNode ? 48 : 40, 22, 800);
+    ctx.fillStyle = isDangerNode ? (th.isLight ? th.danger : COLORS.paper) : th.accent;
+    ctx.font = `800 ${valFont}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillText(valStr, nx, cardY + (node.label ? 58 : cardH / 2));
 
     if (node.label) {
+      const detStr = smartUpper(node.label);
+      const detFont = fitFontSize(detStr, cardW - 28, 21, 14, 700);
       ctx.fillStyle = isDangerNode ? (th.isLight ? th.danger : '#FCA5A5') : isGoalNode ? (th.isLight ? '#8A5A0A' : '#F6D78B') : th.muted;
-      ctx.font = "700 21px 'Plus Jakarta Sans', sans-serif";
-      ctx.fillText(String(node.label).toLocaleUpperCase('tr-TR'), nx, cardY + 114);
+      ctx.font = `700 ${detFont}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillText(detStr, nx, cardY + 114);
     }
     ctx.restore();
 
@@ -3337,8 +3522,7 @@ function drawLineChart(props, currentMs, durationMs) {
   ];
   const points = (Array.isArray(props.points) && props.points.length >= 2 ? props.points : defaultPts).slice(0, 8);
   const lineColor = props.lineColor || th.accent;
-  const prefix = props.prefix || '';
-  const suffix = props.suffix || '';
+  const { prefix, suffix } = resolveUnitAffixes(props);
   const allInts = points.every((pt) => Number.isInteger(Number(pt.value) || 0));
   const decimals =
     props.decimals !== undefined && props.decimals !== null && props.decimals !== ''
@@ -3347,7 +3531,10 @@ function drawLineChart(props, currentMs, durationMs) {
         ? 0
         : 1;
 
-  drawEditorialHeader(props.title || 'TREND', th, introAlpha, 145);
+  if (props.kicker) {
+    drawEditorialKicker(props.kicker, th, introAlpha, 90);
+  }
+  drawEditorialHeader(props.title || 'TREND', th, introAlpha, props.kicker ? 156 : 145);
 
   const chartLeft = 240;
   const chartRight = WIDTH - 220;
@@ -3477,7 +3664,8 @@ function drawLineChart(props, currentMs, durationMs) {
       if (callT > 0.02) {
         const callPop = easeSpring(callT, 1.3);
         const valText = formatMetricNumber(c.value, { prefix, suffix, decimals });
-        const fullTag = props.highlightLabel ? `${String(props.highlightLabel).toUpperCase()} · ${valText}` : valText;
+        const focusNote = String(props.annotation || props.highlightLabel || '').trim();
+        const fullTag = focusNote ? `${focusNote.toUpperCase()} · ${valText}` : valText;
         ctx.font = "800 30px 'Plus Jakarta Sans', sans-serif";
         const bw = Math.max(150, ctx.measureText(fullTag).width + 48);
         const bh = 58;
@@ -3905,6 +4093,682 @@ function drawSpectrumGauge(props, currentMs, durationMs) {
   ctx.restore();
 }
 
+// ============================================================================
+// PHASE 2 EDITORIAL TEMPLATES: kinetic_beat, code_window, browser_card, social_toast
+// ============================================================================
+
+function drawKineticBeat(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
+  const introAlpha = easeOutCubic(clamp01(currentMs / 280));
+  const mood = ['accent', 'warning', 'neutral'].includes(String(props.mood || '').toLowerCase())
+    ? String(props.mood).toLowerCase()
+    : 'neutral';
+  const moodColor = mood === 'warning' ? th.danger : th.accent;
+
+  const rawLines = Array.isArray(props.lines) && props.lines.length > 0
+    ? props.lines.map((s) => String(s || '').trim()).filter(Boolean)
+    : [];
+  const fullText = rawLines.length > 0 ? rawLines.join(' ') : String(props.text || 'Every detail matters.').trim();
+  const highlightWord = String(props.highlightWord || '').trim();
+
+  const safeMaxW = 1440;
+  let fontSize = fullText.length > 72 ? 64 : fullText.length > 44 ? 76 : 92;
+  ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
+  let displayLines = rawLines.length >= 2 && rawLines.every((l) => ctx.measureText(l).width <= safeMaxW)
+    ? rawLines.slice(0, 4)
+    : wrapTextLines(fullText, safeMaxW).slice(0, 4);
+  if (displayLines.length >= 4 && fontSize > 66) {
+    fontSize = 62;
+    ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
+    displayLines = wrapTextLines(fullText, safeMaxW).slice(0, 4);
+  }
+
+  const lineHeight = Math.round(fontSize * 1.28);
+  const blockH = displayLines.length * lineHeight;
+  const startY = HEIGHT / 2 - blockH / 2 + lineHeight * 0.5 + (props.kicker ? 26 : 0);
+
+  ctx.save();
+  if (props.transparent || props.backgroundMode === 'capcut_overlay') {
+    ctx.save();
+    ctx.globalAlpha = introAlpha * 0.88;
+    const plateH = blockH + (props.kicker ? 220 : 150);
+    drawRoundedRect(170, HEIGHT / 2 - plateH / 2, WIDTH - 340, plateH, 28);
+    ctx.fillStyle = 'rgba(18, 19, 22, 0.86)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(242, 239, 233, 0.14)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (props.kicker) {
+    drawEditorialKicker(props.kicker, th, introAlpha, Math.max(130, startY - lineHeight * 0.88 - 54), props.icon || '');
+  }
+
+  const hlLower = highlightWord.toLowerCase();
+  let hlBox = null;
+  let hlDelay = 480;
+
+  displayLines.forEach((line, idx) => {
+    const delayMs = 120 + idx * 170;
+    const t = clamp01((currentMs - delayMs) / 360);
+    const alpha = easeOutCubic(t);
+    const slideY = lerp(26, 0, easeOutCubic(t));
+    if (alpha <= 0.01) return;
+
+    const ly = startY + idx * lineHeight + slideY;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const lineW = ctx.measureText(line).width;
+    const lineLeft = WIDTH / 2 - lineW / 2;
+
+    if (hlLower && !hlBox) {
+      const matchPos = line.toLowerCase().indexOf(hlLower);
+      if (matchPos >= 0) {
+        const beforeStr = line.slice(0, matchPos);
+        const targetStr = line.slice(matchPos, matchPos + highlightWord.length);
+        const beforeW = ctx.measureText(beforeStr).width;
+        const targetW = ctx.measureText(targetStr).width;
+        hlBox = {
+          x: lineLeft + beforeW,
+          y: ly - fontSize * 0.52,
+          w: targetW,
+          h: fontSize * 1.06,
+          cx: lineLeft + beforeW + targetW / 2,
+          cy: ly,
+        };
+        hlDelay = delayMs + 220;
+
+        const styleChoice = props.accentStyle || (mood === 'neutral' ? 'underline' : 'highlighter');
+        if (styleChoice === 'highlighter') {
+          const wipeP = clamp01((currentMs - hlDelay) / 420);
+          const wipeColor =
+            mood === 'warning'
+              ? th.isLight
+                ? 'rgba(201, 42, 30, 0.24)'
+                : 'rgba(217, 56, 41, 0.42)'
+              : th.isLight
+                ? 'rgba(245, 198, 48, 0.62)'
+                : 'rgba(229, 169, 60, 0.34)';
+          drawHighlighterStroke(hlBox.x - 10, hlBox.y + 4, hlBox.w + 20, hlBox.h - 4, wipeP, wipeColor);
+        }
+      }
+    }
+
+    ctx.fillStyle = th.text;
+    ctx.fillText(line, WIDTH / 2, ly);
+    ctx.restore();
+  });
+
+  if (hlBox) {
+    const styleChoice = props.accentStyle || (mood === 'neutral' ? 'underline' : 'highlighter');
+    if (styleChoice !== 'highlighter') {
+      drawEditorialAccent(
+        styleChoice,
+        { cx: hlBox.cx, cy: hlBox.cy, w: hlBox.w + 28, h: hlBox.h + 14 },
+        currentMs,
+        hlDelay,
+        { color: moodColor, seed: 83 }
+      );
+    } else if (currentMs > hlDelay + 120) {
+      drawEditorialAccent(
+        'underline',
+        { cx: hlBox.cx, cy: hlBox.cy + 4, w: hlBox.w + 18, h: hlBox.h },
+        currentMs,
+        hlDelay + 120,
+        { color: moodColor, seed: 89 }
+      );
+    }
+  }
+
+  const ruleP = easeOutCubic(clamp01((currentMs - 260) / 480));
+  const ruleW = 160 * ruleP;
+  drawRoundedRect(WIDTH / 2 - ruleW / 2, Math.min(930, startY + blockH - lineHeight * 0.1 + 36), ruleW, 5, 3);
+  ctx.fillStyle = moodColor;
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function tokenizeCodeLine(line, language = 'js') {
+  const str = String(line || '');
+  if (!str) return [{ text: '', color: '#F2EFE9' }];
+  const trimmed = str.trimStart();
+  if (
+    (language === 'js' && (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*'))) ||
+    (language === 'bash' && trimmed.startsWith('#'))
+  ) {
+    return [{ text: str, color: '#7D8590' }];
+  }
+
+  const kwSet = new Set([
+    'const', 'let', 'var', 'function', 'async', 'await', 'return', 'if', 'else', 'for', 'while',
+    'import', 'export', 'from', 'new', 'try', 'catch', 'throw', 'true', 'false', 'null', 'npm',
+    'node', 'git', 'ffmpeg', 'curl', 'npx', 'run', 'commit', 'push',
+  ]);
+  const tokens = [];
+  const rx = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\/\/.*$|\b\d+(?:\.\d+)?\b|\b[a-zA-Z_$][\w$-]*\b|[^\s"'`\w]+|\s+)/g;
+  let m;
+  while ((m = rx.exec(str)) !== null) {
+    const tok = m[0];
+    let color = '#E6EDF3';
+    if (tok.startsWith('//')) color = '#7D8590';
+    else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('`')) color = '#86EFAC';
+    else if (/^\d/.test(tok)) color = '#FCA5A5';
+    else if (kwSet.has(tok)) color = '#E5A93C';
+    else if (/^[{}()[\].,:;=<>&|+-/*?!]+$/.test(tok)) color = '#9A9DA6';
+    tokens.push({ text: tok, color });
+  }
+  return tokens;
+}
+
+function drawCodeWindow(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
+  const introT = clamp01(currentMs / 360);
+  const introAlpha = easeOutCubic(introT);
+  const popScale = 0.94 + 0.06 * easeOutBack(introT, 1.25);
+
+  const filename = String(props.filename || 'index.js').trim();
+  const language = ['js', 'bash', 'json', 'text'].includes(String(props.language || '').toLowerCase())
+    ? String(props.language).toLowerCase()
+    : 'js';
+  const rawLines = Array.isArray(props.codeLines) && props.codeLines.length > 0
+    ? props.codeLines.map((l) => String(l ?? ''))
+    : ['// Editorial code preview', 'const status = "ready";'];
+  const codeLines = rawLines.slice(0, 8);
+  const hlLine = Number.isInteger(Number(props.highlightLine)) && Number(props.highlightLine) >= 1
+    ? Math.min(codeLines.length, Number(props.highlightLine))
+    : 0;
+  const callout = String(props.callout || '').trim();
+
+  if (props.kicker) {
+    drawEditorialKicker(props.kicker, th, introAlpha, 98, language === 'bash' ? 'terminal' : 'code');
+  }
+
+  const winW = 1460;
+  const headerH = 68;
+  const lineH = codeLines.length >= 7 ? 62 : 70;
+  const bodyPadY = 44;
+  const winH = Math.min(720, headerH + bodyPadY * 2 + codeLines.length * lineH);
+  const winX = (WIDTH - winW) / 2;
+  const winY = (HEIGHT - winH) / 2 + (props.kicker ? 26 : 0) - (callout ? 20 : 0);
+
+  ctx.save();
+  ctx.globalAlpha = introAlpha;
+  ctx.translate(WIDTH / 2, winY + winH / 2);
+  ctx.scale(popScale, popScale);
+  ctx.translate(-WIDTH / 2, -(winY + winH / 2));
+
+  applyCardShadow(th);
+  drawRoundedRect(winX, winY, winW, winH, 22);
+  ctx.fillStyle = '#0F1117';
+  ctx.fill();
+  clearShadow();
+  ctx.strokeStyle = th.isLight ? 'rgba(20, 21, 24, 0.24)' : 'rgba(242, 239, 233, 0.16)';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  drawRoundedRect(winX, winY, winW, headerH, [22, 22, 0, 0]);
+  ctx.fillStyle = '#171A22';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(242, 239, 233, 0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(winX, winY + headerH);
+  ctx.lineTo(winX + winW, winY + headerH);
+  ctx.stroke();
+
+  ['#D93829', '#E5A93C', '#22C55E'].forEach((c, i) => {
+    ctx.beginPath();
+    ctx.arc(winX + 34 + i * 24, winY + headerH / 2, 7.5, 0, Math.PI * 2);
+    ctx.fillStyle = c;
+    ctx.fill();
+  });
+
+  drawIcon(ctx, language === 'bash' ? 'terminal' : 'code', winX + 124, winY + headerH / 2 - 12, 24, COLORS.amber, 2.2);
+  ctx.fillStyle = '#F2EFE9';
+  ctx.font = "700 24px 'Consolas', 'Courier New', monospace";
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(filename.slice(0, 48), winX + 160, winY + headerH / 2 + 1);
+
+  const langLabel = language.toUpperCase();
+  ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
+  const lbW = Math.max(78, ctx.measureText(langLabel).width + 28);
+  drawRoundedRect(winX + winW - lbW - 26, winY + headerH / 2 - 17, lbW, 34, 8);
+  ctx.fillStyle = 'rgba(229, 169, 60, 0.14)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(229, 169, 60, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = COLORS.amber;
+  ctx.textAlign = 'center';
+  ctx.fillText(langLabel, winX + winW - lbW / 2 - 26, winY + headerH / 2 + 1);
+
+  const gutterX = winX + 82;
+  const codeX = winX + 114;
+  const maxCodeW = winW - 150;
+  const beatMs = Math.min(260, Math.max(110, (durationMs * 0.44) / Math.max(1, codeLines.length)));
+  let hlRowY = null;
+
+  codeLines.forEach((line, idx) => {
+    const lineNum = idx + 1;
+    const delayMs = 200 + idx * beatMs;
+    const lineT = clamp01((currentMs - delayMs) / 280);
+    if (lineT <= 0.01) return;
+
+    const rowTop = winY + headerH + bodyPadY + idx * lineH;
+    const rowCy = rowTop + lineH * 0.48;
+    const isHl = hlLine === lineNum;
+    if (isHl) hlRowY = rowCy;
+
+    ctx.save();
+    ctx.globalAlpha = easeOutCubic(lineT);
+
+    if (isHl) {
+      ctx.fillStyle = 'rgba(229, 169, 60, 0.13)';
+      ctx.fillRect(winX + 4, rowTop - 4, winW - 8, lineH - 2);
+      ctx.fillStyle = COLORS.amber;
+      ctx.fillRect(winX + 4, rowTop - 4, 6, lineH - 2);
+    }
+
+    ctx.font = "600 26px 'Consolas', 'Courier New', monospace";
+    ctx.fillStyle = isHl ? COLORS.amber : '#525866';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(lineNum), gutterX, rowCy);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(codeX - 4, rowTop - 6, maxCodeW, lineH + 10);
+    ctx.clip();
+
+    const charReveal = Math.max(1, Math.ceil(line.length * easeOutCubic(clamp01((currentMs - delayMs) / 340))));
+    const visibleSlice = line.slice(0, charReveal);
+    const tokens = tokenizeCodeLine(visibleSlice, language);
+
+    ctx.font = "600 30px 'Consolas', 'Courier New', monospace";
+    ctx.textAlign = 'left';
+    let cx = codeX;
+    for (const tok of tokens) {
+      ctx.fillStyle = tok.color;
+      ctx.fillText(tok.text, cx, rowCy);
+      cx += ctx.measureText(tok.text).width;
+    }
+
+    if (charReveal < line.length) {
+      ctx.fillStyle = COLORS.amber;
+      ctx.fillRect(cx + 3, rowCy - 16, 12, 32);
+    }
+    ctx.restore();
+    ctx.restore();
+  });
+
+  if (callout) {
+    const callDelay = 360 + codeLines.length * beatMs * 0.72;
+    const callT = clamp01((currentMs - callDelay) / 360);
+    if (callT > 0.02) {
+      const pop = easeOutBack(callT, 1.3);
+      ctx.save();
+      ctx.globalAlpha = easeOutCubic(callT);
+      const callFont = fitFontSize(callout, 640, 28, 20, 800);
+      ctx.font = `800 ${callFont}px 'Plus Jakarta Sans', sans-serif`;
+      const pillW = Math.min(720, Math.max(220, ctx.measureText(callout).width + 58));
+      const pillH = 62;
+      const px = winX + winW - pillW - 18;
+      const py = Math.min(HEIGHT - 102, winY + winH + 28);
+
+      ctx.translate(px + pillW / 2, py + pillH / 2);
+      ctx.scale(0.86 + 0.14 * pop, 0.86 + 0.14 * pop);
+      ctx.translate(-(px + pillW / 2), -(py + pillH / 2));
+
+      applyCardShadow(th);
+      drawRoundedRect(px, py, pillW, pillH, 14);
+      ctx.fillStyle = th.danger;
+      ctx.fill();
+      clearShadow();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(callout, px + pillW / 2, py + pillH / 2 + 1);
+      ctx.restore();
+
+      if (hlRowY) {
+        drawRoughArrow(px + 28, py - 4, winX + winW - 90, hlRowY + 12, {
+          color: th.danger,
+          strokeWidth: 3.5,
+          progress: clamp01((currentMs - callDelay - 120) / 360),
+          seed: 73,
+        });
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawBrowserCard(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
+  const introT = clamp01(currentMs / 380);
+  const introAlpha = easeOutCubic(introT);
+  const popScale = 0.94 + 0.06 * easeOutBack(introT, 1.2);
+
+  const url = String(props.url || 'localhost:3001').trim();
+  const badge = String(props.badge || '').trim();
+  const title = String(props.title || 'Web Update').trim();
+  const body = String(props.body || '').trim();
+  const metricPill = String(props.metricPill || '').trim();
+  const calloutStyle = ['circle', 'underline', 'none'].includes(String(props.calloutStyle || '').toLowerCase())
+    ? String(props.calloutStyle).toLowerCase()
+    : 'circle';
+  const iconName = sanitizeIconName(props.icon || 'globe', 'globe');
+
+  const cardW = 1360;
+  const chromeH = 74;
+  const cardH = 620;
+  const cardX = (WIDTH - cardW) / 2;
+  const cardY = (HEIGHT - cardH) / 2;
+
+  ctx.save();
+  ctx.globalAlpha = introAlpha;
+  ctx.translate(WIDTH / 2, HEIGHT / 2);
+  ctx.scale(popScale, popScale);
+  ctx.translate(-WIDTH / 2, -HEIGHT / 2);
+
+  applyCardShadow(th);
+  drawRoundedRect(cardX, cardY, cardW, cardH, 24);
+  ctx.fillStyle = th.cardFill;
+  ctx.fill();
+  clearShadow();
+  ctx.strokeStyle = th.cardBorder;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  drawRoundedRect(cardX, cardY, cardW, chromeH, [24, 24, 0, 0]);
+  ctx.fillStyle = th.isLight ? 'rgba(20, 21, 24, 0.05)' : 'rgba(255, 255, 255, 0.04)';
+  ctx.fill();
+  ctx.strokeStyle = th.cardBorder;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cardX, cardY + chromeH);
+  ctx.lineTo(cardX + cardW, cardY + chromeH);
+  ctx.stroke();
+
+  ['#D93829', '#E5A93C', '#22C55E'].forEach((c, i) => {
+    ctx.beginPath();
+    ctx.arc(cardX + 36 + i * 24, cardY + chromeH / 2, 7.5, 0, Math.PI * 2);
+    ctx.fillStyle = c;
+    ctx.fill();
+  });
+
+  const urlW = 680;
+  const urlH = 42;
+  const urlX = WIDTH / 2 - urlW / 2;
+  const urlY = cardY + (chromeH - urlH) / 2;
+  drawRoundedRect(urlX, urlY, urlW, urlH, 999);
+  ctx.fillStyle = th.isLight ? 'rgba(20, 21, 24, 0.06)' : 'rgba(18, 19, 22, 0.82)';
+  ctx.fill();
+  ctx.strokeStyle = th.cardBorder;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  drawIcon(ctx, iconName, urlX + 18, urlY + 11, 20, th.muted, 2);
+  ctx.font = "600 21px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillStyle = th.muted;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(url.slice(0, 52), urlX + 48, urlY + urlH / 2 + 1);
+
+  if (badge) {
+    const bTxt = badge.toLocaleUpperCase('tr-TR').slice(0, 18);
+    ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
+    const bw = Math.max(94, ctx.measureText(bTxt).width + 32);
+    drawRoundedRect(cardX + cardW - bw - 26, cardY + chromeH / 2 - 18, bw, 36, 999);
+    ctx.fillStyle = th.badgeFill;
+    ctx.fill();
+    ctx.strokeStyle = th.badgeStroke;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = th.accent;
+    ctx.textAlign = 'center';
+    ctx.fillText(bTxt, cardX + cardW - bw / 2 - 26, cardY + chromeH / 2 + 1);
+  }
+
+  const padX = cardX + 76;
+  const contentMaxW = cardW - 152;
+  let curY = cardY + chromeH + 78;
+
+  const titleT = easeOutCubic(clamp01((currentMs - 140) / 360));
+  ctx.save();
+  ctx.globalAlpha = titleT;
+  const titleSize = fitFontSize(title, contentMaxW * 1.65, 56, 36, 800);
+  ctx.font = `800 ${titleSize}px 'Plus Jakarta Sans', sans-serif`;
+  const titleLines = wrapTextLines(title, contentMaxW).slice(0, 2);
+  ctx.fillStyle = th.text;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  titleLines.forEach((ln, idx) => {
+    ctx.fillText(ln, padX, curY + idx * (titleSize * 1.22));
+  });
+  curY += titleLines.length * (titleSize * 1.22) + 32;
+  ctx.restore();
+
+  if (body) {
+    const bodyT = easeOutCubic(clamp01((currentMs - 260) / 380));
+    ctx.save();
+    ctx.globalAlpha = bodyT;
+    ctx.font = "500 32px 'Plus Jakarta Sans', sans-serif";
+    const bodyLines = wrapTextLines(body, contentMaxW).slice(0, 3);
+    ctx.fillStyle = th.muted;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    bodyLines.forEach((ln, idx) => {
+      ctx.fillText(ln, padX, curY + idx * 46);
+    });
+    curY += bodyLines.length * 46 + 24;
+    ctx.restore();
+  }
+
+  const footerY = cardY + cardH - 102;
+  ctx.strokeStyle = th.cardBorder;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(padX, footerY - 38);
+  ctx.lineTo(cardX + cardW - 76, footerY - 38);
+  ctx.stroke();
+
+  if (metricPill) {
+    const pillT = clamp01((currentMs - 440) / 380);
+    if (pillT > 0.02) {
+      const pop = easeOutBack(pillT, 1.35);
+      ctx.save();
+      ctx.globalAlpha = easeOutCubic(pillT);
+      const pillFont = fitFontSize(metricPill, contentMaxW - 90, 34, 22, 800);
+      ctx.font = `800 ${pillFont}px 'Plus Jakarta Sans', sans-serif`;
+      const pillW = Math.min(contentMaxW, Math.max(260, ctx.measureText(metricPill).width + 96));
+      const pillH = 68;
+      const px = padX;
+      const py = footerY - pillH / 2 + 12;
+
+      ctx.translate(px + pillW / 2, py + pillH / 2);
+      ctx.scale(0.88 + 0.12 * pop, 0.88 + 0.12 * pop);
+      ctx.translate(-(px + pillW / 2), -(py + pillH / 2));
+
+      drawRoundedRect(px, py, pillW, pillH, 16);
+      ctx.fillStyle = th.isLight ? 'rgba(196, 129, 18, 0.12)' : 'rgba(229, 169, 60, 0.14)';
+      ctx.fill();
+      ctx.strokeStyle = th.accent;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      drawIcon(ctx, 'eye', px + 22, py + pillH / 2 - 14, 28, th.accent, 2.3);
+      ctx.fillStyle = th.text;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(metricPill, px + 62, py + pillH / 2 + 1);
+      ctx.restore();
+
+      if (calloutStyle !== 'none') {
+        const accentKind = calloutStyle === 'underline' ? 'underline' : 'hand_circle';
+        drawEditorialAccent(
+          accentKind,
+          { cx: px + pillW / 2, cy: py + pillH / 2, w: pillW + 46, h: pillH + 30 },
+          currentMs,
+          720,
+          { color: th.danger, seed: 91 }
+        );
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawSocialToast(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
+  const introAlpha = easeOutCubic(clamp01(currentMs / 300));
+  const defaultToasts = [
+    { icon: 'bell', app: 'NOTIFICATION', title: 'New Update', subtitle: 'Just now', value: '+1', tone: 'neutral' },
+  ];
+  const toasts = (Array.isArray(props.toasts) && props.toasts.length > 0 ? props.toasts : defaultToasts).slice(0, 3);
+
+  const cardW = 1280;
+  const cardH = toasts.length === 3 ? 176 : 196;
+  const gap = 28;
+  const totalH = toasts.length * cardH + (toasts.length - 1) * gap;
+  const startY = (HEIGHT - totalH) / 2 + (props.kicker ? 36 : 0);
+  const cardX = (WIDTH - cardW) / 2;
+
+  ctx.save();
+  if (props.kicker) {
+    drawEditorialKicker(props.kicker, th, introAlpha, Math.max(106, startY - 72), 'bell');
+  }
+
+  const beatStepMs = Math.min(340, Math.max(180, (durationMs * 0.36) / Math.max(1, toasts.length)));
+
+  toasts.forEach((toast, idx) => {
+    const delayMs = 120 + idx * beatStepMs;
+    const t = clamp01((currentMs - delayMs) / 420);
+    if (t <= 0.01) return;
+    const alpha = easeOutCubic(t);
+    const pop = easeOutBack(t, 1.32);
+    const slideY = lerp(52, 0, easeOutCubic(t));
+
+    const tone = ['positive', 'negative', 'neutral'].includes(String(toast?.tone || '').toLowerCase())
+      ? String(toast.tone).toLowerCase()
+      : 'neutral';
+    const toneColor =
+      tone === 'positive'
+        ? '#22C55E'
+        : tone === 'negative'
+          ? th.danger
+          : th.accent;
+    const toneBg =
+      tone === 'positive'
+        ? 'rgba(34, 197, 94, 0.14)'
+        : tone === 'negative'
+          ? 'rgba(217, 56, 41, 0.15)'
+          : th.badgeFill;
+
+    const cy = startY + idx * (cardH + gap) + slideY;
+    const iconName = sanitizeIconName(toast?.icon || 'bell', 'bell');
+    const appLabel = String(toast?.app || 'ALERT').trim().toLocaleUpperCase('tr-TR');
+    const titleStr = String(toast?.title || '').trim();
+    const subStr = String(toast?.subtitle || '').trim();
+    const valStr = String(toast?.value || '').trim();
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(WIDTH / 2, cy + cardH / 2);
+    ctx.scale(0.92 + 0.08 * pop, 0.92 + 0.08 * pop);
+    ctx.translate(-WIDTH / 2, -(cy + cardH / 2));
+
+    applyCardShadow(th);
+    drawRoundedRect(cardX, cy, cardW, cardH, 22);
+    ctx.fillStyle = th.cardFill;
+    ctx.fill();
+    clearShadow();
+
+    ctx.strokeStyle = tone !== 'neutral' ? toneColor : th.cardBorder;
+    ctx.lineWidth = tone !== 'neutral' ? 2.6 : 2;
+    ctx.stroke();
+
+    drawRoundedRect(cardX, cy, 10, cardH, [22, 0, 0, 22]);
+    ctx.fillStyle = toneColor;
+    ctx.fill();
+
+    const iconBoxSize = 84;
+    const iconBoxX = cardX + 42;
+    const iconBoxY = cy + (cardH - iconBoxSize) / 2;
+    drawRoundedRect(iconBoxX, iconBoxY, iconBoxSize, iconBoxSize, 18);
+    ctx.fillStyle = toneBg;
+    ctx.fill();
+    ctx.strokeStyle = toneColor;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    drawIcon(ctx, iconName, iconBoxX + 22, iconBoxY + 22, 40, toneColor, 2.2);
+
+    let valPillW = 0;
+    if (valStr) {
+      const vFont = fitFontSize(valStr, 260, 34, 22, 800);
+      ctx.font = `800 ${vFont}px 'Plus Jakarta Sans', sans-serif`;
+      valPillW = Math.min(310, Math.max(136, ctx.measureText(valStr).width + 48));
+      const valPillH = 64;
+      const vx = cardX + cardW - valPillW - 36;
+      const vy = cy + (cardH - valPillH) / 2;
+      drawRoundedRect(vx, vy, valPillW, valPillH, 14);
+      ctx.fillStyle = toneBg;
+      ctx.fill();
+      ctx.strokeStyle = toneColor;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = tone === 'positive' ? (th.isLight ? '#15803D' : '#86EFAC') : tone === 'negative' ? (th.isLight ? th.danger : '#FCA5A5') : th.accent;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(valStr, vx + valPillW / 2, vy + valPillH / 2 + 1);
+
+      if (idx === toasts.length - 1 && valStr) {
+        drawEditorialAccent(
+          'hand_circle',
+          { cx: vx + valPillW / 2, cy: vy + valPillH / 2, w: valPillW + 38, h: valPillH + 26 },
+          currentMs,
+          delayMs + 420,
+          { color: toneColor, seed: 101 + idx }
+        );
+      }
+    }
+
+    const textX = iconBoxX + iconBoxSize + 32;
+    const textMaxW = cardW - (textX - cardX) - (valPillW > 0 ? valPillW + 64 : 44);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillStyle = toneColor;
+    ctx.fillText(appLabel.slice(0, 28), textX, cy + (subStr ? 42 : 56));
+
+    const tSize = fitFontSize(titleStr, textMaxW, 38, 24, 800);
+    ctx.font = `800 ${tSize}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillStyle = th.text;
+    ctx.fillText(titleStr, textX, cy + (subStr ? cardH * 0.52 : cardH * 0.62));
+
+    if (subStr) {
+      const sSize = fitFontSize(subStr, textMaxW, 24, 17, 600);
+      ctx.font = `600 ${sSize}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillStyle = th.muted;
+      ctx.fillText(subStr, textX, cy + cardH - 36);
+    }
+
+    ctx.restore();
+  });
+
+  ctx.restore();
+}
+
 /**
  * MVP 2D Sheep Mascot Overlay Layer (Corner-anchored, 0.25s ease-out bottom slide-in + settle,
  * stationary hold, optional editorial Rough.js margin note — never a comic speech bubble).
@@ -4141,6 +5005,14 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
     drawProcessFlow(p, currentMs, durationMs);
   } else if (template === 'spectrum_gauge') {
     drawSpectrumGauge(p, currentMs, durationMs);
+  } else if (template === 'kinetic_beat') {
+    drawKineticBeat(p, currentMs, durationMs);
+  } else if (template === 'code_window') {
+    drawCodeWindow(p, currentMs, durationMs);
+  } else if (template === 'browser_card') {
+    drawBrowserCard(p, currentMs, durationMs);
+  } else if (template === 'social_toast') {
+    drawSocialToast(p, currentMs, durationMs);
   } else if (template === 'broll_placeholder') {
     drawBrollPlaceholder(p, currentMs, durationMs);
   }

@@ -2896,6 +2896,22 @@
               <span class="cf-tpl-icon">📊</span>
               <span>Çubuk Grafik</span>
             </button>
+            <button class="cf-tpl-btn" type="button" data-template="kinetic_beat">
+              <span class="cf-tpl-icon">⚡</span>
+              <span>Kinetik Tipografi</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="code_window">
+              <span class="cf-tpl-icon">💻</span>
+              <span>Kod Penceresi</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="browser_card">
+              <span class="cf-tpl-icon">🌐</span>
+              <span>Tarayıcı Kartı</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="social_toast">
+              <span class="cf-tpl-icon">🔔</span>
+              <span>Bildirim Yığını</span>
+            </button>
           </div>
 
           <!-- Dinamik Şablon Form Alanları -->
@@ -3428,6 +3444,10 @@
       ['Brand VS', 'Marka VS'],
       ['Headline Card', 'Küpür Kartı'],
       ['Bar Chart', 'Çubuk Grafik'],
+      ['Kinetic Beat', 'Kinetik Tipografi'],
+      ['Code Window', 'Kod Penceresi'],
+      ['Browser Card', 'Tarayıcı Kartı'],
+      ['Social Toast', 'Bildirim Yığını'],
       ['Camera Motion (2.5D Parallax)', 'Kamera Hareketi (2.5D Paralaks)'],
       ['Slow Zoom In (zoom_in)', 'Yavaş Yakınlaş (zoom_in)'],
       ['Slow Zoom Out (zoom_out)', 'Yavaş Uzaklaş (zoom_out)'],
@@ -4487,8 +4507,33 @@
         brand_comparison: L('Brand VS', 'Marka VS'),
         headline_card: L('Headline Card', 'Küpür Kartı'),
         bar_chart: L('Bar Chart', 'Bar Grafik'),
+        kinetic_beat: L('Kinetic Beat', 'Kinetik Tipografi'),
+        code_window: L('Code Window', 'Kod Penceresi'),
+        browser_card: L('Browser Card', 'Tarayıcı Kartı'),
+        social_toast: L('Social Toast', 'Bildirim Yığını'),
       };
       return labels[tpl] || tpl;
+    }
+
+    const LOCAL_LUCIDE_ICONS = [
+      'code', 'terminal', 'cpu', 'bot', 'database', 'globe', 'bug', 'wrench', 'layers', 'zap',
+      'dollar', 'trending_up', 'trending_down', 'bar_chart', 'pie_chart', 'wallet', 'receipt', 'target', 'percent', 'clock',
+      'video', 'play', 'mic', 'film', 'sparkles', 'eye', 'heart', 'message', 'share', 'bell',
+      'check', 'x', 'alert', 'flame', 'lock', 'unlock', 'rocket', 'compass', 'calendar', 'user',
+      'arrow_up', 'arrow_down', 'shield', 'search', 'file_text', 'star',
+    ];
+
+    function buildLucideIconOptionsHtml(selectedVal = 'sparkles', includeEmpty = false) {
+      const norm = String(selectedVal || '').trim().toLowerCase();
+      const head = includeEmpty
+        ? `<option value="" ${!norm ? 'selected' : ''}>${L('None', 'Yok')}</option>`
+        : '';
+      return (
+        head +
+        LOCAL_LUCIDE_ICONS.map(
+          (name) => `<option value="${name}" ${norm === name ? 'selected' : ''}>${name}</option>`
+        ).join('')
+      );
     }
 
     const CF_TEMPLATE_LABELS = new Proxy({}, { get: (_, prop) => getCfTemplateLabel(String(prop)) });
@@ -5326,6 +5371,194 @@
             <select id="cfSpTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
           </div>
         `;
+        return;
+      }
+
+      if (template === 'kinetic_beat') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfKbKicker">${L('Kicker Tag', 'Üst Etiket')}</label>
+              <input id="cfKbKicker" type="text" value="REALITY CHECK" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfKbMood">${L('Mood', 'Ton')}</label>
+              <select id="cfKbMood" class="form-select">
+                <option value="neutral">${L('Neutral', 'Nötr')}</option>
+                <option value="accent" selected>${L('Accent (Amber)', 'Vurgulu (Kehribar)')}</option>
+                <option value="warning">${L('Warning (Red)', 'Uyarı (Kırmızı)')}</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfKbIcon">${L('Lucide Icon', 'Lucide İkon')}</label>
+              <select id="cfKbIcon" class="form-select">${buildLucideIconOptionsHtml('sparkles', true)}</select>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfKbText">${L('Punchy Line (max 14 words)', 'Vurucu Cümle (maks 14 kelime)')}</label>
+            <textarea id="cfKbText" rows="2">Every single frame renders cleanly with zero black gaps.</textarea>
+          </div>
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfKbHighlight">${L('Highlight Word / Phrase', 'Vurgulanacak Kelime / İfade')}</label>
+              <input id="cfKbHighlight" type="text" value="zero black gaps" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfKbTheme">${L('Editorial Theme', 'Editoryal Tema')}</label>
+              <select id="cfKbTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'code_window') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCwFilename">${L('Filename / Terminal', 'Dosya / Terminal')}</label>
+              <input id="cfCwFilename" type="text" value="auto-director.js" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCwLang">${L('Language', 'Dil')}</label>
+              <select id="cfCwLang" class="form-select">
+                <option value="js" selected>JavaScript (js)</option>
+                <option value="bash">Terminal (bash)</option>
+                <option value="json">JSON (json)</option>
+                <option value="text">Plain Text (text)</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCwHlLine">${L('Highlight Line (1-based)', 'Vurgulu Satır (1-8)')}</label>
+              <input id="cfCwHlLine" type="number" min="0" max="8" value="3" />
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfCwLines">${L('Code Lines (4–8 lines, one per line)', 'Kod Satırları (her satır yeni bir çizgi)')}</label>
+            <textarea id="cfCwLines" rows="5" style="font-family:Consolas,monospace;font-size:12.5px;">// Whisper + Smart Splitter pipeline
+const scenes = await alignScriptToAudio({ audioPath, script });
+const plan = await planBaseTrackWithDirector({ scenes, density: "full" });
+console.log("Ready:", plan.scenes.length);</textarea>
+          </div>
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCwCallout">${L('Callout Note (Optional)', 'Kısa Not (Opsiyonel)')}</label>
+              <input id="cfCwCallout" type="text" value="Cooldown = 3 enforced" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCwTheme">${L('Editorial Theme', 'Editoryal Tema')}</label>
+              <select id="cfCwTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'browser_card') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfBcUrl">${L('URL / Handle', 'URL / Adres')}</label>
+              <input id="cfBcUrl" type="text" value="x.com/servan" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfBcBadge">${L('Badge (Optional)', 'Rozet (Opsiyonel)')}</label>
+              <input id="cfBcBadge" type="text" value="LIVE" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfBcIcon">${L('Icon', 'İkon')}</label>
+              <select id="cfBcIcon" class="form-select">${buildLucideIconOptionsHtml('globe')}</select>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfBcTitle">${L('Card Title', 'Kart Başlığı')}</label>
+            <input id="cfBcTitle" type="text" value="Day 01 — Launching In Public" />
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfBcBody">${L('Short Body (1–2 lines)', 'Kısa İçerik (1–2 satır)')}</label>
+            <textarea id="cfBcBody" rows="2">Built a full 16:9 infographic engine from scratch and posted the very first update.</textarea>
+          </div>
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfBcMetric">${L('Metric Pill (Optional)', 'Metrik Rozeti (Opsiyonel)')}</label>
+              <input id="cfBcMetric" type="text" value="10 Views • 0 Likes" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfBcCallout">${L('Rough.js Highlight', 'Rough.js Vurgu')}</label>
+              <select id="cfBcCallout" class="form-select">
+                <option value="circle" selected>${L('Circle', 'Daire')}</option>
+                <option value="underline">${L('Underline', 'Alt Çizgi')}</option>
+                <option value="none">${L('None', 'Yok')}</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfBcTheme">${L('Editorial Theme', 'Editoryal Tema')}</label>
+              <select id="cfBcTheme" class="form-select">${buildThemeOptionsHtml('newsprint')}</select>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'social_toast') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfStKicker">${L('Kicker (Optional)', 'Üst Etiket (Opsiyonel)')}</label>
+              <input id="cfStKicker" type="text" value="LIVE NOTIFICATIONS" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfStTheme">${L('Editorial Theme', 'Editoryal Tema')}</label>
+              <select id="cfStTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
+            </div>
+          </div>
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfStIcon1">${L('Toast 1 Icon', 'Fiş 1 İkon')}</label>
+              <select id="cfStIcon1" class="form-select">${buildLucideIconOptionsHtml('receipt')}</select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfStApp1">${L('App / Source', 'Uygulama')}</label>
+              <input id="cfStApp1" type="text" value="STRIPE" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfStTone1">${L('Tone', 'Ton')}</label>
+              <select id="cfStTone1" class="form-select">
+                <option value="positive" selected>${L('Positive', 'Pozitif')}</option>
+                <option value="neutral">${L('Neutral', 'Nötr')}</option>
+                <option value="negative">${L('Negative', 'Negatif')}</option>
+              </select>
+            </div>
+          </div>
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfStTitle1">${L('Title', 'Başlık')}</label>
+              <input id="cfStTitle1" type="text" value="First Customer Payment" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfStSub1">${L('Subtitle', 'Alt Metin')}</label>
+              <input id="cfStSub1" type="text" value="Web Project #1" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfStVal1">${L('Value', 'Değer')}</label>
+              <input id="cfStVal1" type="text" value="+$250" />
+            </div>
+          </div>
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfStIcon2">${L('Toast 2 Icon', 'Fiş 2 İkon')}</label>
+              <select id="cfStIcon2" class="form-select">${buildLucideIconOptionsHtml('heart')}</select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfStTitle2">${L('Toast 2 Title (leave empty for 1 toast)', 'Fiş 2 Başlık (boş = 1 fiş)')}</label>
+              <input id="cfStTitle2" type="text" value="Launch Post Engagement" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfStVal2">${L('Toast 2 Value', 'Fiş 2 Değer')}</label>
+              <input id="cfStVal2" type="text" value="0 Likes" />
+            </div>
+          </div>
+        `;
       }
     }
 
@@ -5553,6 +5786,78 @@
           rightLabel: document.getElementById('cfSpRight')?.value.trim() || 'HIGH',
           zone: document.getElementById('cfSpZone')?.value || 'high',
           theme: document.getElementById('cfSpTheme')?.value || 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'kinetic_beat') {
+        return {
+          ...sharedArt,
+          kicker: document.getElementById('cfKbKicker')?.value.trim() || '',
+          text: document.getElementById('cfKbText')?.value.trim() || 'Every detail matters.',
+          highlightWord: document.getElementById('cfKbHighlight')?.value.trim() || '',
+          mood: document.getElementById('cfKbMood')?.value || 'accent',
+          icon: document.getElementById('cfKbIcon')?.value || '',
+          theme: document.getElementById('cfKbTheme')?.value || 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'code_window') {
+        const lines = String(document.getElementById('cfCwLines')?.value || '')
+          .split(/\r?\n/)
+          .filter((l) => l.trim().length > 0)
+          .slice(0, 8);
+        return {
+          ...sharedArt,
+          filename: document.getElementById('cfCwFilename')?.value.trim() || 'index.js',
+          language: document.getElementById('cfCwLang')?.value || 'js',
+          codeLines: lines.length > 0 ? lines : ['const ready = true;'],
+          highlightLine: Number(document.getElementById('cfCwHlLine')?.value) || 0,
+          callout: document.getElementById('cfCwCallout')?.value.trim() || '',
+          theme: document.getElementById('cfCwTheme')?.value || 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'browser_card') {
+        return {
+          ...sharedArt,
+          url: document.getElementById('cfBcUrl')?.value.trim() || 'localhost:3001',
+          badge: document.getElementById('cfBcBadge')?.value.trim() || '',
+          title: document.getElementById('cfBcTitle')?.value.trim() || 'Web Update',
+          body: document.getElementById('cfBcBody')?.value.trim() || '',
+          metricPill: document.getElementById('cfBcMetric')?.value.trim() || '',
+          calloutStyle: document.getElementById('cfBcCallout')?.value || 'circle',
+          icon: document.getElementById('cfBcIcon')?.value || 'globe',
+          theme: document.getElementById('cfBcTheme')?.value || 'newsprint',
+        };
+      }
+
+      if (cfActiveTemplate === 'social_toast') {
+        const toasts = [
+          {
+            icon: document.getElementById('cfStIcon1')?.value || 'bell',
+            app: document.getElementById('cfStApp1')?.value.trim() || 'ALERT',
+            title: document.getElementById('cfStTitle1')?.value.trim() || 'New Update',
+            subtitle: document.getElementById('cfStSub1')?.value.trim() || '',
+            value: document.getElementById('cfStVal1')?.value.trim() || '',
+            tone: document.getElementById('cfStTone1')?.value || 'positive',
+          },
+        ];
+        const t2Title = document.getElementById('cfStTitle2')?.value.trim();
+        if (t2Title) {
+          toasts.push({
+            icon: document.getElementById('cfStIcon2')?.value || 'heart',
+            app: 'SOCIAL',
+            title: t2Title,
+            subtitle: 'Just now',
+            value: document.getElementById('cfStVal2')?.value.trim() || '',
+            tone: 'negative',
+          });
+        }
+        return {
+          ...sharedArt,
+          kicker: document.getElementById('cfStKicker')?.value.trim() || '',
+          toasts,
+          theme: document.getElementById('cfStTheme')?.value || 'dark_slate',
         };
       }
 
@@ -6214,6 +6519,10 @@
         { id: 'brand_vs', label: L('⚔️ Brand VS (brand_vs)', '⚔️ Marka VS (brand_vs)') },
         { id: 'bar_chart', label: L('📊 Bar Chart (bar_chart)', '📊 Çubuk Grafik (bar_chart)') },
         { id: 'headline_card', label: L('📰 Headline Card (headline_card)', '📰 Küpür Kartı (headline_card)') },
+        { id: 'kinetic_beat', label: L('⚡ Kinetic Beat (kinetic_beat)', '⚡ Kinetik Tipografi (kinetic_beat)') },
+        { id: 'code_window', label: L('💻 Code Window (code_window)', '💻 Kod Penceresi (code_window)') },
+        { id: 'browser_card', label: L('🌐 Browser Card (browser_card)', '🌐 Tarayıcı Kartı (browser_card)') },
+        { id: 'social_toast', label: L('🔔 Social Toast (social_toast)', '🔔 Bildirim Yığını (social_toast)') },
       ];
     }
 
@@ -6463,6 +6772,68 @@
           layout: 'centered',
         };
       }
+      if (template === 'kinetic_beat') {
+        const clean = String(excerpt || 'Every detail matters.').trim();
+        return {
+          kicker: 'KEY BEAT',
+          text: clean.split(/\s+/).slice(0, 14).join(' '),
+          highlightWord: clean.split(/\s+/).slice(-2).join(' '),
+          mood: 'accent',
+          icon: 'sparkles',
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'code_window') {
+        return {
+          filename: 'auto-director.js',
+          language: 'js',
+          codeLines: [
+            '// Pipeline step',
+            'const scenes = await alignScriptToAudio(input);',
+            'const plan = await planBaseTrackWithDirector({ scenes });',
+            'return plan;',
+          ],
+          highlightLine: 2,
+          callout: 'Exact sync',
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'browser_card') {
+        return {
+          url: 'x.com/timeline',
+          badge: 'LIVE',
+          title: String(excerpt || 'Live Update').trim().slice(0, 56),
+          body: '',
+          metricPill: '10 Views • 0 Likes',
+          calloutStyle: 'circle',
+          icon: 'globe',
+          theme: 'newsprint',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'social_toast') {
+        return {
+          kicker: 'UPDATES',
+          toasts: [
+            {
+              icon: 'bell',
+              app: 'ALERT',
+              title: String(excerpt || 'New Update').trim().slice(0, 44),
+              subtitle: 'Just now',
+              value: '+1',
+              tone: 'neutral',
+            },
+          ],
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
       return {};
     }
 
@@ -6591,13 +6962,24 @@
       }
 
       if (tpl === 'timeline_strip') {
-        const nodes = Array.isArray(p.nodes) && p.nodes.length >= 2
-          ? p.nodes
-          : [
-              { year: '2020', value: '10', label: 'STEP 1', critical: false },
-              { year: '2023', value: '25', label: 'STEP 2', critical: false },
-              { year: '2026', value: '50', label: 'MILESTONE', critical: true },
-            ];
+        const mappedFromSteps =
+          Array.isArray(p.steps) && p.steps.length >= 2
+            ? p.steps.map((st) => ({
+                year: st.date || st.year || '',
+                value: st.label || st.value || '',
+                label: st.detail || '',
+                critical: Boolean(st.active || st.critical),
+              }))
+            : null;
+        const nodes =
+          mappedFromSteps ||
+          (Array.isArray(p.nodes) && p.nodes.length >= 2
+            ? p.nodes
+            : [
+                { year: '2020', value: '10', label: 'STEP 1', critical: false },
+                { year: '2023', value: '25', label: 'STEP 2', critical: false },
+                { year: '2026', value: '50', label: 'MILESTONE', critical: true },
+              ]);
         const rowsHtml = nodes
           .map(
             (n, ni) => `
@@ -6680,13 +7062,16 @@
       }
 
       if (tpl === 'bar_chart') {
-        const bars = Array.isArray(p.bars) && p.bars.length >= 2
-          ? p.bars
-          : [
-              { label: 'ITEM A', value: 45, highlight: true },
-              { label: 'ITEM B', value: 30, highlight: false },
-              { label: 'ITEM C', value: 25, highlight: false },
-            ];
+        const bars =
+          Array.isArray(p.items) && p.items.length >= 2
+            ? p.items
+            : Array.isArray(p.bars) && p.bars.length >= 2
+              ? p.bars
+              : [
+                  { label: 'ITEM A', value: 45, highlight: true },
+                  { label: 'ITEM B', value: 30, highlight: false },
+                  { label: 'ITEM C', value: 25, highlight: false },
+                ];
         const rowsHtml = bars
           .map(
             (b, bi) => `
@@ -6703,10 +7088,17 @@
           .join('');
         return `
           <div class="bt-scene-props" data-props-idx="${idx}">
-            <div class="bt-mini-grid-2">
+            <div class="bt-mini-grid-3">
               <div>
                 <label>Grafik Başlığı</label>
                 <input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" placeholder="Örn: DATA BREAKDOWN" />
+              </div>
+              <div>
+                <label>${L('Orientation', 'Yönelim')}</label>
+                <select class="form-select" data-bt-field="orientation">
+                  <option value="vertical" ${(p.orientation || 'vertical') === 'vertical' ? 'selected' : ''}>${L('Vertical', 'Dikey')}</option>
+                  <option value="horizontal" ${p.orientation === 'horizontal' ? 'selected' : ''}>${L('Horizontal', 'Yatay')}</option>
+                </select>
               </div>
               <div>
                 <label>Tema</label>
@@ -6968,6 +7360,122 @@
                 </div>
               </div>
             </div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'kinetic_beat') {
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div><label>${L('Kicker', 'Üst Etiket')}</label><input type="text" data-bt-field="kicker" value="${escapeHtml(p.kicker || '')}" /></div>
+              <div>
+                <label>${L('Mood', 'Ton')}</label>
+                <select class="form-select" data-bt-field="mood">
+                  <option value="neutral" ${p.mood === 'neutral' ? 'selected' : ''}>${L('Neutral', 'Nötr')}</option>
+                  <option value="accent" ${(p.mood || 'accent') === 'accent' ? 'selected' : ''}>${L('Accent', 'Vurgulu')}</option>
+                  <option value="warning" ${p.mood === 'warning' ? 'selected' : ''}>${L('Warning', 'Uyarı')}</option>
+                </select>
+              </div>
+              <div>
+                <label>${L('Icon', 'İkon')}</label>
+                <select class="form-select" data-bt-field="icon">${buildLucideIconOptionsHtml(p.icon || '', true)}</select>
+              </div>
+            </div>
+            <div class="bt-mini-grid-2">
+              <div><label>${L('Text', 'Metin')}</label><input type="text" data-bt-field="text" value="${escapeHtml(p.text || (Array.isArray(p.lines) ? p.lines.join(' ') : ''))}" /></div>
+              <div><label>${L('Highlight Word', 'Vurgu Kelimesi')}</label><input type="text" data-bt-field="highlightWord" value="${escapeHtml(p.highlightWord || '')}" /></div>
+            </div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'code_window') {
+        const codeText = Array.isArray(p.codeLines) ? p.codeLines.join('\n') : '';
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div><label>${L('Filename', 'Dosya')}</label><input type="text" data-bt-field="filename" value="${escapeHtml(p.filename || 'index.js')}" /></div>
+              <div>
+                <label>${L('Language', 'Dil')}</label>
+                <select class="form-select" data-bt-field="language">
+                  <option value="js" ${(p.language || 'js') === 'js' ? 'selected' : ''}>js</option>
+                  <option value="bash" ${p.language === 'bash' ? 'selected' : ''}>bash</option>
+                  <option value="json" ${p.language === 'json' ? 'selected' : ''}>json</option>
+                  <option value="text" ${p.language === 'text' ? 'selected' : ''}>text</option>
+                </select>
+              </div>
+              <div><label>${L('Highlight Line', 'Vurgulu Satır')}</label><input type="number" min="0" max="8" data-bt-field="highlightLine" value="${escapeHtml(p.highlightLine || 0)}" /></div>
+            </div>
+            <div>
+              <label>${L('Code Lines', 'Kod Satırları')}</label>
+              <textarea rows="4" data-bt-field="codeLines" style="font-family:Consolas,monospace;font-size:12px;">${escapeHtml(codeText)}</textarea>
+            </div>
+            <div><label>${L('Callout Note', 'Not')}</label><input type="text" data-bt-field="callout" value="${escapeHtml(p.callout || '')}" /></div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'browser_card') {
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div><label>URL</label><input type="text" data-bt-field="url" value="${escapeHtml(p.url || '')}" /></div>
+              <div><label>${L('Badge', 'Rozet')}</label><input type="text" data-bt-field="badge" value="${escapeHtml(p.badge || '')}" /></div>
+              <div><label>${L('Icon', 'İkon')}</label><select class="form-select" data-bt-field="icon">${buildLucideIconOptionsHtml(p.icon || 'globe')}</select></div>
+            </div>
+            <div class="bt-mini-grid-2">
+              <div><label>${L('Title', 'Başlık')}</label><input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" /></div>
+              <div><label>${L('Metric Pill', 'Metrik Rozeti')}</label><input type="text" data-bt-field="metricPill" value="${escapeHtml(p.metricPill || '')}" /></div>
+            </div>
+            <div class="bt-mini-grid-2">
+              <div><label>${L('Body', 'İçerik')}</label><input type="text" data-bt-field="body" value="${escapeHtml(p.body || '')}" /></div>
+              <div>
+                <label>${L('Rough.js Callout', 'Rough.js Vurgu')}</label>
+                <select class="form-select" data-bt-field="calloutStyle">
+                  <option value="circle" ${(p.calloutStyle || 'circle') === 'circle' ? 'selected' : ''}>${L('Circle', 'Daire')}</option>
+                  <option value="underline" ${p.calloutStyle === 'underline' ? 'selected' : ''}>${L('Underline', 'Alt Çizgi')}</option>
+                  <option value="none" ${p.calloutStyle === 'none' ? 'selected' : ''}>${L('None', 'Yok')}</option>
+                </select>
+              </div>
+            </div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'social_toast') {
+        const toasts = Array.isArray(p.toasts) && p.toasts.length > 0
+          ? p.toasts
+          : [{ icon: 'bell', app: 'ALERT', title: 'Update', subtitle: '', value: '', tone: 'neutral' }];
+        const rowsHtml = toasts
+          .slice(0, 3)
+          .map(
+            (t, ti) => `
+            <div class="cf-node-row" style="grid-template-columns: 96px 86px 1fr 84px 90px;">
+              <select class="form-select" data-bt-toast="${ti}" data-bt-tk="icon">${buildLucideIconOptionsHtml(t.icon || 'bell')}</select>
+              <input type="text" data-bt-toast="${ti}" data-bt-tk="app" value="${escapeHtml(t.app || '')}" placeholder="App" />
+              <input type="text" data-bt-toast="${ti}" data-bt-tk="title" value="${escapeHtml(t.title || '')}" placeholder="${L('Title', 'Başlık')}" />
+              <input type="text" data-bt-toast="${ti}" data-bt-tk="value" value="${escapeHtml(t.value || '')}" placeholder="+$250" />
+              <select class="form-select" data-bt-toast="${ti}" data-bt-tk="tone">
+                <option value="neutral" ${(t.tone || 'neutral') === 'neutral' ? 'selected' : ''}>neutral</option>
+                <option value="positive" ${t.tone === 'positive' ? 'selected' : ''}>positive</option>
+                <option value="negative" ${t.tone === 'negative' ? 'selected' : ''}>negative</option>
+              </select>
+            </div>
+          `
+          )
+          .join('');
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-2">
+              <div><label>${L('Kicker', 'Üst Etiket')}</label><input type="text" data-bt-field="kicker" value="${escapeHtml(p.kicker || '')}" /></div>
+              <div><label>${L('Theme', 'Tema')}</label><select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select></div>
+            </div>
+            <div class="cf-node-list">${rowsHtml}</div>
             ${renderBtSharedArtBarHtml(p)}
           </div>
         `;
@@ -7761,9 +8269,14 @@
 
       if (el.dataset.btField) {
         const key = el.dataset.btField;
-        if (key === 'toValue' || key === 'current' || key === 'target' || key === 'value' || key === 'highlightIndex') {
+        if (key === 'toValue' || key === 'current' || key === 'target' || key === 'value' || key === 'highlightIndex' || key === 'highlightLine') {
           sc.props[key] = Number(el.value) || 0;
           if (key === 'toValue' && sc.props.toValue === 0) sc.props.fromValue = 0;
+        } else if (key === 'codeLines') {
+          sc.props.codeLines = String(el.value || '')
+            .split(/\r?\n/)
+            .filter((l) => l.trim().length > 0)
+            .slice(0, 8);
         } else if (key === 'decimals') {
           sc.props.decimals = el.value === '' ? 0 : Math.max(0, Math.min(4, Math.floor(Number(el.value) || 0)));
         } else if (key === 'roughType') {
@@ -7843,9 +8356,25 @@
       if (el.dataset.btNode !== undefined) {
         const ni = Number(el.dataset.btNode);
         const nk = el.dataset.btNk;
-        if (!Array.isArray(sc.props.nodes)) sc.props.nodes = [];
-        if (!sc.props.nodes[ni]) sc.props.nodes[ni] = { year: '', value: '', label: '', critical: false };
-        sc.props.nodes[ni][nk] = nk === 'critical' ? Boolean(el.checked) : el.value;
+        if (Array.isArray(sc.props.steps) && sc.props.steps.length >= 2 && !Array.isArray(sc.props.nodes)) {
+          const stepKey = nk === 'year' ? 'date' : nk === 'value' ? 'label' : nk === 'label' ? 'detail' : 'active';
+          if (!sc.props.steps[ni]) sc.props.steps[ni] = { date: '', label: '', detail: '', active: false };
+          sc.props.steps[ni][stepKey] = nk === 'critical' ? Boolean(el.checked) : el.value;
+        } else {
+          if (!Array.isArray(sc.props.nodes)) sc.props.nodes = [];
+          if (!sc.props.nodes[ni]) sc.props.nodes[ni] = { year: '', value: '', label: '', critical: false };
+          sc.props.nodes[ni][nk] = nk === 'critical' ? Boolean(el.checked) : el.value;
+        }
+        scheduleBtScenesSave();
+        return;
+      }
+
+      if (el.dataset.btToast !== undefined) {
+        const ti = Number(el.dataset.btToast);
+        const tk = el.dataset.btTk;
+        if (!Array.isArray(sc.props.toasts)) sc.props.toasts = [];
+        if (!sc.props.toasts[ti]) sc.props.toasts[ti] = { icon: 'bell', app: 'ALERT', title: '', subtitle: '', value: '', tone: 'neutral' };
+        sc.props.toasts[ti][tk] = el.value;
         scheduleBtScenesSave();
         return;
       }
@@ -7862,9 +8391,11 @@
       if (el.dataset.btBar !== undefined) {
         const bi = Number(el.dataset.btBar);
         const bk = el.dataset.btBk;
-        if (!Array.isArray(sc.props.bars)) sc.props.bars = [];
-        if (!sc.props.bars[bi]) sc.props.bars[bi] = { label: '', value: 0, highlight: false };
-        sc.props.bars[bi][bk] = bk === 'highlight' ? Boolean(el.checked) : bk === 'value' ? Number(el.value) || 0 : el.value;
+        const listKey = Array.isArray(sc.props.items) && sc.props.items.length >= 2 ? 'items' : 'bars';
+        if (!Array.isArray(sc.props[listKey])) sc.props[listKey] = [];
+        if (!sc.props[listKey][bi]) sc.props[listKey][bi] = { label: '', value: 0, highlight: false };
+        sc.props[listKey][bi][bk] = bk === 'highlight' ? Boolean(el.checked) : bk === 'value' ? Number(el.value) || 0 : el.value;
+        if (listKey === 'items') sc.props.bars = sc.props.items;
         scheduleBtScenesSave();
       }
     }

@@ -1932,6 +1932,10 @@ app.post('/api/v2/clips/render', async (req, res) => {
       'callout_zoom',
       'process_flow',
       'spectrum_gauge',
+      'kinetic_beat',
+      'code_window',
+      'browser_card',
+      'social_toast',
     ]);
     if (!allowedTemplates.has(template)) {
       return res.status(400).json({ ok: false, error: `Desteklenmeyen sablon: ${template}` });
@@ -2018,6 +2022,10 @@ const ALLOWED_BASETRACK_TEMPLATES = new Set([
   'callout_zoom',
   'process_flow',
   'spectrum_gauge',
+  'kinetic_beat',
+  'code_window',
+  'browser_card',
+  'social_toast',
 ]);
 
 async function writeBaseTrackEditGuides(project, lang = null) {

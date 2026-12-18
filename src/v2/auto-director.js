@@ -1,4 +1,5 @@
 import fetch from 'node-fetch';
+import { ALLOWED_ICON_SET, ICON_NAMES, sanitizeIconName } from './template/icon-registry.js';
 
 export const ALLOWED_TEMPLATES = new Set([
   'broll_placeholder',
@@ -15,7 +16,13 @@ export const ALLOWED_TEMPLATES = new Set([
   'callout_zoom',
   'process_flow',
   'spectrum_gauge',
+  'kinetic_beat',
+  'code_window',
+  'browser_card',
+  'social_toast',
 ]);
+
+export { ALLOWED_ICON_SET, ICON_NAMES, sanitizeIconName };
 
 export const ALLOWED_DENSITIES = new Set(['balanced', 'high', 'full']);
 export const TEMPLATE_COOLDOWN = 3;
@@ -658,7 +665,12 @@ function pickRollingCounterIcon(metric, sentence, { isAutomotive = false } = {})
 }
 
 function hasMixedUnitsInBarChart(props) {
-  const bars = Array.isArray(props?.bars) ? props.bars : [];
+  const bars =
+    Array.isArray(props?.items) && props.items.length > 0
+      ? props.items
+      : Array.isArray(props?.bars)
+        ? props.bars
+        : [];
   if (bars.length < 2) return true;
 
   const prefixes = new Set(bars.map((b) => String(b.prefix ?? props.prefix ?? '').trim()));
@@ -822,12 +834,177 @@ function buildGroundedSpectrumGauge(text) {
   };
 }
 
+function buildGroundedKineticBeat(text) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  const words = clean.split(/\s+/).filter(Boolean);
+  const clipped = words.length > 14 ? `${words.slice(0, 14).join(' ')}…` : clean;
+  const mood = isDangerTone(clean) ? 'warning' : isGoalTone(clean) ? 'accent' : 'neutral';
+  return {
+    kicker: pickContextualKicker(clean),
+    text: clipped,
+    highlightWord: pickHighlightPhrase(clipped),
+    mood,
+    icon: mood === 'warning' ? 'alert' : mood === 'accent' ? 'sparkles' : '',
+  };
+}
+
+function buildGroundedCodeWindow(text) {
+  const clean = String(text || '').trim();
+  const lower = clean.toLocaleLowerCase('tr-TR');
+  const fileMatch = clean.match(/\b([a-zA-Z0-9_-]+\.(?:js|ts|py|json|sh|md|html|css|env))\b/i);
+  const isTerminal = /\b(npm|node|git|ffmpeg|curl|terminal|cli|bash|komut|command)\b/i.test(lower);
+  const filename = fileMatch ? fileMatch[1] : isTerminal ? 'terminal' : 'pipeline.js';
+  const language = isTerminal
+    ? 'bash'
+    : filename.endsWith('.json')
+      ? 'json'
+      : 'js';
+
+  const clauses = extractGroundedClauses(clean, 4);
+  const tools = Array.from(
+    new Set(
+      (clean.match(/\b(Rough\.js|Playwright|FFmpeg|Whisper|Express|Gemini|Groq|Node\.js|CapCut|Canvas|JSON|API|localhost:\d+)\b/gi) || [])
+    )
+  ).slice(0, 3);
+
+  const codeLines = isTerminal
+    ? [
+        `# ${shortenLabel(clean, 7, 52)}`,
+        `$ ${tools.length > 0 ? tools.map((t) => t.toLowerCase()).join(' --') : 'npm run build-v2'}`,
+        ...(clauses.slice(0, 2).map((c) => `> ${shortenLabel(c, 6, 48)}`)),
+        '✓ done',
+      ]
+    : [
+        `// ${shortenLabel(clean, 7, 52)}`,
+        `const stack = ${JSON.stringify(tools.length > 0 ? tools : [extractShortTitleFromSentence(clean, 2)])};`,
+        ...clauses.slice(0, 2).map((c, idx) => `const step${idx + 1} = "${shortenLabel(c, 5, 40)}";`),
+        'export default { stack, ready: true };',
+      ];
+
+  return {
+    filename,
+    language,
+    codeLines: codeLines.slice(0, 6),
+    highlightLine: Math.min(codeLines.length, 2),
+    callout: shortenLabel(pickHighlightPhrase(clean), 4, 28),
+  };
+}
+
+function buildGroundedBrowserCard(text) {
+  const clean = String(text || '').trim();
+  const urlMatch = clean.match(/(?:https?:\/\/)?(?:localhost:\d+|[a-zA-Z0-9-]+\.(?:com|io|dev|ai|org|net|app)(?:\/[^\s.,!?]+)?)/i);
+  let url = urlMatch ? urlMatch[0].replace(/^https?:\/\//i, '') : '';
+  if (!url) {
+    if (/\b(x\.com|twitter|tweet)\b/i.test(clean)) url = 'x.com/timeline';
+    else if (/\b(youtube|yt)\b/i.test(clean)) url = 'youtube.com/studio';
+    else if (/\b(tiktok)\b/i.test(clean)) url = 'tiktok.com/creator';
+    else if (/\b(instagram)\b/i.test(clean)) url = 'instagram.com/profile';
+    else url = 'localhost:3001';
+  }
+  const metrics = extractMetricsFromSentence(clean);
+  const metricPill =
+    metrics.length > 0
+      ? metrics
+          .slice(0, 2)
+          .map((m) => (m.badge ? `${m.shortLabel} ${toTitlePhrase(m.badge, 1, 14)}` : m.shortLabel))
+          .join(' • ')
+      : '';
+  const clauses = extractGroundedClauses(clean, 2);
+  const title = toTitlePhrase(clauses[0] || clean, 6, 48);
+  const body = clauses[1] ? shortenLabel(clauses[1], 12, 86) : '';
+
+  return {
+    url,
+    badge: isDangerTone(clean) ? 'ALERT' : 'LIVE',
+    title,
+    body,
+    metricPill,
+    calloutStyle: metricPill ? 'circle' : 'none',
+    icon: /\b(youtube|video|play)\b/i.test(clean) ? 'video' : 'globe',
+  };
+}
+
+function buildGroundedSocialToast(text) {
+  const clean = String(text || '').trim();
+  const lower = clean.toLocaleLowerCase('tr-TR');
+  const metrics = extractMetricsFromSentence(clean);
+  const isNeg = isDangerTone(clean) || /\b(0|zero|no |none|reject|fail|error|bug|sıfır|hata|ret)\b/i.test(lower);
+  const isPos = !isNeg && /\b(paid|payout|earned|sold|gained|jumped|growth|launched|kazan|ödeme|artış)\b/i.test(lower);
+  const tone = isNeg ? 'negative' : isPos ? 'positive' : 'neutral';
+
+  const pickIcon = () => {
+    if (/\b(dollar|\$|stripe|payout|payment|fund|revenue|para|ödeme|fiş|receipt)\b/i.test(lower)) return 'receipt';
+    if (/\b(like|heart|beğeni)\b/i.test(lower)) return 'heart';
+    if (/\b(view|izlenme|watch)\b/i.test(lower)) return 'eye';
+    if (/\b(follower|takipçi|user|subscriber|abone)\b/i.test(lower)) return 'user';
+    if (/\b(bug|error|fail|crash|hata)\b/i.test(lower)) return 'bug';
+    if (/\b(message|email|dm|mesaj|inbox)\b/i.test(lower)) return 'message';
+    return 'bell';
+  };
+
+  const clauses = extractGroundedClauses(clean, 2);
+  const toasts = [];
+
+  if (metrics.length >= 2) {
+    metrics.slice(0, 2).forEach((mt, idx) => {
+      const tTone = mt.toValue === 0 ? 'negative' : tone;
+      toasts.push({
+        icon: sanitizeIconName(mt.unitType === 'currency' ? 'dollar' : pickIcon(), 'bell'),
+        app: mt.badge || (mt.unitType === 'currency' ? 'PAYOUT' : 'STATS'),
+        title: toTitlePhrase(clauses[idx] || clean, 5, 38),
+        subtitle: pickContextualKicker(clean),
+        value: mt.shortLabel,
+        tone: tTone,
+      });
+    });
+  } else {
+    const valStr = metrics[0]
+      ? metrics[0].shortLabel
+      : tone === 'negative'
+        ? 'ALERT'
+        : tone === 'positive'
+          ? 'DONE'
+          : 'UPDATE';
+    toasts.push({
+      icon: sanitizeIconName(pickIcon(), 'bell'),
+      app: /\b(stripe|bank|payout)\b/i.test(lower)
+        ? 'STRIPE'
+        : /\b(x\.com|twitter|follower)\b/i.test(lower)
+          ? 'SOCIAL'
+          : /\b(bug|error|terminal|code)\b/i.test(lower)
+            ? 'SYSTEM'
+            : 'NOTIFICATION',
+      title: toTitlePhrase(clauses[0] || clean, 6, 42),
+      subtitle: clauses[1] ? shortenLabel(clauses[1], 6, 44) : pickContextualKicker(clean),
+      value: valStr,
+      tone,
+    });
+  }
+
+  return {
+    kicker: extractShortTitleFromSentence(clean, 2),
+    toasts,
+  };
+}
+
 /**
  * Generates a strictly grounded graphic for ANY narrative template from the scene's own text,
  * used when density='high'/'full' or cooldown=3 needs a non-repeating grounded visual.
  */
 function buildGroundedFallbackForTemplate(template, text, { isAutomotive = false } = {}) {
   const clean = String(text || '').trim();
+  if (template === 'kinetic_beat') {
+    return buildGroundedKineticBeat(clean);
+  }
+  if (template === 'code_window') {
+    return buildGroundedCodeWindow(clean);
+  }
+  if (template === 'browser_card') {
+    return buildGroundedBrowserCard(clean);
+  }
+  if (template === 'social_toast') {
+    return buildGroundedSocialToast(clean);
+  }
   if (template === 'callout_zoom') {
     return buildCalloutZoomForSentence(clean);
   }
@@ -848,22 +1025,22 @@ function buildGroundedFallbackForTemplate(template, text, { isAutomotive = false
   }
   if (template === 'timeline_strip') {
     const clauses = extractGroundedClauses(clean, 3);
-    const nodes = (clauses.length >= 2 ? clauses : [clean, pickHighlightPhrase(clean)]).slice(0, 3).map((c, idx, arr) => ({
-      year: `0${idx + 1}`,
-      value: extractShortTitleFromSentence(c, 2),
-      label: idx === arr.length - 1 ? 'FOCUS' : '',
-      critical: idx === arr.length - 1,
+    const steps = (clauses.length >= 2 ? clauses : [clean, pickHighlightPhrase(clean)]).slice(0, 3).map((c, idx, arr) => ({
+      date: `0${idx + 1}`,
+      label: extractShortTitleFromSentence(c, 2),
+      detail: idx === arr.length - 1 ? 'FOCUS' : '',
+      active: idx === arr.length - 1,
     }));
     const endVariant = isDangerTone(clean) ? 'danger' : isGoalTone(clean) ? 'goal' : 'neutral';
     return {
+      kicker: pickContextualKicker(clean),
       title: extractShortTitleFromSentence(clean, 3),
       endVariant,
-      nodes,
+      steps,
       roughEmphasis: { type: 'circle', color: endVariant === 'danger' ? '#D93829' : '#E5A93C' },
     };
   }
-  // Safe fallback if a numeric-only template was requested without numbers
-  return buildCalloutZoomForSentence(clean);
+  return buildGroundedKineticBeat(clean);
 }
 
 /**
@@ -1231,32 +1408,100 @@ function evaluateSceneLocally(
     });
   }
 
-  // 11) line_chart — Explicit trend with metric in THIS sentence
-  if (trendHits > 0 && metrics.length > 0) {
-    const peak = Math.max(10, metrics[0].toValue || 100);
+  // 11) line_chart — STRICTLY ONLY when sentence has >= 2 comparable numbers AND explicit trend words (zero fabricated points!)
+  if (trendHits > 0 && comparableGroup && comparableGroup.length >= 2) {
+    const pts = comparableGroup.slice(0, 6).map((mt, idx, arr) => ({
+      label: shortenLabel(mt.badge || (idx === 0 ? 'START' : idx === arr.length - 1 ? 'NOW' : `P${idx + 1}`), 2, 12),
+      value: mt.toValue,
+    }));
     candidates.push({
       template: 'line_chart',
-      score: 74 + trendHits * 7 - humorPenalty,
-      metricKeys: [metrics[0].metricKey],
+      score: 76 + trendHits * 7 - humorPenalty,
+      metricKeys: comparableGroup.map((m) => m.metricKey),
       aiReason: isTr
-        ? 'Trend / kırılma vurgusu → Çizgi Grafik (line_chart) seçildi'
-        : 'Trend / inflection curve → Line Chart selected',
+        ? 'Gerçek verili trend / kırılma vurgusu → Çizgi Grafik (line_chart) seçildi'
+        : 'Grounded numeric trend → Line Chart selected',
       props: {
+        kicker: pickContextualKicker(text),
         title: extractShortTitleFromSentence(text, 3),
-        prefix: metrics[0].prefix || '',
-        suffix: metrics[0].suffix || '',
-        points: [
-          { label: 'START', value: Math.round(peak * 0.2) },
-          { label: 'MID', value: Math.round(peak * 0.55) },
-          { label: 'NOW', value: peak },
-        ],
-        highlightIndex: 2,
-        highlightLabel: metrics[0].shortLabel,
+        unit: comparableGroup[0].prefix || comparableGroup[0].suffix || '',
+        prefix: comparableGroup[0].prefix || '',
+        suffix: comparableGroup[0].suffix || '',
+        points: pts,
+        highlightIndex: pts.length - 1,
+        annotation: comparableGroup[comparableGroup.length - 1].shortLabel,
       },
     });
   }
 
-  // 12) callout_zoom — Key quote / proof spotlight strictly from THIS sentence
+  // 12) code_window — Code, libraries, CLI, APIs, bugs, terminals
+  const codeHits = countKeywordHits(lower, [
+    'rough.js', 'playwright', 'ffmpeg', 'whisper', 'express', 'javascript', 'node.js', 'api', 'json',
+    'terminal', 'script', 'code', 'bug', 'error', 'endpoint', 'regex', 'npm', 'git', 'canvas',
+    'localhost', 'kod', 'komut', 'hata', 'sunucu', 'kütüphane',
+  ]);
+  if (codeHits > 0) {
+    candidates.push({
+      template: 'code_window',
+      score: 84 + Math.min(12, codeHits * 5) - humorPenalty,
+      metricKeys: [],
+      aiReason: isTr
+        ? 'Kod / teknik araç anlatımı → Kod Penceresi (code_window) seçildi'
+        : 'Code / dev tool beat → Code Window selected',
+      props: buildGroundedCodeWindow(text),
+    });
+  }
+
+  // 13) browser_card — Web pages, URLs, social platforms, profiles
+  const webHits = countKeywordHits(lower, [
+    'http', 'localhost', 'x.com', 'twitter', 'youtube', 'tiktok', 'instagram', 'website', 'web app',
+    'landing page', 'profile', 'post', 'browser', 'page', 'dashboard', 'site', 'sayfa', 'profil', 'panel',
+  ]);
+  if (webHits > 0) {
+    candidates.push({
+      template: 'browser_card',
+      score: 81 + Math.min(10, webHits * 5) - humorPenalty,
+      metricKeys: metrics.map((m) => m.metricKey),
+      aiReason: isTr
+        ? 'Web / platform içeriği → Tarayıcı Kartı (browser_card) seçildi'
+        : 'Web / platform moment → Browser Card selected',
+      props: buildGroundedBrowserCard(text),
+    });
+  }
+
+  // 14) social_toast — Notifications, messages, receipts, payouts, views/likes/alerts
+  const toastHits = countKeywordHits(lower, [
+    'notification', 'alert', 'message', 'email', 'inbox', 'stripe', 'payout', 'receipt', 'likes',
+    'views', 'followers', 'subscribers', 'comment', 'dm', 'bildirim', 'mesaj', 'ödeme', 'fiş',
+    'beğeni', 'izlenme', 'takipçi',
+  ]);
+  if (toastHits > 0) {
+    candidates.push({
+      template: 'social_toast',
+      score: 82 + Math.min(10, toastHits * 5) - humorPenalty,
+      metricKeys: metrics.map((m) => m.metricKey),
+      aiReason: isTr
+        ? 'Bildirim / sosyal sonuç fişi → Bildirim Yığını (social_toast) seçildi'
+        : 'Notification / social receipt beat → Social Toast selected',
+      props: buildGroundedSocialToast(text),
+    });
+  }
+
+  // 15) kinetic_beat — Primary typographic breather for punchy commentary & transitions without heavy data
+  if (text.length >= 14) {
+    const isCleanNarrative = metrics.length === 0 && codeHits === 0 && webHits === 0 && toastHits === 0;
+    candidates.push({
+      template: 'kinetic_beat',
+      score: (isCleanNarrative ? 74 : 60) - Math.round(humorPenalty * 0.4),
+      metricKeys: [],
+      aiReason: isTr
+        ? 'Güçlü anlatı / geçiş cümlesi → Kinetik Tipografi (kinetic_beat) seçildi'
+        : 'Punchy narrative beat → Kinetic Beat selected',
+      props: buildGroundedKineticBeat(text),
+    });
+  }
+
+  // 16) callout_zoom — Key quote / proof spotlight strictly from THIS sentence
   if (evidenceHits > 0 || text.length >= 24) {
     candidates.push({
       template: 'callout_zoom',
@@ -1269,7 +1514,7 @@ function evaluateSceneLocally(
     });
   }
 
-  // 13) headline_card — High-impact statement strictly from THIS sentence
+  // 17) headline_card — High-impact statement strictly from THIS sentence
   if (evidenceHits > 0 || text.length >= 20) {
     candidates.push({
       template: 'headline_card',
@@ -1318,10 +1563,21 @@ function collectPropsNumericValues(template, props = {}) {
       const v = Number(it?.value);
       if (Number.isFinite(v)) vals.push({ val: v, key: `${it.prefix === '$' || it.prefix === '€' ? 'currency' : it.suffix === '%' ? 'percent' : 'num'}:${v}` });
     }
-  } else if (template === 'bar_chart' && Array.isArray(props.bars)) {
-    for (const b of props.bars) {
+  } else if (template === 'bar_chart') {
+    const list =
+      Array.isArray(props.items) && props.items.length > 0
+        ? props.items
+        : Array.isArray(props.bars)
+          ? props.bars
+          : [];
+    for (const b of list) {
       const v = Number(b?.value);
-      if (Number.isFinite(v)) vals.push({ val: v, key: `${(b.prefix ?? props.prefix) === '$' ? 'currency' : (b.suffix ?? props.suffix) === '%' ? 'percent' : 'num'}:${v}` });
+      if (Number.isFinite(v)) vals.push({ val: v, key: `${(b.prefix ?? props.prefix ?? props.unit) === '$' ? 'currency' : (b.suffix ?? props.suffix ?? props.unit) === '%' ? 'percent' : 'num'}:${v}` });
+    }
+  } else if (template === 'line_chart' && Array.isArray(props.points)) {
+    for (const pt of props.points) {
+      const v = Number(pt?.value);
+      if (Number.isFinite(v)) vals.push({ val: v, key: `num:${v}` });
     }
   }
   return vals;
@@ -1357,13 +1613,13 @@ function isSceneGroundedInContext(template, props, excerpt, prevExcerpt = '') {
   if (/\b(zero|sıfır)\b/i.test(contextText)) allowedNumbers.add(0);
 
   // Check numeric templates: every primary displayed metric MUST exist in scene or immediate prev scene
-  if (['rolling_counter', 'progress_meter', 'stat_grid', 'bar_chart'].includes(template)) {
+  if (['rolling_counter', 'progress_meter', 'stat_grid', 'bar_chart', 'line_chart'].includes(template)) {
     const shown = collectPropsNumericValues(template, props);
     if (shown.length === 0) return { ok: false, reason: 'Missing numeric data in scene context' };
     const matchedAny = shown.some((x) => allowedNumbers.has(x.val));
     const allAllowed = shown.every((x) => allowedNumbers.has(x.val));
-    if (!matchedAny || (template === 'rolling_counter' && !allAllowed)) {
-      return { ok: false, reason: 'Numeric metric not present in scene text' };
+    if (!matchedAny || ((template === 'rolling_counter' || template === 'bar_chart' || template === 'line_chart') && !allAllowed)) {
+      return { ok: false, reason: 'Numeric metric not present in scene text (no fabricated numbers)' };
     }
     if (template === 'progress_meter' && selfMetrics.length === 0 && !/(goal|fund|target|budget|progress|zero|hedef|bütçe|fon|sıfır)/i.test(excerpt)) {
       return { ok: false, reason: 'Progress meter ungrounded in current sentence' };
@@ -1497,10 +1753,29 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { isAutomotive = false, f
       Object.assign(props, buildHeadlineCardForSentence(excerpt));
     }
   } else if (template === 'bar_chart') {
+    const rawList =
+      Array.isArray(props.items) && props.items.length > 0
+        ? props.items
+        : Array.isArray(props.bars)
+          ? props.bars
+          : [];
+    const normalizedBars = rawList.slice(0, 6).map((b, i) => ({
+      label: shortenLabel(b?.label || `ITEM ${i + 1}`, 3, 22),
+      value: Number(b?.value) || 0,
+      highlight: Boolean(b?.highlight),
+      ...(b?.prefix !== undefined ? { prefix: b.prefix } : {}),
+      ...(b?.suffix !== undefined ? { suffix: b.suffix } : {}),
+    }));
+    props.kicker = shortenLabel(props.kicker || '', 3, 26);
+    props.title = shortenLabel(props.title || extractShortTitleFromSentence(excerpt, 3), 4);
+    props.unit = shortenLabel(props.unit || '', 1, 10);
+    props.orientation = String(props.orientation || 'vertical').toLowerCase() === 'horizontal' ? 'horizontal' : 'vertical';
     props.prefix = props.prefix || '';
     props.suffix = props.suffix ?? '';
+    props.bars = normalizedBars;
+    props.items = normalizedBars;
     if (props.decimals === undefined || props.decimals === null || props.decimals === '') {
-      const allInts = (props.bars || []).every((b) => Number.isInteger(Number(b.value) || 0));
+      const allInts = normalizedBars.every((b) => Number.isInteger(Number(b.value) || 0));
       props.decimals = allInts ? 0 : 1;
     }
   } else if (template === 'timeline_strip') {
@@ -1510,6 +1785,22 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { isAutomotive = false, f
     }
     if (ev === 'danger' && !isDangerTone(excerpt) && isGoalTone(excerpt)) ev = 'goal';
     props.endVariant = ev;
+    props.kicker = shortenLabel(props.kicker || '', 3, 26);
+    if (Array.isArray(props.steps) && props.steps.length >= 2) {
+      props.steps = props.steps.slice(0, 5).map((st, idx) => ({
+        date: shortenLabel(st?.date || st?.year || `0${idx + 1}`, 2, 16),
+        label: shortenLabel(st?.label || st?.value || `STEP ${idx + 1}`, 3, 22),
+        detail: shortenLabel(st?.detail || '', 4, 28),
+        active: Boolean(st?.active || st?.critical),
+      }));
+    } else if (Array.isArray(props.nodes) && props.nodes.length >= 2) {
+      props.nodes = props.nodes.slice(0, 5).map((nd, idx) => ({
+        year: shortenLabel(nd?.year || `0${idx + 1}`, 2, 16),
+        value: shortenLabel(nd?.value || `STEP ${idx + 1}`, 3, 22),
+        label: shortenLabel(nd?.label || '', 4, 28),
+        critical: Boolean(nd?.critical),
+      }));
+    }
   } else if (template === 'brand_vs') {
     for (const sideKey of ['left', 'right']) {
       if (props[sideKey] && typeof props[sideKey] === 'object') {
@@ -1586,7 +1877,9 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { isAutomotive = false, f
           }))
         : fallbackPf.steps;
   } else if (template === 'line_chart') {
+    props.kicker = shortenLabel(props.kicker || '', 3, 26);
     props.title = shortenLabel(props.title || extractShortTitleFromSentence(excerpt, 3), 4);
+    props.unit = shortenLabel(props.unit || '', 1, 10);
     props.prefix = props.prefix || '';
     props.suffix = props.suffix || '';
     const pts = Array.isArray(props.points) ? props.points.slice(0, 8) : [];
@@ -1596,12 +1889,14 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { isAutomotive = false, f
         value: Number(pt.value) || 0,
       }));
     } else {
-      template = 'callout_zoom';
-      props = buildCalloutZoomForSentence(excerpt);
-      overrideReason = 'Insufficient points -> switched to grounded Callout Zoom';
+      template = 'kinetic_beat';
+      props = buildGroundedKineticBeat(excerpt);
+      overrideReason = 'Insufficient points -> switched to grounded Kinetic Beat';
     }
     if (template === 'line_chart') {
-      props.highlightLabel = shortenLabel(props.highlightLabel || '', 3, 20);
+      const note = shortenLabel(props.annotation || props.highlightLabel || '', 3, 22);
+      props.annotation = note;
+      props.highlightLabel = note;
     }
   } else if (template === 'callout_zoom') {
     props.sourceLabel = sanitizeContextualDate(props.sourceLabel || extractShortTitleFromSentence(excerpt, 2), excerpt, fullScript);
@@ -1622,6 +1917,58 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { isAutomotive = false, f
         : props.value >= 34
           ? 'mid'
           : 'low';
+  } else if (template === 'kinetic_beat') {
+    const fb = buildGroundedKineticBeat(excerpt);
+    props.kicker = sanitizeContextualDate(props.kicker || fb.kicker, excerpt, fullScript);
+    if (Array.isArray(props.lines) && props.lines.length > 0) {
+      props.lines = props.lines.map((l) => String(l || '').trim()).filter(Boolean).slice(0, 4);
+    }
+    const rawTxt = String(props.text || (Array.isArray(props.lines) ? props.lines.join(' ') : '') || fb.text).trim();
+    const wArr = rawTxt.split(/\s+/).filter(Boolean);
+    props.text = wArr.length > 16 ? `${wArr.slice(0, 16).join(' ')}…` : rawTxt;
+    props.highlightWord = shortenLabel(props.highlightWord || fb.highlightWord, 4, 34);
+    props.mood = ['neutral', 'accent', 'warning'].includes(String(props.mood || '').toLowerCase())
+      ? String(props.mood).toLowerCase()
+      : fb.mood;
+    props.icon = props.icon ? sanitizeIconName(props.icon, 'sparkles') : '';
+  } else if (template === 'code_window') {
+    const fb = buildGroundedCodeWindow(excerpt);
+    props.filename = shortenLabel(props.filename || fb.filename, 3, 36);
+    props.language = ['js', 'bash', 'json', 'text'].includes(String(props.language || '').toLowerCase())
+      ? String(props.language).toLowerCase()
+      : fb.language;
+    const rawCode = Array.isArray(props.codeLines) ? props.codeLines.map((l) => String(l ?? '').slice(0, 74)).filter((l) => l.trim().length > 0) : [];
+    props.codeLines = rawCode.length >= 2 ? rawCode.slice(0, 8) : fb.codeLines;
+    const hl = Number(props.highlightLine);
+    props.highlightLine = Number.isInteger(hl) && hl >= 1 && hl <= props.codeLines.length ? hl : fb.highlightLine;
+    props.callout = shortenLabel(props.callout || '', 5, 36);
+  } else if (template === 'browser_card') {
+    const fb = buildGroundedBrowserCard(excerpt);
+    props.url = String(props.url || fb.url).trim().slice(0, 56);
+    props.badge = shortenLabel(props.badge || fb.badge, 2, 16);
+    props.title = shortenLabel(props.title || fb.title, 8, 64);
+    props.body = shortenLabel(props.body || fb.body, 16, 110);
+    props.metricPill = shortenLabel(props.metricPill || fb.metricPill, 6, 40);
+    props.calloutStyle = ['circle', 'underline', 'none'].includes(String(props.calloutStyle || '').toLowerCase())
+      ? String(props.calloutStyle).toLowerCase()
+      : props.metricPill
+        ? 'circle'
+        : 'none';
+    props.icon = sanitizeIconName(props.icon || fb.icon, 'globe');
+  } else if (template === 'social_toast') {
+    const fb = buildGroundedSocialToast(excerpt);
+    props.kicker = shortenLabel(props.kicker || fb.kicker, 3, 26);
+    const rawToasts = Array.isArray(props.toasts) && props.toasts.length > 0 ? props.toasts.slice(0, 3) : fb.toasts;
+    props.toasts = rawToasts.map((t) => ({
+      icon: sanitizeIconName(t?.icon || 'bell', 'bell'),
+      app: shortenLabel(t?.app || 'ALERT', 2, 20),
+      title: shortenLabel(t?.title || fb.toasts[0]?.title || 'Update', 7, 48),
+      subtitle: shortenLabel(t?.subtitle || '', 7, 50),
+      value: shortenLabel(t?.value || '', 3, 20),
+      tone: ['neutral', 'positive', 'negative'].includes(String(t?.tone || '').toLowerCase())
+        ? String(t.tone).toLowerCase()
+        : 'neutral',
+    }));
   }
 
   if (props.accentStyle && !ALLOWED_ACCENT_STYLES.has(props.accentStyle)) delete props.accentStyle;
@@ -1702,14 +2049,17 @@ function pickGroundedCooldownSafeGraphic(
   }
 
   // 2) Grounded universal editorial pool (strictly built from THIS scene's text!)
-  // Ordered by least-used first to distribute cleanly across narrative templates
+  // Includes kinetic_beat as the primary clean breather in Full Visual mode
   const narrativePool = [
+    'kinetic_beat',
     'callout_zoom',
     'checklist_card',
     'versus_split',
     'process_flow',
     'spectrum_gauge',
     'timeline_strip',
+    'browser_card',
+    'social_toast',
     'headline_card',
   ].sort((a, b) => (usageCounts.get(a) || 0) - (usageCounts.get(b) || 0));
 
@@ -2292,39 +2642,47 @@ async function runGeminiAutoDirector(
     : '2D SHEEP MASCOT (DISABLED BY DEFAULT): DO NOT include "mascot" in any scene props. Leave mascot completely omitted.';
 
   const prompt = `You are a broadcast-grade YouTube documentary art director (Vox / Johnny Harris / MagnatesMedia level, "AI Director V2").
-Analyze the timed voiceover scenes below and select the strongest visual storytelling beat for a CapCut Base Track from 13 editorial templates.
+Analyze the timed voiceover scenes below and select the strongest visual storytelling beat for a CapCut Base Track from 17 editorial templates.
 
-AVAILABLE 14 TEMPLATES (broll_placeholder + 13 Infographics):
+AVAILABLE 18 TEMPLATES (broll_placeholder + 17 Infographics):
 0. "broll_placeholder": props: {} — Clean dark matte canvas for CapCut B-roll/meme overlays.
-1. "rolling_counter": Single hero number. props: { "fromValue": 0, "toValue": <num>, "prefix": "$/€ or empty", "suffix": "+/%/K or empty", "decimals": 0, "topBadge": "<short label>", "accentColor": "#E5A93C"|"#D93829", "icon": "none"|"car"|"money"|"warning"|"target" }
+1. "kinetic_beat": Clean typographic breather for strong narrative / transition lines with NO numbers (prevents visual fatigue in Full Visual mode). props: { "kicker": "SHORT TAG", "text": "<punchy 6-14 words>", "highlightWord": "<1-3 words from text>", "mood": "neutral"|"accent"|"warning", "icon": "<allowed icon or empty>" }
+2. "code_window": Editorial code / terminal window for code, libraries, CLI, APIs, bugs. props: { "filename": "auto-director.js", "language": "js"|"bash"|"json"|"text", "codeLines": ["line 1", "line 2", "line 3", "line 4"], "highlightLine": 2, "callout": "SHORT NOTE" }
+3. "browser_card": Minimal web / platform card for social posts, URLs, dashboards, profile stats. props: { "url": "x.com/handle", "badge": "LIVE", "title": "SHORT TITLE", "body": "1-2 short lines", "metricPill": "10 Views • 0 Likes", "calloutStyle": "circle"|"underline"|"none", "icon": "globe" }
+4. "social_toast": 1-3 stacked notification / receipt cards with local Lucide icons. props: { "kicker": "UPDATES", "toasts": [{ "icon": "bell", "app": "STRIPE", "title": "Payment", "subtitle": "Just now", "value": "+$250", "tone": "positive"|"negative"|"neutral" }] }
+5. "rolling_counter": Single hero number. props: { "fromValue": 0, "toValue": <num>, "prefix": "$/€ or empty", "suffix": "+/%/K or empty", "decimals": 0, "topBadge": "<short label>", "accentColor": "#E5A93C"|"#D93829", "icon": "none"|"car"|"money"|"warning"|"target" }
    - CRITICAL: If toValue === 0, fromValue MUST be 0 (NEVER count down from a positive number!).
-2. "stat_grid": 2-4 heterogeneous metrics in one clean board. props: { "title": "SHORT TITLE", "items": [{ "label": "LABEL", "value": 55, "prefix": "", "suffix": "", "decimals": 0, "highlight": false }, ...] }
-3. "progress_meter": Current vs target budget/goal. props: { "title": "SHORT TITLE", "current": 0, "target": 10000, "prefix": "$", "suffix": "", "subtitle": "SHORT NOTE", "milestones": [] }
-4. "versus_split": Topic-agnostic 2-column contrast. props: { "title": "SHORT TITLE", "left": { "heading": "LEFT", "points": ["Point A", "Point B"], "tone": "negative" }, "right": { "heading": "RIGHT", "points": ["Point C", "Point D"], "tone": "positive" } }
-5. "checklist_card": Rules / steps card (2-5 short items). props: { "title": "SHORT TITLE", "subtitle": "", "items": [{ "text": "Item A", "status": "cross" }, { "text": "Item B", "status": "check" }] }
-6. "process_flow": System / workflow diagram (3-4 steps). props: { "title": "SHORT TITLE", "steps": [{ "label": "STEP 1", "sublabel": "Note", "highlight": false }, ...] }
-7. "callout_zoom": Document / quote / rule magnifier. props: { "sourceLabel": "KEY EXCERPT", "contextTop": "", "highlightQuote": "<max 10-12 words>", "contextBottom": "", "calloutNote": "SHORT NOTE" }
-8. "line_chart": Time-series rise/drop curve (3-8 points). props: { "title": "TREND", "prefix": "", "suffix": "", "points": [{ "label": "P1", "value": 10 }, ...], "highlightIndex": 2, "highlightLabel": "PEAK" }
-9. "spectrum_gauge": Risk / odds / difficulty / score needle (0-100). props: { "title": "SHORT TITLE", "leftLabel": "LOW", "rightLabel": "HIGH", "value": 75, "valueDisplay": "HIGH", "zone": "low"|"mid"|"high" }
-10. "timeline_strip": Years or day/week roadmap strip. props: { "title": "TIMELINE", "endVariant": "goal"|"danger"|"neutral", "nodes": [{ "year": "DAY 1", "value": "START", "label": "", "critical": false }, ...] }
-11. "brand_vs": ONLY when comparing >= 2 distinct real brands. props: { "title": "A VS B", "left": { "logo": "", "brand": "A", "metricLabel": "", "metricValue": "", "barPercent": "", "color": "#D93829" }, "right": { ... } }
-12. "bar_chart": ONLY when comparing 2-4 values sharing the EXACT SAME UNIT. props: { "title": "COMPARISON", "prefix": "", "suffix": "", "decimals": 0, "bars": [{ "label": "A", "value": 100, "highlight": true }, ...] }
-13. "headline_card": Editorial clipping card (MAX 2 in balanced mode). props: { "source": "NOTE", "date": "DAY 01", "badge": "FOCUS", "headline": "<short headline>", "highlightText": "<2-4 words>" }
+6. "stat_grid": 2-4 heterogeneous metrics in one clean board. props: { "title": "SHORT TITLE", "items": [{ "label": "LABEL", "value": 55, "prefix": "", "suffix": "", "decimals": 0, "highlight": false }, ...] }
+7. "progress_meter": Current vs target budget/goal. props: { "title": "SHORT TITLE", "current": 0, "target": 10000, "prefix": "$", "suffix": "", "subtitle": "SHORT NOTE", "milestones": [] }
+8. "versus_split": Topic-agnostic 2-column contrast. props: { "title": "SHORT TITLE", "left": { "heading": "LEFT", "points": ["Point A", "Point B"], "tone": "negative" }, "right": { "heading": "RIGHT", "points": ["Point C", "Point D"], "tone": "positive" } }
+9. "checklist_card": Rules / steps card (2-5 short items). props: { "title": "SHORT TITLE", "subtitle": "", "items": [{ "text": "Item A", "status": "cross" }, { "text": "Item B", "status": "check" }] }
+10. "process_flow": System / workflow diagram (3-4 steps). props: { "title": "SHORT TITLE", "steps": [{ "label": "STEP 1", "sublabel": "Note", "highlight": false }, ...] }
+11. "callout_zoom": Document / quote / rule magnifier. props: { "sourceLabel": "KEY EXCERPT", "contextTop": "", "highlightQuote": "<max 10-12 words>", "contextBottom": "", "calloutNote": "SHORT NOTE" }
+12. "line_chart": ONLY when text contains real numeric trend points (NEVER invent fake numbers!). props: { "kicker": "TREND", "title": "TITLE", "unit": "$", "points": [{ "label": "P1", "value": 10 }, ...], "highlightIndex": 2, "annotation": "PEAK" }
+13. "spectrum_gauge": Risk / odds / difficulty / score needle (0-100). props: { "title": "SHORT TITLE", "leftLabel": "LOW", "rightLabel": "HIGH", "value": 75, "valueDisplay": "HIGH", "zone": "low"|"mid"|"high" }
+14. "timeline_strip": Horizontal chronological timeline (3-5 steps). props: { "kicker": "TIMELINE", "title": "TITLE", "endVariant": "goal"|"danger"|"neutral", "steps": [{ "date": "DAY 1", "label": "START", "detail": "Setup", "active": false }, ...] }
+15. "brand_vs": ONLY when comparing >= 2 distinct real brands. props: { "title": "A VS B", "left": { "logo": "", "brand": "A", "metricLabel": "", "metricValue": "", "barPercent": "", "color": "#D93829" }, "right": { ... } }
+16. "bar_chart": ONLY when text contains >= 2 comparable same-unit numbers (NEVER invent fake numbers!). props: { "kicker": "DATA", "title": "COMPARISON", "unit": "$", "orientation": "vertical"|"horizontal", "items": [{ "label": "A", "value": 100, "highlight": true }, ...] }
+17. "headline_card": Editorial clipping card (MAX 2 in balanced mode). props: { "source": "NOTE", "date": "DAY 01", "badge": "FOCUS", "headline": "<short headline>", "highlightText": "<2-4 words>" }
+
+ALLOWED LOCAL LUCIDE ICON KEYS (strictly pick ONLY from this list for any "icon" field):
+${JSON.stringify(ICON_NAMES)}
 
 AVAILABLE LOCAL LOGOS: ${JSON.stringify(availableLogos)}
 
 CRITICAL DIRECTOR RULES:
 1. VISUAL DENSITY: ${densityInstruction}
-2. STRICT TEMPLATE COOLDOWN = 3 (MANDATORY): NEVER repeat the same template within 3 scenes (if scene i uses template T, scenes i+1, i+2, and i+3 MUST NOT use T!). Spread selections evenly across all 13 templates.
-3. STRICT GROUNDING (CRITICAL): Every card title, bullet, step, quote, and metric MUST come strictly from THAT scene's own "text" (or immediate previous scene's direct context). NEVER invent unrelated generic steps (like "IDEA -> AI TOOLS") or repeat a hero metric (like "$10,000") in scenes that do NOT mention it!
-4. NEVER HALLUCINATE "2024": Never invent years unless spoken; use contextual labels or current year ${curYear}.
-5. UNIT SAFETY: Never mix different units in "bar_chart" — use "stat_grid".
-6. ZERO COUNTER: If target is 0, set "fromValue": 0 and "toValue": 0.
-7. MINIMAL TEXT: Max 2-4 words per bullet/label.
-8. ALTERNATE STYLE: Alternate "theme" ("dark_slate"|"newsprint") and vary "cameraMove" ("zoom_in"|"zoom_out"|"pan_left"|"pan_right").
-9. TOPIC-AGNOSTIC VISUALS: Never use "icon": "car" on non-automotive videos; use "endVariant": "goal" for goals/challenges.
-10. ${mascotInstruction}
-11. LANGUAGE: ${reasonLangInstruction}
+2. STRICT TEMPLATE COOLDOWN = 3 (MANDATORY): NEVER repeat the same template within 3 scenes (if scene i uses template T, scenes i+1, i+2, and i+3 MUST NOT use T!). Spread selections evenly across all 17 templates.
+3. STRICT GROUNDING (CRITICAL): Every card title, bullet, step, quote, code line, and metric MUST come strictly from THAT scene's own "text" (or immediate previous scene's direct context). NEVER invent numbers for "bar_chart"/"line_chart", NEVER invent unrelated steps, and NEVER repeat a hero metric in scenes that do NOT mention it!
+4. TEMPLATE MATCHING: Use "kinetic_beat" for non-numeric commentary/transitions; "code_window" for code/CLI/bugs/APIs; "browser_card"/"social_toast" for social stats, URLs, notifications, receipts; "timeline_strip" for chronological phases; "bar_chart"/"line_chart" ONLY when real comparable numbers exist in the sentence.
+5. NEVER HALLUCINATE "2024": Never invent years unless spoken; use contextual labels or current year ${curYear}.
+6. UNIT SAFETY: Never mix different units in "bar_chart" — use "stat_grid".
+7. ZERO COUNTER: If target is 0, set "fromValue": 0 and "toValue": 0.
+8. MINIMAL TEXT: Max 2-4 words per bullet/label.
+9. ALTERNATE STYLE: Alternate "theme" ("dark_slate"|"newsprint") and vary "cameraMove" ("zoom_in"|"zoom_out"|"pan_left"|"pan_right").
+10. TOPIC-AGNOSTIC VISUALS: Never use "icon": "car" on non-automotive videos; use "endVariant": "goal" for goals/challenges.
+11. ${mascotInstruction}
+12. LANGUAGE: ${reasonLangInstruction}
 
 SCENES:
 ${JSON.stringify(sceneSummary, null, 2)}
