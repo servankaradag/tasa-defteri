@@ -20,6 +20,36 @@ import {
 const WIDTH = 1920;
 const HEIGHT = 1080;
 
+// Centralized 3-Role Local Signature Typography (V3.4 — Zero Google Fonts / CDN)
+const FONTS = {
+  display: '"Newsreader", Georgia, serif',
+  body: '"IBM Plex Sans", system-ui, sans-serif',
+  mono: '"IBM Plex Mono", ui-monospace, monospace',
+};
+
+/**
+ * Builds a clean Canvas font string locked strictly to installed static local .woff2 weights:
+ * - display (Newsreader): 600 | 700, normal | italic
+ * - body (IBM Plex Sans): 400 | 500 | 600 | 700, normal
+ * - mono (IBM Plex Mono): 400 | 500 | 600, normal
+ */
+function fontSpec(role, sizePx, weight = null, style = '') {
+  const px = Math.max(10, Math.round(Number(sizePx) || 24));
+  const wNum = Number(weight);
+  if (role === 'display') {
+    const w = Number.isFinite(wNum) && wNum <= 600 ? 600 : 700;
+    const st = style === 'italic' ? 'italic ' : '';
+    return `${st}${w} ${px}px ${FONTS.display}`;
+  }
+  if (role === 'mono') {
+    const w = !Number.isFinite(wNum) ? 600 : wNum <= 450 ? 400 : wNum <= 550 ? 500 : 600;
+    return `${w} ${px}px ${FONTS.mono}`;
+  }
+  const w = !Number.isFinite(wNum) ? 600 : wNum <= 450 ? 400 : wNum <= 550 ? 500 : wNum <= 650 ? 600 : 700;
+  return `${w} ${px}px ${FONTS.body}`;
+}
+
+window.__V2_FONTS__ = FONTS;
 window.__V2_ICON_NAMES__ = ICON_NAMES;
 window.__V2_GSAP_ACTIVE__ = isGsapActive();
 let _activeSceneSeed = 42;
@@ -781,7 +811,7 @@ function drawBmwVectorEmblem(cx, cy, r) {
 
   // Subtle curved monogram dots in upper ring (non-distracting authentic proportion)
   ctx.fillStyle = '#E5E7EB';
-  ctx.font = `800 ${Math.round(r * 0.24)}px 'Plus Jakarta Sans', sans-serif`;
+  ctx.font = fontSpec('mono', Math.round(r * 0.24), 800);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('M', cx, cy - r * 0.78);
@@ -849,7 +879,7 @@ function drawFordVectorEmblem(cx, cy, rx, ry) {
 
   // Clean italic emblem mark
   ctx.fillStyle = '#F9FAFB';
-  ctx.font = `italic 800 ${Math.round(ry * 0.88)}px Georgia, serif`;
+  ctx.font = fontSpec('display', Math.round(ry * 0.88), 800, 'italic');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('Ford', cx, cy + ry * 0.04);
@@ -1392,94 +1422,40 @@ function getFontSizeFromCtx(ctx2d) {
 }
 
 /**
- * Splits a display line into segments where trailing/closing punctuation attached to a word
- * gets optical kerning adjustment to eliminate Plus Jakarta Sans's wide left side-bearing
- * (which otherwise visually mimics "Sevmek ," or "tanımakmış .").
+ * Clean typography measurement & drawing helpers (V3.4 — Zero negative kerning hacks!).
+ * Preserves cleanDisplayText, splitDisplayTokens, and coreWord-only highlight bounds
+ * while letting Newsreader / IBM Plex Sans / IBM Plex Mono render with their natural glyph metrics.
  */
-function buildOpticalLineRuns(ctx2d, line) {
-  const clean = cleanDisplayText(line);
-  if (!clean) return { runs: [], totalWidth: 0 };
-  const fontSize = getFontSizeFromCtx(ctx2d);
-  // Match closing punctuation glued right after a word/quote/paren character (preserves decimals like 3.14 & 5.500)
-  const rx = /([.,!?;:…]+)(?=$|\s|["'”’\)\]])/g;
-  const runs = [];
-  let lastIdx = 0;
-  let cursorX = 0;
-  let m;
-  while ((m = rx.exec(clean)) !== null) {
-    const idx = m.index;
-    const prevChar = idx > 0 ? clean[idx - 1] : '';
-    const isGluedToWord = /[A-Za-z0-9çğıöşüÇĞİÖŞÜ"'”’\)\]]/.test(prevChar);
-    if (!isGluedToWord) continue;
-    if (idx > lastIdx) {
-      const seg = clean.slice(lastIdx, idx);
-      const w = ctx2d.measureText(seg).width;
-      runs.push({ text: seg, start: lastIdx, end: idx, x: cursorX, width: w, isPunct: false });
-      cursorX += w;
-    }
-    const punct = m[1];
-    const pm = ctx2d.measureText(punct);
-    // actualBoundingBoxLeft is negative when glyph starts to the right of its origin (excess left side-bearing)
-    const emptyLeft = Math.max(0, -(pm.actualBoundingBoxLeft || 0));
-    const targetGap = Math.max(1.0, fontSize * 0.022);
-    const pullLeft = fontSize >= 28 ? Math.min(emptyLeft * 0.82, Math.max(0, emptyLeft - targetGap)) : 0;
-    const drawX = Math.max(0, cursorX - pullLeft);
-    const advance = Math.max(pm.width - pullLeft * 0.85, pm.width * 0.55);
-    runs.push({ text: punct, start: idx, end: idx + punct.length, x: drawX, width: pm.width, advance, isPunct: true });
-    cursorX += advance;
-    lastIdx = idx + punct.length;
-  }
-  if (lastIdx < clean.length) {
-    const seg = clean.slice(lastIdx);
-    const w = ctx2d.measureText(seg).width;
-    runs.push({ text: seg, start: lastIdx, end: clean.length, x: cursorX, width: w, isPunct: false });
-    cursorX += w;
-  }
-  return { runs, totalWidth: cursorX };
-}
-
 function measureEditorialLine(ctx2d, line) {
-  return buildOpticalLineRuns(ctx2d, line).totalWidth;
+  const clean = cleanDisplayText(line);
+  if (!clean) return 0;
+  return ctx2d.measureText(clean).width;
 }
 
 function measureEditorialSubstringX(ctx2d, line, charIndex) {
-  const { runs, totalWidth } = buildOpticalLineRuns(ctx2d, line);
-  const idx = Math.max(0, Math.min(charIndex, cleanDisplayText(line).length));
-  for (const r of runs) {
-    if (idx <= r.start) return r.x;
-    if (idx >= r.start && idx <= r.end) {
-      if (idx === r.end) return r.x + (r.advance ?? r.width);
-      const sub = r.text.slice(0, idx - r.start);
-      return r.x + ctx2d.measureText(sub).width;
-    }
-  }
-  return totalWidth;
+  const clean = cleanDisplayText(line);
+  const idx = Math.max(0, Math.min(charIndex, clean.length));
+  return ctx2d.measureText(clean.slice(0, idx)).width;
 }
 
 /**
- * Draws a line of text with optical punctuation kerning so closing punctuation (",", ".", ":", "!", "?")
- * sits visually tight against the preceding character with ZERO fake gap.
+ * Draws a cleaned editorial line cleanly with natural font kerning (zero artificial negative shift).
  */
 function drawEditorialLine(ctx2d, line, x, y, align = null) {
   const clean = cleanDisplayText(line);
   if (!clean) return 0;
   const effAlign = align || ctx2d.textAlign || 'left';
-  const { runs, totalWidth } = buildOpticalLineRuns(ctx2d, clean);
-  let startX = x;
-  if (effAlign === 'center') startX = x - totalWidth / 2;
-  else if (effAlign === 'right') startX = x - totalWidth;
+  const totalWidth = ctx2d.measureText(clean).width;
   const prevAlign = ctx2d.textAlign;
-  ctx2d.textAlign = 'left';
-  for (const r of runs) {
-    ctx2d.fillText(r.text, startX + r.x, y);
-  }
+  ctx2d.textAlign = effAlign;
+  ctx2d.fillText(clean, x, y);
   ctx2d.textAlign = prevAlign;
   return totalWidth;
 }
 
 /**
  * Locates highlightPhrase inside a display line by stripping punctuation ONLY for comparison,
- * returning exact optical { xOffset, width } covering ONLY the word core (excluding trailing punctuation).
+ * returning exact { startPos, endPos, xOffset, width } covering ONLY the word core (excluding trailing punctuation).
  */
 function findHighlightSpanInLine(ctx2d, line, highlightPhrase) {
   const cleanLine = cleanDisplayText(line);
@@ -1530,6 +1506,76 @@ function findHighlightSpanInLine(ctx2d, line, highlightPhrase) {
     xOffset: xStart,
     width: Math.max(12, xEnd - xStart),
   };
+}
+
+/**
+ * Editorial Signature Highlight helper (Newsreader Upright + Newsreader Italic for the highlighted core word):
+ * Computes exact widths with italic font applied to the highlighted phrase so highlighter/underline and
+ * trailing punctuation align to the sub-pixel with ZERO gap and ZERO overlap.
+ */
+function measureItalicHighlightRun(ctx2d, line, highlightPhrase, baseFont, italicFont) {
+  const clean = cleanDisplayText(line);
+  ctx2d.font = baseFont;
+  if (!clean) return { clean: '', totalWidth: 0, matched: false };
+  const span = highlightPhrase ? findHighlightSpanInLine(ctx2d, clean, highlightPhrase) : null;
+  if (!span) {
+    return { clean, totalWidth: ctx2d.measureText(clean).width, matched: false };
+  }
+  const before = clean.slice(0, span.startPos);
+  const target = clean.slice(span.startPos, span.endPos);
+  const after = clean.slice(span.endPos);
+  ctx2d.font = baseFont;
+  const beforeW = before ? ctx2d.measureText(before).width : 0;
+  const afterW = after ? ctx2d.measureText(after).width : 0;
+  ctx2d.font = italicFont;
+  const targetW = target ? ctx2d.measureText(target).width : 0;
+  ctx2d.font = baseFont;
+  return {
+    clean,
+    matched: true,
+    before,
+    target,
+    after,
+    beforeW,
+    targetW,
+    afterW,
+    totalWidth: beforeW + targetW + afterW,
+    span,
+  };
+}
+
+function drawItalicHighlightRun(ctx2d, run, x, y, align, baseFont, italicFont) {
+  if (!run || !run.clean) return 0;
+  const prevAlign = ctx2d.textAlign;
+  const prevFont = ctx2d.font;
+  const effAlign = align || prevAlign || 'left';
+  if (!run.matched) {
+    ctx2d.font = baseFont;
+    ctx2d.textAlign = effAlign;
+    ctx2d.fillText(run.clean, x, y);
+    ctx2d.textAlign = prevAlign;
+    ctx2d.font = prevFont;
+    return run.totalWidth;
+  }
+  let startX = x;
+  if (effAlign === 'center') startX = x - run.totalWidth / 2;
+  else if (effAlign === 'right') startX = x - run.totalWidth;
+  ctx2d.textAlign = 'left';
+  if (run.before) {
+    ctx2d.font = baseFont;
+    ctx2d.fillText(run.before, startX, y);
+  }
+  if (run.target) {
+    ctx2d.font = italicFont;
+    ctx2d.fillText(run.target, startX + run.beforeW, y);
+  }
+  if (run.after) {
+    ctx2d.font = baseFont;
+    ctx2d.fillText(run.after, startX + run.beforeW + run.targetW, y);
+  }
+  ctx2d.textAlign = prevAlign;
+  ctx2d.font = prevFont;
+  return run.totalWidth;
 }
 
 function clipTextAtWord(text, maxChars = 64) {
@@ -1896,7 +1942,7 @@ function drawMoneyIcon(cx, cy, size = 116, pulse = 0, accent = COLORS.amber) {
   ctx.stroke();
 
   ctx.fillStyle = accent;
-  ctx.font = "800 62px 'Plus Jakarta Sans', sans-serif";
+  ctx.font = fontSpec('mono', 62, 800);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('$', 0, 3);
@@ -2010,7 +2056,7 @@ function drawRollingCounter(props, currentMs, durationMs) {
 
   if (topBadge) {
     ctx.save();
-    ctx.font = "800 32px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 32, 800);
     const pillW = Math.max(150, ctx.measureText(topBadge).width + 64);
     const pillCy = pillBaseY + (1 - badgeSpring) * 26;
     const pillScale = 0.84 + 0.16 * badgeSpring;
@@ -2042,7 +2088,7 @@ function drawRollingCounter(props, currentMs, durationMs) {
     ctx.shadowBlur = 32 + pulse * 8;
   }
   ctx.fillStyle = accent;
-  ctx.font = "800 164px 'Plus Jakarta Sans', sans-serif";
+  ctx.font = fontSpec('mono', 164, 800);
   const numWidth = drawTabularNumber(formatted, 0, 0);
   ctx.shadowBlur = 0;
   ctx.restore();
@@ -2119,7 +2165,7 @@ function drawRollingCounter(props, currentMs, durationMs) {
     }
   } else if (props.subtitle) {
     ctx.fillStyle = th.muted;
-    ctx.font = "600 34px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('body', 34, 600);
     ctx.fillText(cleanDisplayText(props.subtitle), WIDTH / 2, barBaseY + 95);
   }
 
@@ -2155,7 +2201,7 @@ function drawEditorialKicker(kicker, th, alpha = 1, yPos = 96, iconName = '') {
   if (!txt) return;
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.font = "800 20px 'Plus Jakarta Sans', sans-serif";
+  ctx.font = fontSpec('mono', 20, 800);
   const label = smartUpper(txt);
   const hasIcon = Boolean(iconName && iconName !== 'none');
   const textW = ctx.measureText(label).width;
@@ -2205,8 +2251,8 @@ function drawBarChart(props, currentMs, durationMs) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = th.text;
-    const fSize = fitFontSize(String(props.title), 1460, 52, 32, 800);
-    ctx.font = `800 ${fSize}px 'Plus Jakarta Sans', sans-serif`;
+    const fSize = fitFontSize(String(props.title), 1460, 52, 32, 700, 'display');
+    ctx.font = fontSpec('display', fSize, 800);
     ctx.fillText(String(props.title), WIDTH / 2, titleY);
     drawRoundedRect(WIDTH / 2 - 70, titleY + 44, 140, 5, 3);
     ctx.fillStyle = th.accent;
@@ -2243,8 +2289,8 @@ function drawBarChart(props, currentMs, durationMs) {
 
       const rawBarLbl = cleanDisplayText(bar.label || '');
       const lbl = /^(usd|eur|gbp|\$|€|£|%|unit|units)$/i.test(rawBarLbl) ? `ITEM ${idx + 1}` : rawBarLbl;
-      const lblFont = fitFontSize(lbl, 310, 30, 20, isHighlight ? 800 : 700);
-      ctx.font = `${isHighlight ? 800 : 700} ${lblFont}px 'Plus Jakarta Sans', sans-serif`;
+      const lblFont = fitFontSize(lbl, 310, 30, 20, isHighlight ? 800 : 700, 'body');
+      ctx.font = fontSpec('body', lblFont, isHighlight ? 800 : 700);
       ctx.fillStyle = isHighlight ? th.text : th.muted;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
@@ -2306,7 +2352,7 @@ function drawBarChart(props, currentMs, durationMs) {
         decimals: itemDecimals,
         useCommas: true,
       });
-      ctx.font = "800 34px 'Plus Jakarta Sans', sans-serif";
+      ctx.font = fontSpec('mono', 34, 800);
       ctx.fillStyle = isHighlight ? th.accent : th.text;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -2413,7 +2459,7 @@ function drawBarChart(props, currentMs, durationMs) {
       });
 
       ctx.fillStyle = isHighlight ? th.accent : th.text;
-      ctx.font = "800 38px 'Plus Jakarta Sans', sans-serif";
+      ctx.font = fontSpec('mono', 38, 800);
       ctx.textAlign = 'center';
       const valW = ctx.measureText(valText).width;
       ctx.fillText(valText, x + barW / 2, y - 34);
@@ -2429,9 +2475,9 @@ function drawBarChart(props, currentMs, durationMs) {
 
       const rawLblStr = cleanDisplayText(bar.label || '');
       const lblStr = /^(usd|eur|gbp|\$|€|£|%|unit|units)$/i.test(rawLblStr) ? `ITEM ${idx + 1}` : rawLblStr;
-      const lblFont = fitFontSize(lblStr, Math.max(120, slotW - 18), 30, 18, 700);
+      const lblFont = fitFontSize(lblStr, Math.max(120, slotW - 18), 30, 18, 700, 'body');
       ctx.fillStyle = isHighlight ? th.text : th.muted;
-      ctx.font = `700 ${lblFont}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.font = fontSpec('body', lblFont, 700);
       ctx.fillText(lblStr, x + barW / 2, chartBottom + 54);
     });
   }
@@ -2461,7 +2507,7 @@ function drawBrandComparison(props, currentMs, durationMs) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = th.text;
-    ctx.font = "800 50px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('display', 50, 800);
     ctx.fillText(props.title, WIDTH / 2, 155);
   }
 
@@ -2513,12 +2559,12 @@ function drawBrandComparison(props, currentMs, durationMs) {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = th.text;
-      ctx.font = "800 44px 'Plus Jakarta Sans', sans-serif";
+      ctx.font = fontSpec('display', 44, 800);
       ctx.fillText(side.brand || '', cx + 42, cardY + 115);
 
       if (rawMetricLbl && !isDummyLbl) {
         ctx.fillStyle = th.muted;
-        ctx.font = "700 25px 'Plus Jakarta Sans', sans-serif";
+        ctx.font = fontSpec('body', 25, 700);
         ctx.fillText(rawMetricLbl.toLocaleUpperCase('tr-TR'), cx + 42, cardY + 215);
       }
 
@@ -2527,7 +2573,7 @@ function drawBrandComparison(props, currentMs, durationMs) {
         ctx.shadowBlur = 24;
       }
       ctx.fillStyle = isWarm ? accent : th.text;
-      ctx.font = "800 104px 'Plus Jakarta Sans', sans-serif";
+      ctx.font = fontSpec('mono', 104, 800);
       const metricW = ctx.measureText(rawMetricVal).width;
       ctx.fillText(rawMetricVal, cx + 42, cardY + 332);
       ctx.shadowBlur = 0;
@@ -2576,7 +2622,7 @@ function drawBrandComparison(props, currentMs, durationMs) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = th.text;
-        ctx.font = "800 58px 'Plus Jakarta Sans', sans-serif";
+        ctx.font = fontSpec('display', 58, 800);
         ctx.fillText(String(side.brand || '?').slice(0, 2).toUpperCase(), midX, cardY + 198);
         ctx.restore();
       }
@@ -2584,7 +2630,7 @@ function drawBrandComparison(props, currentMs, durationMs) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = th.text;
-      ctx.font = "800 56px 'Plus Jakarta Sans', sans-serif";
+      ctx.font = fontSpec('mono', 56, 800);
       const brandLabel = String(side.brand || '').toUpperCase();
       const brandW = ctx.measureText(brandLabel).width;
       ctx.fillText(brandLabel, midX, cardY + 356);
@@ -2629,7 +2675,7 @@ function drawBrandComparison(props, currentMs, durationMs) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = th.accent;
-    ctx.font = "800 30px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('body', 30, 800);
     ctx.fillText('VS', 0, 2);
     ctx.restore();
   }
@@ -2869,20 +2915,20 @@ function drawHeadlineCard(props, currentMs, durationMs) {
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.fillStyle = '#52525B';
-  ctx.font = "800 22px 'Plus Jakarta Sans', sans-serif";
+  ctx.font = fontSpec('mono', 22, 800);
   ctx.fillText(sourceLabel, cardX + 64, cardY + 96);
 
   let dateW = 0;
   if (dateLabel) {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#71717A';
-    ctx.font = "700 21px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 21, 700);
     dateW = ctx.measureText(dateLabel).width;
     ctx.fillText(dateLabel, cardX + cardW - 64, cardY + 96);
   }
 
   if (badgeTxt) {
-    ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 18, 800);
     const bw = ctx.measureText(badgeTxt).width + 26;
     const bx = cardX + cardW - 64 - (dateW > 0 ? dateW + 22 : 0) - bw;
     drawRoundedRect(bx, cardY + 80, bw, 32, 6);
@@ -2940,7 +2986,7 @@ function drawHeadlineCard(props, currentMs, durationMs) {
   if (headline) {
     const fontSize = hasImage ? 44 : 58;
     const lineHeight = hasImage ? 58 : 76;
-    ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('display', fontSize, 800);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     const lines = wrapTextLines(headline, maxTextW);
@@ -3058,7 +3104,7 @@ function drawHeadlineCard(props, currentMs, durationMs) {
   // Optional excerpt / body copy
   const excerpt = cleanDisplayText(props.excerpt || props.body || '');
   if (excerpt) {
-    ctx.font = "500 28px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('body', 28, 500);
     ctx.fillStyle = '#374151';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
@@ -3168,8 +3214,8 @@ function drawTimelineStrip(props, currentMs, durationMs) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const hUpper = smartUpper(headerText);
-    const hFont = fitFontSize(hUpper, 1320, 32, 22, 800);
-    ctx.font = `800 ${hFont}px 'Plus Jakarta Sans', sans-serif`;
+    const hFont = fitFontSize(hUpper, 1320, 32, 22, 800, 'mono');
+    ctx.font = fontSpec('mono', hFont, 800);
     const pillW = Math.min(1400, Math.max(220, ctx.measureText(hUpper).width + 72));
     drawRoundedRect(WIDTH / 2 - pillW / 2, headerY - 30, pillW, 60, 999);
     ctx.fillStyle = th.badgeFill;
@@ -3283,8 +3329,8 @@ function drawTimelineStrip(props, currentMs, durationMs) {
     ctx.fillStyle = isDangerNode ? th.dangerBright : isGoalNode ? th.accent : th.text;
     const yearStr = String(node.year || '');
     const maxYearW = Math.max(170, stepX * 0.85);
-    const yearFont = fitFontSize(yearStr, maxYearW, isDangerNode || isGoalNode ? 76 : 62, 32, 800);
-    ctx.font = `800 ${yearFont}px 'Plus Jakarta Sans', sans-serif`;
+    const yearFont = fitFontSize(yearStr, maxYearW, isDangerNode || isGoalNode ? 76 : 62, 32, 800, 'mono');
+    ctx.font = fontSpec('mono', yearFont, 800);
     if ((isDangerNode || isGoalNode) && !th.isLight) {
       ctx.shadowColor = isDangerNode ? 'rgba(217, 56, 41, 0.45)' : 'rgba(229, 169, 60, 0.40)';
       ctx.shadowBlur = 22;
@@ -3321,16 +3367,16 @@ function drawTimelineStrip(props, currentMs, durationMs) {
     ctx.stroke();
 
     const valStr = String(node.value || '');
-    const valFont = fitFontSize(valStr, cardW - 28, isDangerNode || isGoalNode ? 48 : 40, 22, 800);
+    const valFont = fitFontSize(valStr, cardW - 28, isDangerNode || isGoalNode ? 48 : 40, 22, 800, 'body');
     ctx.fillStyle = isDangerNode ? (th.isLight ? th.danger : COLORS.paper) : th.accent;
-    ctx.font = `800 ${valFont}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('body', valFont, 800);
     ctx.fillText(valStr, nx, cardY + (node.label ? 58 : cardH / 2));
 
     if (node.label) {
       const detStr = smartUpper(node.label);
-      const detFont = fitFontSize(detStr, cardW - 28, 21, 14, 700);
+      const detFont = fitFontSize(detStr, cardW - 28, 21, 14, 700, 'body');
       ctx.fillStyle = isDangerNode ? (th.isLight ? th.danger : '#FCA5A5') : isGoalNode ? (th.isLight ? '#8A5A0A' : '#F6D78B') : th.muted;
-      ctx.font = `700 ${detFont}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.font = fontSpec('body', detFont, 700);
       ctx.fillText(detStr, nx, cardY + 114);
     }
     ctx.restore();
@@ -3386,13 +3432,13 @@ function drawBrollPlaceholder(props, currentMs, durationMs) {
 }
 
 /**
- * Helper: fits a single line of text within maxWidth by scaling font size down cleanly.
+ * Helper: fits a single line of text within maxWidth using the exact 3-role typography family & weight.
  */
-function fitFontSize(text, maxWidth, baseSize, minSize = 20, weight = 800) {
+function fitFontSize(text, maxWidth, baseSize, minSize = 20, weight = 700, role = 'body', style = '') {
   let size = baseSize;
   const str = String(text || '');
   while (size > minSize) {
-    ctx.font = `${weight} ${size}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec(role, size, weight, style);
     if (ctx.measureText(str).width <= maxWidth) break;
     size -= 2;
   }
@@ -3400,7 +3446,7 @@ function fitFontSize(text, maxWidth, baseSize, minSize = 20, weight = 800) {
 }
 
 /**
- * Helper: draws a clean centered editorial title pill / header at top of canvas.
+ * Helper: draws a clean centered editorial title pill / header at top of canvas (Display role: Newsreader).
  */
 function drawEditorialHeader(title, th, alpha = 1, yPos = 148) {
   const txt = String(title || '').trim();
@@ -3409,10 +3455,10 @@ function drawEditorialHeader(title, th, alpha = 1, yPos = 148) {
   ctx.globalAlpha = alpha;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const fSize = fitFontSize(txt.toLocaleUpperCase('tr-TR'), 1360, 48, 30, 800);
-  ctx.font = `800 ${fSize}px 'Plus Jakarta Sans', sans-serif`;
+  const fSize = fitFontSize(txt, 1360, 50, 30, 700, 'display');
+  ctx.font = fontSpec('display', fSize, 700);
   ctx.fillStyle = th.text;
-  ctx.fillText(txt.toLocaleUpperCase('tr-TR'), WIDTH / 2, yPos);
+  ctx.fillText(txt, WIDTH / 2, yPos);
   drawRoundedRect(WIDTH / 2 - 72, yPos + 42, 144, 5, 3);
   ctx.fillStyle = th.accent;
   ctx.fill();
@@ -3581,7 +3627,7 @@ function drawStatGrid(props, currentMs, durationMs) {
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = th.muted;
-    ctx.font = "700 20px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 20, 700);
     ctx.fillText(`0${idx + 1}`, x + w - 38, y + dy + 36);
 
     const rawVal = it.value;
@@ -3608,13 +3654,13 @@ function drawStatGrid(props, currentMs, durationMs) {
     }
 
     const valBaseSize = is2x2 ? 96 : count === 2 ? 124 : 104;
-    const valFontSize = fitFontSize(displayStr, w - 76, valBaseSize, 42, 800);
+    const valFontSize = fitFontSize(displayStr, w - 76, valBaseSize, 42, 800, 'mono');
     const valY = y + dy + (is2x2 ? h * 0.47 : h * 0.48);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isHl ? th.accent : th.text;
-    ctx.font = `800 ${valFontSize}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('mono', valFontSize, 800);
     if (isHl && !th.isLight) {
       ctx.shadowColor = 'rgba(229, 169, 60, 0.32)';
       ctx.shadowBlur = 22;
@@ -3626,9 +3672,9 @@ function drawStatGrid(props, currentMs, durationMs) {
 
     const lblText = String(it.label || '').trim().toLocaleUpperCase('tr-TR');
     if (lblText) {
-      const lblSize = fitFontSize(lblText, w - 72, is2x2 ? 26 : 30, 18, 700);
+      const lblSize = fitFontSize(lblText, w - 72, is2x2 ? 26 : 30, 18, 700, 'body');
       ctx.fillStyle = isHl ? th.text : th.muted;
-      ctx.font = `700 ${lblSize}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.font = fontSpec('body', lblSize, 700);
       ctx.fillText(lblText, cx, y + dy + h - (is2x2 ? 56 : 86));
     }
 
@@ -3696,13 +3742,13 @@ function drawProgressMeter(props, currentMs, durationMs) {
 
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.font = "800 104px 'Plus Jakarta Sans', sans-serif";
+  ctx.font = fontSpec('mono', 104, 800);
   const curW = ctx.measureText(curStr).width;
   const slashStr = ` / ${tgtStr}`;
 
   const readoutLeft = panelX + 86;
   ctx.fillStyle = isZero ? th.dangerBright : th.accent;
-  ctx.font = "800 104px 'Plus Jakarta Sans', sans-serif";
+  ctx.font = fontSpec('mono', 104, 800);
   const curPop = isZero ? 0.84 + 0.16 * easeOutBack(clamp01((currentMs - 40) / 520), 1.45) : 1;
   ctx.save();
   ctx.translate(readoutLeft + curW / 2, readoutY);
@@ -3711,12 +3757,12 @@ function drawProgressMeter(props, currentMs, durationMs) {
   ctx.restore();
 
   ctx.fillStyle = th.muted;
-  ctx.font = "700 58px 'Plus Jakarta Sans', sans-serif";
+  ctx.font = fontSpec('mono', 58, 700);
   ctx.textAlign = 'left';
   ctx.fillText(slashStr, readoutLeft + curW + 34, readoutY + 12);
 
   const pctLabel = `${shownPct}%`;
-  ctx.font = "800 36px 'Plus Jakarta Sans', sans-serif";
+  ctx.font = fontSpec('mono', 36, 800);
   const pillW = Math.max(132, ctx.measureText(pctLabel).width + 54);
   const pillX = panelX + panelW - 86 - pillW;
   const pillY = readoutY - 34;
@@ -3786,7 +3832,7 @@ function drawProgressMeter(props, currentMs, durationMs) {
     ctx.fillStyle = th.danger;
     ctx.fill();
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 18, 800);
     ctx.textAlign = 'center';
     ctx.fillText('START · 0%', 0, 1);
     ctx.restore();
@@ -3828,14 +3874,14 @@ function drawProgressMeter(props, currentMs, durationMs) {
     ctx.setLineDash([]);
     ctx.textAlign = 'center';
     ctx.fillStyle = th.muted;
-    ctx.font = "700 20px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 20, 700);
     ctx.fillText(String(ms.label || `${Math.round(ratio * 100)}%`), mx, trackY + trackH + 54);
   });
 
   if (props.subtitle) {
     ctx.textAlign = 'center';
     ctx.fillStyle = th.muted;
-    ctx.font = "600 30px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('body', 30, 600);
     ctx.fillText(String(props.subtitle), WIDTH / 2, panelY + panelH - 66);
   }
 
@@ -3910,7 +3956,7 @@ function drawVersusSplit(props, currentMs, durationMs) {
     ctx.fill();
 
     const badgeLabel = toneNorm === 'negative' ? 'AVOID' : toneNorm === 'positive' ? 'CHOSEN' : 'OPTION';
-    ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 18, 800);
     const bw = ctx.measureText(badgeLabel).width + 32;
     drawRoundedRect(cx + cardW - 46 - bw, cardY + 30, bw, 32, 999);
     ctx.fillStyle =
@@ -3926,11 +3972,11 @@ function drawVersusSplit(props, currentMs, durationMs) {
     ctx.fillText(badgeLabel, cx + cardW - 46 - bw / 2, cardY + 47);
 
     const heading = String(side.heading || '').trim().toLocaleUpperCase('tr-TR');
-    const hSize = fitFontSize(heading, cardW - 92, 50, 28, 800);
+    const hSize = fitFontSize(heading, cardW - 92, 50, 28, 800, 'display');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = th.text;
-    ctx.font = `800 ${hSize}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('display', hSize, 800);
     ctx.fillText(heading, cx + 46, cardY + 124);
 
     ctx.fillStyle = th.cardBorder;
@@ -3974,11 +4020,11 @@ function drawVersusSplit(props, currentMs, durationMs) {
       }
 
       const ptText = String(pt).trim();
-      const ptFontSize = fitFontSize(ptText, cardW - 160, 36, 22, 700);
+      const ptFontSize = fitFontSize(ptText, cardW - 160, 36, 22, 700, 'body');
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = th.text;
-      ctx.font = `700 ${ptFontSize}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.font = fontSpec('body', ptFontSize, 700);
       ctx.fillText(ptText, px + 72, py + 1);
       ctx.restore();
     });
@@ -4027,7 +4073,7 @@ function drawVersusSplit(props, currentMs, durationMs) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = th.accent;
-    ctx.font = "800 30px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 30, 800);
     ctx.fillText('VS', 0, 2);
     ctx.restore();
   }
@@ -4076,16 +4122,16 @@ function drawChecklistCard(props, currentMs, durationMs) {
   ctx.fillRect(cardX + 64, cardY + 54, cardW - 128, 2);
 
   const titleText = String(props.title || 'THE RULES').trim().toLocaleUpperCase('tr-TR');
-  const titleSize = fitFontSize(titleText, cardW - 140, 48, 28, 800);
+  const titleSize = fitFontSize(titleText, cardW - 140, 48, 28, 800, 'display');
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = th.text;
-  ctx.font = `800 ${titleSize}px 'Plus Jakarta Sans', sans-serif`;
+  ctx.font = fontSpec('display', titleSize, 800);
   ctx.fillText(titleText, cardX + 64, cardY + 106);
 
   if (props.subtitle) {
     ctx.fillStyle = th.muted;
-    ctx.font = "600 24px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('body', 24, 600);
     ctx.fillText(String(props.subtitle), cardX + 64, cardY + 154);
   }
 
@@ -4139,11 +4185,11 @@ function drawChecklistCard(props, currentMs, durationMs) {
     }
 
     const itemText = String(item.text || '').trim();
-    const fontSize = fitFontSize(itemText, cardW - 220, 42, 24, 800);
+    const fontSize = fitFontSize(itemText, cardW - 220, 42, 24, 800, 'body');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = status === 'cross' ? th.muted : th.text;
-    ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('body', fontSize, 800);
     const textX = rx + boxSize + 30;
     const textW = ctx.measureText(itemText).width;
     ctx.fillText(itemText, textX, ry + 2);
@@ -4238,7 +4284,7 @@ function drawLineChart(props, currentMs, durationMs) {
   ctx.setLineDash([8, 8]);
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  ctx.font = "700 22px 'Plus Jakarta Sans', sans-serif";
+  ctx.font = fontSpec('mono', 22, 700);
   for (let i = 0; i <= 4; i++) {
     const y = chartBottom - (chartH * i) / 4;
     const tickVal = minVal + (range * i) / 4;
@@ -4315,7 +4361,7 @@ function drawLineChart(props, currentMs, durationMs) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = idx === hlIdx ? th.text : th.muted;
-    ctx.font = `${idx === hlIdx ? 800 : 700} 26px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('mono', 26, idx === hlIdx ? 800 : 700);
     ctx.fillText(c.label, c.x, chartBottom + 48);
 
     const reachRatio = coords.length > 1 ? idx / (coords.length - 1) : 0;
@@ -4346,7 +4392,7 @@ function drawLineChart(props, currentMs, durationMs) {
         const valText = formatMetricNumber(c.value, { prefix, suffix, decimals });
         const focusNote = String(props.annotation || props.highlightLabel || '').trim();
         const fullTag = focusNote ? `${focusNote.toUpperCase()} · ${valText}` : valText;
-        ctx.font = "800 30px 'Plus Jakarta Sans', sans-serif";
+        ctx.font = fontSpec('mono', 30, 800);
         const bw = Math.max(150, ctx.measureText(fullTag).width + 48);
         const bh = 58;
         const bx = Math.max(chartLeft + 10, Math.min(chartRight - bw - 10, c.x - bw / 2));
@@ -4472,24 +4518,24 @@ function drawCalloutZoom(props, currentMs, durationMs) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = COLORS.danger;
-    ctx.font = "800 22px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 22, 800);
     ctx.fillText(sourceLbl, stripX + 68, stripY + 58);
   }
 
   if (props.contextTop) {
     ctx.fillStyle = 'rgba(20, 21, 24, 0.36)';
-    ctx.font = "600 26px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('body', 26, 600);
     drawEditorialLine(ctx, clipTextAtWord(props.contextTop, 84), stripX + 68, stripY + 106, 'left');
   }
 
   const quote = formatNumbersInText(cleanDisplayText(props.highlightQuote || 'Every single mistake stays public.'), _activeLang);
   const maxTextW = stripW - 136;
   let qFontSize = quote.length > 82 ? 40 : quote.length > 56 ? 48 : 58;
-  ctx.font = `800 ${qFontSize}px 'Plus Jakarta Sans', sans-serif`;
+  ctx.font = fontSpec('display', qFontSize, 800);
   let lines = wrapTextLines(quote, maxTextW);
   if (lines.length > 3 && qFontSize > 36) {
     qFontSize = 38;
-    ctx.font = `800 ${qFontSize}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('display', qFontSize, 800);
     lines = wrapTextLines(quote, maxTextW);
   }
   lines = lines.slice(0, 3);
@@ -4520,7 +4566,7 @@ function drawCalloutZoom(props, currentMs, durationMs) {
 
   if (props.contextBottom) {
     ctx.fillStyle = 'rgba(20, 21, 24, 0.36)';
-    ctx.font = "600 25px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('body', 25, 600);
     drawEditorialLine(ctx, clipTextAtWord(props.contextBottom, 88), stripX + 68, stripY + stripH - 58, 'left');
   }
 
@@ -4545,7 +4591,7 @@ function drawCalloutZoom(props, currentMs, durationMs) {
     ctx.save();
     ctx.translate(nx, ny);
     ctx.scale(0.84 + 0.16 * notePop, 0.84 + 0.16 * notePop);
-    ctx.font = "800 26px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 26, 800);
     const nw = Math.max(180, ctx.measureText(noteText).width + 48);
     drawRoundedRect(-nw / 2, -28, nw, 56, 12);
     ctx.fillStyle = COLORS.danger;
@@ -4637,20 +4683,20 @@ function drawProcessFlow(props, currentMs, durationMs) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isHl ? '#121316' : th.accent;
-    ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 18, 800);
     ctx.fillText(`0${idx + 1}`, x + 56, boxY + dy + 46);
 
     const lbl = String(step.label || '').trim().toLocaleUpperCase('tr-TR');
-    const lblSize = fitFontSize(lbl, boxW - 52, count === 4 ? 40 : 48, 22, 800);
+    const lblSize = fitFontSize(lbl, boxW - 52, count === 4 ? 40 : 48, 22, 800, 'body');
     ctx.fillStyle = isHl ? th.accent : th.text;
-    ctx.font = `800 ${lblSize}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('body', lblSize, 800);
     ctx.fillText(lbl, cx, boxY + dy + (step.sublabel ? 168 : 190));
 
     if (step.sublabel) {
       const sub = String(step.sublabel).trim();
-      const subSize = fitFontSize(sub, boxW - 48, 25, 17, 600);
+      const subSize = fitFontSize(sub, boxW - 48, 25, 17, 600, 'body');
       ctx.fillStyle = th.muted;
-      ctx.font = `600 ${subSize}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.font = fontSpec('body', subSize, 600);
       ctx.fillText(sub, cx, boxY + dy + 236);
     }
 
@@ -4745,7 +4791,7 @@ function drawSpectrumGauge(props, currentMs, durationMs) {
   }
 
   ctx.textBaseline = 'middle';
-  ctx.font = "800 28px 'Plus Jakarta Sans', sans-serif";
+  ctx.font = fontSpec('mono', 28, 800);
   ctx.fillStyle = th.muted;
   ctx.textAlign = 'left';
   ctx.fillText(String(props.leftLabel || 'LOW').toLocaleUpperCase('tr-TR'), barX, barY + 86);
@@ -4776,14 +4822,14 @@ function drawSpectrumGauge(props, currentMs, durationMs) {
 
   const readoutPop = easeSpring(clamp01((currentMs - 480) / 480), 1.3);
   const readoutY = panelY + 148;
-  const rFontSize = fitFontSize(valueDisplay, panelW - 220, 108, 48, 800);
+  const rFontSize = fitFontSize(valueDisplay, panelW - 220, 108, 48, 800, 'mono');
   ctx.save();
   ctx.translate(WIDTH / 2, readoutY);
   ctx.scale(0.84 + 0.16 * readoutPop, 0.84 + 0.16 * readoutPop);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = zoneColor;
-  ctx.font = `800 ${rFontSize}px 'Plus Jakarta Sans', sans-serif`;
+  ctx.font = fontSpec('mono', rFontSize, 800);
   if (!th.isLight) {
     ctx.shadowColor = zoneRaw === 'high' ? 'rgba(217,56,41,0.34)' : 'rgba(229,169,60,0.30)';
     ctx.shadowBlur = 24;
@@ -4828,14 +4874,14 @@ function drawKineticBeat(props, currentMs, durationMs) {
   const highlightWord = formatNumbersInText(cleanDisplayText(props.highlightWord || ''), _activeLang);
 
   const safeMaxW = 1440;
-  let fontSize = fullText.length > 100 ? 54 : fullText.length > 72 ? 62 : fullText.length > 44 ? 74 : 90;
-  ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
+  let fontSize = fullText.length > 100 ? 58 : fullText.length > 72 ? 66 : fullText.length > 44 ? 78 : 94;
+  ctx.font = fontSpec('display', fontSize, 700);
   let displayLines = rawLines.length >= 2 && rawLines.every((l) => ctx.measureText(l).width <= safeMaxW)
     ? rawLines.slice(0, 4)
     : wrapTextLines(fullText, safeMaxW);
-  while (displayLines.length > 4 && fontSize > 42) {
+  while (displayLines.length > 4 && fontSize > 44) {
     fontSize -= 6;
-    ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('display', fontSize, 700);
     displayLines = wrapTextLines(fullText, safeMaxW);
   }
   displayLines = displayLines.slice(0, 4);
@@ -4865,6 +4911,8 @@ function drawKineticBeat(props, currentMs, durationMs) {
   }
 
   const hlLower = highlightWord.toLowerCase();
+  const baseDisplayFont = fontSpec('display', fontSize, 700);
+  const italicDisplayFont = fontSpec('display', fontSize, 700, 'italic');
   let hlBox = null;
   let hlDelay = 480;
 
@@ -4878,44 +4926,47 @@ function drawKineticBeat(props, currentMs, durationMs) {
     const ly = startY + idx * lineHeight + slideY;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = baseDisplayFont;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    const lineW = measureEditorialLine(ctx, line);
-    const lineLeft = WIDTH / 2 - lineW / 2;
+    const run = measureItalicHighlightRun(
+      ctx,
+      line,
+      hlLower && !hlBox ? highlightWord : '',
+      baseDisplayFont,
+      italicDisplayFont
+    );
+    const lineLeft = WIDTH / 2 - run.totalWidth / 2;
 
-    if (hlLower && !hlBox) {
-      const span = findHighlightSpanInLine(ctx, line, highlightWord);
-      if (span) {
-        hlBox = {
-          x: lineLeft + span.xOffset,
-          y: ly - fontSize * 0.52,
-          w: span.width,
-          h: fontSize * 1.06,
-          cx: lineLeft + span.xOffset + span.width / 2,
-          cy: ly,
-        };
-        hlDelay = delayMs + 220;
+    if (run.matched && !hlBox) {
+      hlBox = {
+        x: lineLeft + run.beforeW,
+        y: ly - fontSize * 0.50,
+        w: run.targetW,
+        h: fontSize * 1.02,
+        cx: lineLeft + run.beforeW + run.targetW / 2,
+        cy: ly,
+      };
+      hlDelay = delayMs + 220;
 
-        const styleChoice = props.accentStyle || (mood === 'neutral' ? 'underline' : 'highlighter');
-        if (styleChoice === 'highlighter') {
-          const wipeP = drawStroke(currentMs / 1000, hlDelay / 1000, 0.42);
-          const wipeColor =
-            mood === 'warning'
-              ? th.isLight
-                ? 'rgba(201, 42, 30, 0.24)'
-                : 'rgba(217, 56, 41, 0.42)'
-              : th.isLight
-                ? 'rgba(245, 198, 48, 0.62)'
-                : 'rgba(229, 169, 60, 0.34)';
-          drawHighlighterStroke(hlBox.x - 8, hlBox.y + 4, hlBox.w + 16, hlBox.h - 4, wipeP, wipeColor);
-        }
+      const styleChoice = props.accentStyle || (mood === 'neutral' ? 'underline' : 'highlighter');
+      if (styleChoice === 'highlighter') {
+        const wipeP = drawStroke(currentMs / 1000, hlDelay / 1000, 0.42);
+        const wipeColor =
+          mood === 'warning'
+            ? th.isLight
+              ? 'rgba(201, 42, 30, 0.24)'
+              : 'rgba(217, 56, 41, 0.42)'
+            : th.isLight
+              ? 'rgba(245, 198, 48, 0.62)'
+              : 'rgba(229, 169, 60, 0.34)';
+        drawHighlighterStroke(hlBox.x - 8, hlBox.y + 4, hlBox.w + 16, hlBox.h - 4, wipeP, wipeColor);
       }
     }
 
     ctx.fillStyle = th.text;
-    drawEditorialLine(ctx, line, WIDTH / 2, ly, 'center');
+    drawItalicHighlightRun(ctx, run, WIDTH / 2, ly, 'center', baseDisplayFont, italicDisplayFont);
     ctx.restore();
   });
 
@@ -5081,13 +5132,13 @@ function drawCodeWindow(props, currentMs, durationMs) {
 
   drawIcon(ctx, language === 'bash' ? 'terminal' : 'code', winX + 124, winY + headerH / 2 - 12, 24, COLORS.amber, 2.2);
   ctx.fillStyle = '#F2EFE9';
-  ctx.font = "700 24px 'Consolas', 'Courier New', monospace";
+  ctx.font = fontSpec('mono', 24, 700);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(filename.slice(0, 48), winX + 160, winY + headerH / 2 + 1);
 
   const langLabel = language.toUpperCase();
-  ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
+  ctx.font = fontSpec('mono', 18, 800);
   const lbW = Math.max(78, ctx.measureText(langLabel).width + 28);
   drawRoundedRect(winX + winW - lbW - 26, winY + headerH / 2 - 17, lbW, 34, 8);
   ctx.fillStyle = 'rgba(229, 169, 60, 0.14)';
@@ -5126,7 +5177,7 @@ function drawCodeWindow(props, currentMs, durationMs) {
       ctx.fillRect(winX + 4, rowTop - 4, 6, lineH - 2);
     }
 
-    ctx.font = "600 26px 'Consolas', 'Courier New', monospace";
+    ctx.font = fontSpec('mono', 26, 600);
     ctx.fillStyle = isHl ? COLORS.amber : '#525866';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -5141,7 +5192,7 @@ function drawCodeWindow(props, currentMs, durationMs) {
     const visibleSlice = line.slice(0, charReveal);
     const tokens = tokenizeCodeLine(visibleSlice, language);
 
-    ctx.font = "600 30px 'Consolas', 'Courier New', monospace";
+    ctx.font = fontSpec('mono', 30, 600);
     ctx.textAlign = 'left';
     let cx = codeX;
     for (const tok of tokens) {
@@ -5165,8 +5216,8 @@ function drawCodeWindow(props, currentMs, durationMs) {
       const pop = easeOutBack(callT, 1.3);
       ctx.save();
       ctx.globalAlpha = easeOutCubic(callT);
-      const callFont = fitFontSize(callout, 640, 28, 20, 800);
-      ctx.font = `800 ${callFont}px 'Plus Jakarta Sans', sans-serif`;
+      const callFont = fitFontSize(callout, 640, 28, 20, 800, 'body');
+      ctx.font = fontSpec('body', callFont, 800);
       const pillW = Math.min(720, Math.max(220, ctx.measureText(callout).width + 58));
       const pillH = 62;
       const px = winX + winW - pillW - 18;
@@ -5267,7 +5318,7 @@ function drawBrowserCard(props, currentMs, durationMs) {
   ctx.stroke();
 
   drawIcon(ctx, iconName, urlX + 18, urlY + 11, 20, th.muted, 2);
-  ctx.font = "600 21px 'Plus Jakarta Sans', sans-serif";
+  ctx.font = fontSpec('mono', 21, 600);
   ctx.fillStyle = th.muted;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
@@ -5275,7 +5326,7 @@ function drawBrowserCard(props, currentMs, durationMs) {
 
   if (badge) {
     const bTxt = badge.toLocaleUpperCase('tr-TR').slice(0, 18);
-    ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 18, 800);
     const bw = Math.max(94, ctx.measureText(bTxt).width + 32);
     drawRoundedRect(cardX + cardW - bw - 26, cardY + chromeH / 2 - 18, bw, 36, 999);
     ctx.fillStyle = th.badgeFill;
@@ -5295,8 +5346,8 @@ function drawBrowserCard(props, currentMs, durationMs) {
   const titleT = easeOutCubic(clamp01((currentMs - 140) / 360));
   ctx.save();
   ctx.globalAlpha = titleT;
-  const titleSize = fitFontSize(title, contentMaxW * 1.65, 56, 36, 800);
-  ctx.font = `800 ${titleSize}px 'Plus Jakarta Sans', sans-serif`;
+  const titleSize = fitFontSize(title, contentMaxW * 1.65, 56, 36, 800, 'display');
+  ctx.font = fontSpec('display', titleSize, 800);
   const titleLines = wrapTextLines(title, contentMaxW).slice(0, 2);
   ctx.fillStyle = th.text;
   ctx.textAlign = 'left';
@@ -5311,7 +5362,7 @@ function drawBrowserCard(props, currentMs, durationMs) {
     const bodyT = easeOutCubic(clamp01((currentMs - 260) / 380));
     ctx.save();
     ctx.globalAlpha = bodyT;
-    ctx.font = "500 32px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('body', 32, 500);
     const bodyLines = wrapTextLines(body, contentMaxW).slice(0, 3);
     ctx.fillStyle = th.muted;
     ctx.textAlign = 'left';
@@ -5337,8 +5388,8 @@ function drawBrowserCard(props, currentMs, durationMs) {
       const pop = easeOutBack(pillT, 1.35);
       ctx.save();
       ctx.globalAlpha = easeOutCubic(pillT);
-      const pillFont = fitFontSize(metricPill, contentMaxW - 90, 34, 22, 800);
-      ctx.font = `800 ${pillFont}px 'Plus Jakarta Sans', sans-serif`;
+      const pillFont = fitFontSize(metricPill, contentMaxW - 90, 34, 22, 800, 'mono');
+      ctx.font = fontSpec('mono', pillFont, 800);
       const pillW = Math.min(contentMaxW, Math.max(260, ctx.measureText(metricPill).width + 96));
       const pillH = 68;
       const px = padX;
@@ -5463,8 +5514,8 @@ function drawSocialToast(props, currentMs, durationMs) {
 
     let valPillW = 0;
     if (valStr) {
-      const vFont = fitFontSize(valStr, 260, 34, 22, 800);
-      ctx.font = `800 ${vFont}px 'Plus Jakarta Sans', sans-serif`;
+      const vFont = fitFontSize(valStr, 260, 34, 22, 800, 'mono');
+      ctx.font = fontSpec('mono', vFont, 800);
       valPillW = Math.min(310, Math.max(136, ctx.measureText(valStr).width + 48));
       const valPillH = 64;
       const vx = cardX + cardW - valPillW - 36;
@@ -5496,18 +5547,18 @@ function drawSocialToast(props, currentMs, durationMs) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
 
-    ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 18, 800);
     ctx.fillStyle = toneColor;
     ctx.fillText(appLabel.slice(0, 28), textX, cy + (subStr ? 42 : 56));
 
-    const tSize = fitFontSize(titleStr, textMaxW, 38, 24, 800);
-    ctx.font = `800 ${tSize}px 'Plus Jakarta Sans', sans-serif`;
+    const tSize = fitFontSize(titleStr, textMaxW, 38, 24, 800, 'body');
+    ctx.font = fontSpec('body', tSize, 800);
     ctx.fillStyle = th.text;
     ctx.fillText(titleStr, textX, cy + (subStr ? cardH * 0.52 : cardH * 0.62));
 
     if (subStr) {
-      const sSize = fitFontSize(subStr, textMaxW, 24, 17, 600);
-      ctx.font = `600 ${sSize}px 'Plus Jakarta Sans', sans-serif`;
+      const sSize = fitFontSize(subStr, textMaxW, 24, 17, 600, 'body');
+      ctx.font = fontSpec('body', sSize, 600);
       ctx.fillStyle = th.muted;
       ctx.fillText(subStr, textX, cy + cardH - 36);
     }
@@ -5534,12 +5585,12 @@ function drawQuoteCard(props, currentMs, durationMs) {
 
   const cardW = 1380;
   const maxTextW = cardW - 200;
-  let fontSize = quote.length > 105 ? 44 : quote.length > 76 ? 50 : quote.length > 48 ? 60 : 72;
-  ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
+  let fontSize = quote.length > 105 ? 48 : quote.length > 76 ? 54 : quote.length > 48 ? 64 : 76;
+  ctx.font = fontSpec('display', fontSize, 600);
   let lines = wrapTextLines(quote, maxTextW);
-  while (lines.length > 4 && fontSize > 38) {
+  while (lines.length > 4 && fontSize > 40) {
     fontSize -= 4;
-    ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('display', fontSize, 600);
     lines = wrapTextLines(quote, maxTextW);
   }
   lines = lines.slice(0, 4);
@@ -5565,15 +5616,15 @@ function drawQuoteCard(props, currentMs, durationMs) {
   ctx.fillStyle = th.accent;
   ctx.fill();
 
-  // Subtle decorative quotation mark
+  // Subtle decorative quotation mark (Newsreader Display)
   ctx.fillStyle = th.isLight ? 'rgba(196, 129, 18, 0.16)' : 'rgba(229, 169, 60, 0.18)';
-  ctx.font = "800 180px Georgia, serif";
+  ctx.font = fontSpec('display', 180, 700);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillText('“', cardX + 64, cardY + 28);
 
   if (kicker) {
-    ctx.font = "800 22px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 20, 600);
     ctx.fillStyle = th.accent;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -5582,6 +5633,10 @@ function drawQuoteCard(props, currentMs, durationMs) {
 
   const textStartY = cardY + (kicker ? 148 : 118) + Math.max(0, (cardH - 250 - lines.length * lineH) / 2);
   const hlLower = highlightWord.toLowerCase();
+  const baseQuoteFont = fontSpec('display', fontSize, 600);
+  const italicQuoteFont = fontSpec('display', fontSize, 700, 'italic');
+  const hlExactAvailable = Boolean(hlLower && lines.some((l) => findHighlightSpanInLine(ctx, l, highlightWord)));
+  const hlFallbackWords = !hlExactAvailable && hlLower ? highlightWord.split(/\s+/).filter((w) => w.length >= 3) : [];
   let hlFound = false;
 
   lines.forEach((ln, idx) => {
@@ -5589,35 +5644,41 @@ function drawQuoteCard(props, currentMs, durationMs) {
     const ly = textStartY + idx * lineH + st.y;
     ctx.save();
     ctx.globalAlpha = Math.max(0.25, st.alpha);
-    ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = baseQuoteFont;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
 
-    if (hlLower && !hlFound) {
-      const span = findHighlightSpanInLine(ctx, ln, highlightWord);
-      if (span) {
-        hlFound = true;
-        const bx = cardX + 104 + span.xOffset;
-        const bw = span.width;
-        const wipeP = drawStroke(currentMs / 1000, 0.34, 0.44);
-        drawHighlighterStroke(
-          bx - 6,
-          ly - fontSize * 0.48,
-          bw + 12,
-          fontSize * 0.96,
-          wipeP,
-          th.isLight ? 'rgba(245, 198, 48, 0.56)' : 'rgba(229, 169, 60, 0.30)'
-        );
-      }
+    let targetForLine = '';
+    if (hlExactAvailable && !hlFound) {
+      targetForLine = highlightWord;
+    } else if (hlFallbackWords.length > 0) {
+      targetForLine = hlFallbackWords.find((w) => findHighlightSpanInLine(ctx, ln, w)) || '';
+    }
+
+    const run = measureItalicHighlightRun(ctx, ln, targetForLine, baseQuoteFont, italicQuoteFont);
+
+    if (run.matched) {
+      if (hlExactAvailable) hlFound = true;
+      const bx = cardX + 104 + run.beforeW;
+      const bw = run.targetW;
+      const wipeP = drawStroke(currentMs / 1000, 0.34, 0.44);
+      drawHighlighterStroke(
+        bx - 6,
+        ly - fontSize * 0.46,
+        bw + 12,
+        fontSize * 0.94,
+        wipeP,
+        th.isLight ? 'rgba(245, 198, 48, 0.56)' : 'rgba(229, 169, 60, 0.30)'
+      );
     }
 
     ctx.fillStyle = th.text;
-    drawEditorialLine(ctx, ln, cardX + 104, ly, 'left');
+    drawItalicHighlightRun(ctx, run, cardX + 104, ly, 'left', baseQuoteFont, italicQuoteFont);
     ctx.restore();
   });
 
   if (attribution && smartUpper(attribution) !== smartUpper(kicker)) {
-    ctx.font = "700 24px 'Plus Jakarta Sans', sans-serif";
+    ctx.font = fontSpec('mono', 22, 500);
     ctx.fillStyle = th.muted;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -5715,7 +5776,7 @@ function drawMascotOverlay(props, currentMs, durationMs) {
       const noteYShift = (1 - easeOutCubic(noteT)) * 12;
       ctx.save();
       ctx.globalAlpha = alphaIn * noteAlpha;
-      ctx.font = "700 23px 'Plus Jakarta Sans', sans-serif";
+      ctx.font = fontSpec('body', 23, 700);
       const textW = ctx.measureText(noteText).width;
       const padX = 20;
       const boxW = Math.min(360, Math.max(120, textW + padX * 2));
@@ -5766,8 +5827,8 @@ function drawMascotOverlay(props, currentMs, durationMs) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = th.isLight ? '#121316' : COLORS.paper;
-      const fittedSize = fitFontSize(noteText, boxW - 24, 23, 16, 700);
-      ctx.font = `700 ${fittedSize}px 'Plus Jakarta Sans', sans-serif`;
+      const fittedSize = fitFontSize(noteText, boxW - 24, 23, 16, 700, 'body');
+      ctx.font = fontSpec('body', fittedSize, 700);
       ctx.fillText(noteText, boxX + boxW / 2, boxY + boxH / 2 - 2);
       ctx.restore();
     }
@@ -5804,7 +5865,7 @@ function drawRoughStamp(label, cx, cy, angleRad, color, tSec, triggerSec, baseSe
   ctx.scale(scale, scale);
   ctx.globalAlpha *= alpha;
 
-  ctx.font = `900 34px 'Plus Jakarta Sans', sans-serif`;
+  ctx.font = fontSpec('mono', 34, 900);
   const textW = Math.min(400, ctx.measureText(cleanLabel).width);
   const boxW = Math.max(210, textW + 58);
   const boxH = 74;
@@ -5842,8 +5903,8 @@ function drawRoughStamp(label, cx, cy, angleRad, color, tSec, triggerSec, baseSe
   ctx.fillStyle = color;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const fs = fitFontSize(cleanLabel, boxW - 36, 34, 22, 900);
-  ctx.font = `900 ${fs}px 'Plus Jakarta Sans', sans-serif`;
+  const fs = fitFontSize(cleanLabel, boxW - 36, 34, 22, 900, 'mono');
+  ctx.font = fontSpec('mono', fs, 900);
   ctx.fillText(cleanLabel, 0, 2);
   ctx.restore();
 }
@@ -5896,11 +5957,11 @@ function drawClaimAutopsy(props, currentMs, durationMs) {
   const claimTopY = kicker ? 156 : 122;
   const claimMaxW = 1480;
   let claimFs = claim.length > 78 ? 44 : claim.length > 52 ? 52 : 58;
-  ctx.font = `700 ${claimFs}px Georgia, 'Times New Roman', serif`;
+  ctx.font = fontSpec('display', claimFs, 700);
   let claimLines = wrapTextLines(`“${claim}”`, claimMaxW).slice(0, 2);
   if (claimLines.length >= 2 && claimFs > 50) {
     claimFs = 48;
-    ctx.font = `700 ${claimFs}px Georgia, 'Times New Roman', serif`;
+    ctx.font = fontSpec('display', claimFs, 700);
     claimLines = wrapTextLines(`“${claim}”`, claimMaxW).slice(0, 2);
   }
   const claimLineH = Math.round(claimFs * 1.24);
@@ -6001,7 +6062,7 @@ function drawClaimAutopsy(props, currentMs, durationMs) {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = vm.color;
-      ctx.font = `900 ${Math.round(iconSize * 0.62)}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.font = fontSpec('mono', Math.round(iconSize * 0.62), 900);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('?', iconBoxX + iconSize / 2, iconBoxY + 2);
@@ -6030,8 +6091,8 @@ function drawClaimAutopsy(props, currentMs, durationMs) {
     const textLeft = iconBoxX + iconSize + 28;
     const rightColW = partNote ? 420 : 180;
     const textMaxW = rowW - (textLeft - rowX) - rightColW - 36;
-    const pFs = fitFontSize(partText, textMaxW, rowH >= 120 ? 34 : 28, 22, 700);
-    ctx.font = `700 ${pFs}px 'Plus Jakarta Sans', sans-serif`;
+    const pFs = fitFontSize(partText, textMaxW, rowH >= 120 ? 34 : 28, 22, 700, 'body');
+    ctx.font = fontSpec('body', pFs, 700);
     ctx.fillStyle = verdictKey === 'false' ? th.muted : th.text;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -6068,7 +6129,7 @@ function drawClaimAutopsy(props, currentMs, durationMs) {
 
     const rightEdge = rowX + rowW - 28;
     const pillH = 34;
-    ctx.font = `800 18px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('mono', 18, 800);
     const pillW = Math.max(106, ctx.measureText(vm.tag).width + 32);
     const pillY = partNote ? ry + Math.max(14, rowH * 0.22 - pillH / 2) : iconBoxY - pillH / 2;
     drawRoundedRect(rightEdge - pillW, pillY, pillW, pillH, 999);
@@ -6083,8 +6144,8 @@ function drawClaimAutopsy(props, currentMs, durationMs) {
     ctx.fillText(vm.tag, rightEdge - pillW / 2, pillY + pillH / 2 + 1);
 
     if (partNote) {
-      const noteFs = fitFontSize(partNote, rightColW - 12, 23, 17, 600);
-      ctx.font = `600 ${noteFs}px 'Plus Jakarta Sans', sans-serif`;
+      const noteFs = fitFontSize(partNote, rightColW - 12, 23, 17, 600, 'body');
+      ctx.font = fontSpec('body', noteFs, 600);
       ctx.fillStyle = th.muted;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
@@ -6183,14 +6244,14 @@ function drawDocumentForensics(props, currentMs, durationMs) {
   ctx.fillStyle = '#181A1F';
   ctx.fillRect(docX + 48, docY + 42, docW - 96, 5);
   ctx.fillStyle = '#D93829';
-  ctx.font = `800 18px 'Plus Jakarta Sans', sans-serif`;
+  ctx.font = fontSpec('mono', 18, 800);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillText(docType, docX + 48, docY + 60);
 
-  const titleFs = fitFontSize(title, docW - 140, 34, 22, 800);
+  const titleFs = fitFontSize(title, docW - 140, 34, 22, 800, 'display');
   ctx.fillStyle = '#141518';
-  ctx.font = `800 ${titleFs}px Georgia, 'Times New Roman', serif`;
+  ctx.font = fontSpec('display', titleFs, 800);
   ctx.fillText(title, docX + 48, docY + 88);
 
   ctx.strokeStyle = 'rgba(20, 21, 24, 0.16)';
@@ -6211,15 +6272,15 @@ function drawDocumentForensics(props, currentMs, durationMs) {
     const ly = lineStartY + li * lineSpacing;
     const textX = docX + 94;
     const maxLineW = docW - 148;
-    const lFs = fitFontSize(ln, maxLineW, 27, 19, 600);
+    const lFs = fitFontSize(ln, maxLineW, 27, 19, 600, 'mono');
 
     ctx.fillStyle = 'rgba(20, 21, 24, 0.34)';
-    ctx.font = `700 17px 'Courier New', monospace`;
+    ctx.font = fontSpec('mono', 17, 700);
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(li + 1).padStart(2, '0'), docX + 78, ly);
 
-    ctx.font = `600 ${lFs}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('mono', lFs, 600);
     const lw = Math.min(maxLineW, ctx.measureText(ln).width);
     lineBoxes.push({ x: textX, y: ly, w: lw, h: lFs * 1.38, fs: lFs });
 
@@ -6352,7 +6413,7 @@ function drawDocumentForensics(props, currentMs, durationMs) {
     ctx.lineWidth = 2.2;
     ctx.stroke();
 
-    ctx.font = `700 23px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('body', 23, 700);
     const nLines = wrapTextLines(noteText, noteW - 36).slice(0, 2);
     ctx.fillStyle = '#F2EFE9';
     ctx.textAlign = 'left';
@@ -6415,7 +6476,7 @@ function drawChatThread(props, currentMs, durationMs) {
 
   drawIcon(ctx, 'bot', winX + 28, wy + 22, 30, th.accent, 2.2);
   ctx.fillStyle = th.text;
-  ctx.font = `800 22px 'Plus Jakarta Sans', sans-serif`;
+  ctx.font = fontSpec('mono', 22, 800);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(header, winX + 72, wy + headerH / 2 + 1);
@@ -6438,7 +6499,7 @@ function drawChatThread(props, currentMs, durationMs) {
 
   const laidOut = rawMessages.map((m, idx) => {
     const cleanTxt = cleanDisplayText(clipTextAtWord(m?.text || '', 130));
-    ctx.font = `600 ${msgFont}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('body', msgFont, 600);
     const wrapped = wrapTextLines(cleanTxt, maxBubbleW - 56).slice(0, 3);
     const maxW = wrapped.reduce((acc, l) => Math.max(acc, ctx.measureText(l).width), 160);
     const bw = Math.min(maxBubbleW, Math.max(260, maxW + 58));
@@ -6508,7 +6569,7 @@ function drawChatThread(props, currentMs, durationMs) {
       const totalChars = b.text.length;
       let budget = Math.max(1, Math.ceil(totalChars * revealRatio));
 
-      ctx.font = `600 ${msgFont}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.font = fontSpec('body', msgFont, 600);
       ctx.fillStyle = b.role === 'user' && th.isLight ? '#F2EFE9' : th.text;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -6611,12 +6672,12 @@ function drawChatThread(props, currentMs, durationMs) {
 
         const flagLabel = tone === 'insight' ? 'INSIGHT' : tone === 'funny' ? 'WAIT...' : 'FLAGGED';
         ctx.fillStyle = flagColor;
-        ctx.font = `800 16px 'Plus Jakarta Sans', sans-serif`;
+        ctx.font = fontSpec('mono', 16, 800);
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText(flagLabel, cardX + 20, cardY + cardIn.y + 18);
 
-        ctx.font = `700 24px 'Plus Jakarta Sans', sans-serif`;
+        ctx.font = fontSpec('body', 24, 700);
         ctx.fillStyle = '#F2EFE9';
         const nLines = wrapTextLines(noteText, cardW - 40).slice(0, 2);
         nLines.forEach((nl, ni) => {
@@ -6671,8 +6732,8 @@ function drawCausalChain(props, currentMs, durationMs) {
   if (title) {
     ctx.save();
     ctx.globalAlpha = headIn.alpha;
-    const tFs = fitFontSize(title, 1460, 48, 30, 800);
-    ctx.font = `800 ${tFs}px 'Plus Jakarta Sans', sans-serif`;
+    const tFs = fitFontSize(title, 1460, 48, 30, 800, 'display');
+    ctx.font = fontSpec('display', tFs, 800);
     ctx.fillStyle = th.text;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -6759,12 +6820,12 @@ function drawCausalChain(props, currentMs, durationMs) {
     }
 
     ctx.fillStyle = th.muted;
-    ctx.font = `800 18px 'Courier New', monospace`;
+    ctx.font = fontSpec('mono', 18, 800);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.fillText(String(idx + 1).padStart(2, '0'), px + 20, py + 22);
 
-    ctx.font = `800 14px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('mono', 14, 800);
     const tagW = ctx.measureText(km.tag).width + 22;
     drawRoundedRect(px + plaqueW - 18 - tagW, py + 18, tagW, 26, 999);
     ctx.fillStyle = isTwist
@@ -6815,7 +6876,7 @@ function drawCausalChain(props, currentMs, durationMs) {
 
     const cleanLabel = cleanDisplayText(clipTextAtWord(ev?.label || `Step ${idx + 1}`, 34));
     const lblFs = n >= 5 ? 24 : 28;
-    ctx.font = `800 ${lblFs}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('body', lblFs, 800);
     const lblLines = wrapTextLines(cleanLabel, plaqueW - 34).slice(0, 3);
     ctx.fillStyle = th.text;
     ctx.textAlign = 'center';
@@ -6939,13 +7000,13 @@ function drawForkPath(props, currentMs, durationMs) {
     : localizeLabel('DECISION POINT', props);
   drawIcon(ctx, 'compass', qX + 32, qY + trunkIn.y * 0.5 + 30, 34, th.accent, 2.2);
   ctx.fillStyle = th.accent;
-  ctx.font = `800 16px 'Plus Jakarta Sans', sans-serif`;
+  ctx.font = fontSpec('mono', 16, 800);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(forkTopLabel, qX + 78, qY + trunkIn.y * 0.5 + 48);
 
-  const qFs = fitFontSize(question, qW - 60, 34, 24, 800);
-  ctx.font = `800 ${qFs}px 'Plus Jakarta Sans', sans-serif`;
+  const qFs = fitFontSize(question, qW - 60, 34, 24, 800, 'display');
+  ctx.font = fontSpec('display', qFs, 800);
   const qLines = wrapTextLines(question, qW - 60).slice(0, 3);
   ctx.fillStyle = th.text;
   const qLineH = Math.round(qFs * 1.28);
@@ -7097,7 +7158,7 @@ function drawForkPath(props, currentMs, durationMs) {
 
     let bw = 0;
     if (badgeTxt) {
-      ctx.font = `800 15px 'Plus Jakarta Sans', sans-serif`;
+      ctx.font = fontSpec('mono', 15, 800);
       bw = ctx.measureText(badgeTxt).width + 26;
       drawRoundedRect(cardX + cardW - 24 - bw, topY + 20, bw, 28, 999);
       ctx.fillStyle = isChosen
@@ -7113,16 +7174,16 @@ function drawForkPath(props, currentMs, durationMs) {
     }
 
     const lblMaxW = cardW - (textX - cardX) - bw - 48;
-    const lblFs = fitFontSize(lblText, lblMaxW, cardH >= 150 ? 34 : 28, 22, 800);
-    ctx.font = `800 ${lblFs}px 'Plus Jakarta Sans', sans-serif`;
+    const lblFs = fitFontSize(lblText, lblMaxW, cardH >= 150 ? 34 : 28, 22, 800, 'body');
+    ctx.font = fontSpec('body', lblFs, 800);
     ctx.fillStyle = th.text;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(lblText, textX, noteText ? topY + cardH * 0.38 : topY + cardH * 0.5);
 
     if (noteText) {
-      const nFs = fitFontSize(noteText, cardW - (textX - cardX) - 36, 23, 17, 600);
-      ctx.font = `600 ${nFs}px 'Plus Jakarta Sans', sans-serif`;
+      const nFs = fitFontSize(noteText, cardW - (textX - cardX) - 36, 23, 17, 600, 'body');
+      ctx.font = fontSpec('body', nFs, 600);
       ctx.fillStyle = isChosen ? th.accent : th.muted;
       ctx.fillText(noteText, textX, topY + cardH * 0.72);
     }
@@ -7247,8 +7308,8 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
   if (title) {
     ctx.save();
     ctx.globalAlpha = headIn.alpha;
-    const tFs = fitFontSize(title, 1480, 44, 28, 800);
-    ctx.font = `800 ${tFs}px 'Plus Jakarta Sans', sans-serif`;
+    const tFs = fitFontSize(title, 1480, 44, 28, 800, 'display');
+    ctx.font = fontSpec('display', tFs, 800);
     ctx.fillStyle = th.text;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -7364,7 +7425,7 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
     ctx.fill();
     if (g.unknown) {
       ctx.fillStyle = '#D93829';
-      ctx.font = `900 32px 'Plus Jakarta Sans', sans-serif`;
+      ctx.font = fontSpec('mono', 32, 900);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('?', icX + icBoxSize / 2, icY + 2);
@@ -7375,8 +7436,8 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
     // Label + note
     const txtX = icX + icBoxSize + 18;
     const txtMaxW = g.w / 2 - txtX - 20;
-    const lblFs = fitFontSize(g.label, txtMaxW, 27, 19, 800);
-    ctx.font = `800 ${lblFs}px 'Plus Jakarta Sans', sans-serif`;
+    const lblFs = fitFontSize(g.label, txtMaxW, 27, 19, 800, 'body');
+    ctx.font = fontSpec('body', lblFs, 800);
     ctx.fillStyle = th.text;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -7387,8 +7448,8 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
     });
 
     if (g.note) {
-      const nFs = fitFontSize(g.note, g.w - 48, 20, 15, 600);
-      ctx.font = `600 ${nFs}px 'Plus Jakarta Sans', sans-serif`;
+      const nFs = fitFontSize(g.note, g.w - 48, 20, 15, 600, 'body');
+      ctx.font = fontSpec('body', nFs, 600);
       ctx.fillStyle = g.unknown ? '#D93829' : th.muted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -7454,7 +7515,7 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
       const lAlpha = clamp01((lp - 0.65) / 0.35);
       ctx.save();
       ctx.globalAlpha = lAlpha;
-      ctx.font = `700 17px 'Plus Jakarta Sans', sans-serif`;
+      ctx.font = fontSpec('body', 17, 700);
       const lw = ctx.measureText(lk.label).width + 24;
       drawRoundedRect(midX - lw / 2, midY - 15, lw, 30, 999);
       ctx.fillStyle = th.isLight ? '#181A1F' : '#252934';
@@ -7565,8 +7626,8 @@ function drawSystemMap(props, currentMs, durationMs) {
   if (title) {
     ctx.save();
     ctx.globalAlpha = headIn.alpha;
-    const tFs = fitFontSize(title, 1480, 44, 28, 800);
-    ctx.font = `800 ${tFs}px 'Plus Jakarta Sans', sans-serif`;
+    const tFs = fitFontSize(title, 1480, 44, 28, 800, 'display');
+    ctx.font = fontSpec('display', tFs, 800);
     ctx.fillStyle = th.text;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -7701,7 +7762,7 @@ function drawSystemMap(props, currentMs, durationMs) {
       const ly = 0.25 * p0y + 0.5 * p1y + 0.25 * p2y;
       ctx.save();
       ctx.globalAlpha = clamp01((fp - 0.55) / 0.35);
-      ctx.font = `700 16px 'Plus Jakarta Sans', sans-serif`;
+      ctx.font = fontSpec('body', 16, 700);
       const lw = ctx.measureText(fl.label).width + 22;
       drawRoundedRect(lx - lw / 2, ly - 14, lw, 28, 999);
       ctx.fillStyle = th.isLight ? '#181A1F' : '#222630';
@@ -7751,7 +7812,7 @@ function drawSystemMap(props, currentMs, durationMs) {
 
     // Role badge pill top-right
     const tagTxt = isFailing ? 'FAILURE' : rm.tag;
-    ctx.font = `800 13px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('mono', 13, 800);
     const tw = ctx.measureText(tagTxt).width + 20;
     drawRoundedRect(g.w / 2 - 14 - tw, -g.h / 2 + 14, tw, 24, 999);
     ctx.fillStyle = isFailing ? 'rgba(217, 56, 41, 0.22)' : 'rgba(242, 239, 233, 0.09)';
@@ -7769,8 +7830,8 @@ function drawSystemMap(props, currentMs, durationMs) {
     drawIcon(ctx, isFailing ? 'alert' : g.icon, -17, -g.h / 2 + 40, 34, borderCol, 2.3);
 
     // Node label
-    const lFs = fitFontSize(g.label, g.w - 36, 26, 18, 800);
-    ctx.font = `800 ${lFs}px 'Plus Jakarta Sans', sans-serif`;
+    const lFs = fitFontSize(g.label, g.w - 36, 26, 18, 800, 'body');
+    ctx.font = fontSpec('body', lFs, 800);
     ctx.fillStyle = th.text;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -7895,7 +7956,7 @@ function drawLayerPeel(props, currentMs, durationMs) {
     }
 
     // CORE badge
-    ctx.font = `800 16px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('mono', 16, 800);
     const bw = 132;
     drawRoundedRect(-bw / 2, -cardH / 2 + 34, bw, 32, 999);
     ctx.fillStyle = 'rgba(217, 56, 41, 0.22)';
@@ -7913,14 +7974,14 @@ function drawLayerPeel(props, currentMs, durationMs) {
     ctx.fill();
     drawIcon(ctx, coreIcon, -22, -72, 44, '#E5A93C', 2.4);
 
-    const fs = fitFontSize(coreLabel, cardW - 110, 48, 28, 800);
-    ctx.font = `800 ${fs}px 'Plus Jakarta Sans', sans-serif`;
+    const fs = fitFontSize(coreLabel, cardW - 110, 48, 28, 800, 'display');
+    ctx.font = fontSpec('display', fs, 800);
     ctx.fillStyle = '#F2EFE9';
     ctx.fillText(coreLabel, 0, 44);
 
     if (coreNote) {
-      const nFs = fitFontSize(coreNote, cardW - 120, 27, 19, 600);
-      ctx.font = `600 ${nFs}px 'Plus Jakarta Sans', sans-serif`;
+      const nFs = fitFontSize(coreNote, cardW - 120, 27, 19, 600, 'body');
+      ctx.font = fontSpec('body', nFs, 600);
       ctx.fillStyle = '#E5A93C';
       ctx.fillText(coreNote, 0, 108);
     }
@@ -7969,7 +8030,7 @@ function drawLayerPeel(props, currentMs, durationMs) {
 
     // Layer pill top-left
     const pillTxt = `LAYER 0${i + 1}`;
-    ctx.font = `800 15px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('mono', 15, 800);
     const pw = 112;
     drawRoundedRect(-cardW / 2 + 32, -cardH / 2 + 30, pw, 30, 999);
     ctx.fillStyle = th.badgeFill;
@@ -7993,16 +8054,16 @@ function drawLayerPeel(props, currentMs, durationMs) {
     ctx.fill();
     drawIcon(ctx, ly.icon, -20, -76, 40, th.accent, 2.3);
 
-    const fs = fitFontSize(ly.label, cardW - 110, 46, 26, 800);
-    ctx.font = `800 ${fs}px 'Plus Jakarta Sans', sans-serif`;
+    const fs = fitFontSize(ly.label, cardW - 110, 46, 26, 800, 'display');
+    ctx.font = fontSpec('display', fs, 800);
     ctx.fillStyle = th.text;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(ly.label, 0, 38);
 
     if (ly.note) {
-      const nFs = fitFontSize(ly.note, cardW - 120, 26, 18, 600);
-      ctx.font = `600 ${nFs}px 'Plus Jakarta Sans', sans-serif`;
+      const nFs = fitFontSize(ly.note, cardW - 120, 26, 18, 600, 'body');
+      ctx.font = fontSpec('body', nFs, 600);
       ctx.fillStyle = th.muted;
       ctx.fillText(ly.note, 0, 102);
     }
@@ -8028,7 +8089,7 @@ function drawLayerPeel(props, currentMs, durationMs) {
     ctx.beginPath();
     ctx.arc(startDotX + d * dotSpacing, dotY, isAct ? 7 : 4.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.font = `800 14px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('mono', 14, 800);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.fillText(lbl, startDotX + d * dotSpacing, dotY + 14);
@@ -8086,8 +8147,8 @@ function drawLoopCycle(props, currentMs, durationMs) {
   if (title) {
     ctx.save();
     ctx.globalAlpha = headIn.alpha;
-    const tFs = fitFontSize(title, 1480, 44, 28, 800);
-    ctx.font = `800 ${tFs}px 'Plus Jakarta Sans', sans-serif`;
+    const tFs = fitFontSize(title, 1480, 44, 28, 800, 'display');
+    ctx.font = fontSpec('display', tFs, 800);
     ctx.fillStyle = th.text;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -8124,8 +8185,8 @@ function drawLoopCycle(props, currentMs, durationMs) {
       });
       rc.draw(cRing);
     }
-    const cFs = fitFontSize(centerLabel, 210, 22, 15, 800);
-    ctx.font = `800 ${cFs}px 'Plus Jakarta Sans', sans-serif`;
+    const cFs = fitFontSize(centerLabel, 210, 22, 15, 800, 'mono');
+    ctx.font = fontSpec('mono', cFs, 800);
     ctx.fillStyle = th.accent;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -8261,8 +8322,8 @@ function drawLoopCycle(props, currentMs, durationMs) {
 
     const lblX = -cardW / 2 + 18 + icBox + 16;
     const lblMaxW = cardW / 2 - lblX - 16;
-    const lFs = fitFontSize(nd.label, lblMaxW, 25, 17, 800);
-    ctx.font = `800 ${lFs}px 'Plus Jakarta Sans', sans-serif`;
+    const lFs = fitFontSize(nd.label, lblMaxW, 25, 17, 800, 'body');
+    ctx.font = fontSpec('body', lFs, 800);
     ctx.fillStyle = th.text;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -8345,7 +8406,7 @@ function drawBeforeAfterWipe(props, currentMs, durationMs) {
 
     // Top status pill
     const pillTxt = localizeLabel(isAfter ? 'AFTER · TRANSFORMATION' : 'BEFORE · BASELINE', props);
-    ctx.font = `800 17px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = fontSpec('mono', 17, 800);
     const pw = ctx.measureText(pillTxt).width + 38;
     const py = stageY + 52;
     drawRoundedRect(WIDTH / 2 - pw / 2, py, pw, 36, 999);
@@ -8368,8 +8429,8 @@ function drawBeforeAfterWipe(props, currentMs, durationMs) {
     drawIcon(ctx, iconName, WIDTH / 2 - 22, my + 21, 44, isAfter ? th.accent : th.muted, 2.4);
 
     // Main world headline
-    const lFs = fitFontSize(lbl, stageW - 180, 64, 34, 900);
-    ctx.font = `900 ${lFs}px 'Plus Jakarta Sans', sans-serif`;
+    const lFs = fitFontSize(lbl, stageW - 180, 64, 34, 900, 'display');
+    ctx.font = fontSpec('display', lFs, 900);
     ctx.fillStyle = isAfter ? th.text : th.isLight ? '#5B5E66' : '#7B808C';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -8377,8 +8438,8 @@ function drawBeforeAfterWipe(props, currentMs, durationMs) {
 
     // Detail subtitle
     if (detail) {
-      const dFs = fitFontSize(detail, stageW - 200, 32, 22, 600);
-      ctx.font = `600 ${dFs}px 'Plus Jakarta Sans', sans-serif`;
+      const dFs = fitFontSize(detail, stageW - 200, 32, 22, 600, 'body');
+      ctx.font = fontSpec('body', dFs, 600);
       ctx.fillStyle = isAfter ? th.accent : th.muted;
       ctx.fillText(detail, WIDTH / 2, my + mSize + 114);
     }
@@ -8413,8 +8474,8 @@ function drawBeforeAfterWipe(props, currentMs, durationMs) {
         ctx.stroke();
 
         drawIcon(ctx, isAfter ? 'check' : 'x', cx + 22, cy + pCardH / 2 - 14, 28, isAfter ? '#2EAD6B' : '#D93829', 2.6);
-        const pFs = fitFontSize(ptText, pCardW - 80, 24, 17, 700);
-        ctx.font = `700 ${pFs}px 'Plus Jakarta Sans', sans-serif`;
+        const pFs = fitFontSize(ptText, pCardW - 80, 24, 17, 700, 'body');
+        ctx.font = fontSpec('body', pFs, 700);
         ctx.fillStyle = isAfter ? th.text : th.muted;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
@@ -8647,11 +8708,11 @@ window.__v33Helpers = {
   formatLocaleNumber,
   formatMetricNumber,
   formatNumbersInText,
-  measureEditorialLine: (line, font = "800 72px 'Plus Jakarta Sans', sans-serif") => {
+  measureEditorialLine: (line, font = fontSpec('body', 72, 800)) => {
     ctx.font = font;
     return measureEditorialLine(ctx, line);
   },
-  findHighlightSpanInLine: (line, target, font = "800 72px 'Plus Jakarta Sans', sans-serif") => {
+  findHighlightSpanInLine: (line, target, font = fontSpec('body', 72, 800)) => {
     ctx.font = font;
     return findHighlightSpanInLine(ctx, line, target);
   },

@@ -30,6 +30,8 @@ const MIME_TYPES = {
   '.js': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -37,6 +39,28 @@ const MIME_TYPES = {
   '.gif': 'image/gif',
   '.webp': 'image/webp',
 };
+
+const REQUIRED_LOCAL_FONTS = [
+  '600 48px "Newsreader"',
+  '700 48px "Newsreader"',
+  'italic 600 48px "Newsreader"',
+  'italic 700 48px "Newsreader"',
+  '400 24px "IBM Plex Sans"',
+  '500 24px "IBM Plex Sans"',
+  '600 24px "IBM Plex Sans"',
+  '700 24px "IBM Plex Sans"',
+  '400 20px "IBM Plex Mono"',
+  '500 20px "IBM Plex Mono"',
+  '600 20px "IBM Plex Mono"',
+];
+
+async function ensureLocalFontsLoaded(page) {
+  await page.evaluate(async (specs) => {
+    const sample = 'AaBbCcDdEeFfGgğĞıİöÖşŞüÜçÇ0123456789.,:;!?$₺%';
+    await Promise.all(specs.map((spec) => document.fonts.load(spec, sample)));
+    await document.fonts.ready;
+  }, REQUIRED_LOCAL_FONTS);
+}
 
 function startGraphicsServer() {
   const server = http.createServer(async (req, res) => {
@@ -98,7 +122,7 @@ function hashSegment(seg, width, height, fps) {
     .createHash('sha256')
     .update(
       JSON.stringify({
-        engineRev: 'v3.3-production',
+        engineRev: 'v3.4-signature-typography',
         template: seg.template,
         props: seg.props,
         transparent: isTransparentSegment(seg),
@@ -313,13 +337,7 @@ export async function renderMotionGraphicClips({
 
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__V2_GRAPHICS_READY__ === true, { timeout: 15000 });
-    await page.evaluate(async () => {
-      try {
-        await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
-      } catch {
-        // Offline fallback font
-      }
-    });
+    await ensureLocalFontsLoaded(page);
 
     for (let idx = 0; idx < pending.length; idx++) {
       const { seg, clipPath, hashPath, sig, transparent } = pending[idx];
@@ -760,13 +778,7 @@ export async function renderStandaloneGraphicClip({
 
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__V2_GRAPHICS_READY__ === true, { timeout: 15000 });
-    await page.evaluate(async () => {
-      try {
-        await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
-      } catch {
-        // Offline fallback
-      }
-    });
+    await ensureLocalFontsLoaded(page);
 
     // Preload any referenced logos
     const logoIds = new Set();
@@ -1221,13 +1233,7 @@ export async function renderBaseTrackVideo({
           });
           await p.goto(pageUrl, { waitUntil: 'domcontentloaded' });
           await p.waitForFunction(() => window.__V2_GRAPHICS_READY__ === true, { timeout: 15000 });
-          await p.evaluate(async () => {
-            try {
-              await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
-            } catch {
-              // Offline fallback
-            }
-          });
+          await ensureLocalFontsLoaded(p);
           if (logoList.length > 0) {
             await p.evaluate((ids) => window.preloadLogos?.(ids), logoList);
           }
