@@ -14,6 +14,7 @@ import {
   resolveBeatTime,
   drawOnDrawable,
   boilSeed,
+  ambientMicroDrift,
 } from './motion-physics.js';
 
 const WIDTH = 1920;
@@ -6470,6 +6471,1348 @@ function drawForkPath(props, currentMs, durationMs) {
   ctx.restore();
 }
 
+// ============================================================================
+// PHASE 4B: 5 SYSTEM & DEPTH DOCUMENTARY TEMPLATES + PROGRESS STRIP
+// (evidence_board, system_map, layer_peel, loop_cycle, before_after_wipe)
+// ============================================================================
+
+function drawProgressStrip(props, tSec, isTransparent, isChroma) {
+  if (isTransparent || isChroma || props?.showProgressStrip !== true) return;
+  const totalDur = Number(props._totalDurationSec);
+  if (!Number.isFinite(totalDur) || totalDur <= 0.1) return;
+  const globalSec = Math.max(0, (Number(props._sceneStartSec) || 0) + tSec);
+  const ratio = clamp01(globalSec / totalDur);
+  const th = getThemePalette(props);
+  const padX = 28;
+  const barW = WIDTH - padX * 2;
+  const barH = 4;
+  const barY = HEIGHT - 10;
+
+  ctx.save();
+  drawRoundedRect(padX, barY, barW, barH, 2);
+  ctx.fillStyle = th.isLight ? 'rgba(20, 21, 24, 0.14)' : 'rgba(242, 239, 233, 0.14)';
+  ctx.fill();
+
+  const fillW = Math.max(6, barW * ratio);
+  drawRoundedRect(padX, barY, fillW, barH, 2);
+  ctx.fillStyle = th.accent;
+  ctx.fill();
+
+  if (rc && fillW > 18) {
+    const stripLine = rc.generator.line(padX, barY + barH / 2, padX + fillW, barY + barH / 2, {
+      stroke: th.accent,
+      strokeWidth: 2.2,
+      roughness: 0.65,
+      seed: 777,
+    });
+    rc.draw(stripLine);
+  }
+
+  ctx.fillStyle = th.accent;
+  ctx.beginPath();
+  ctx.arc(padX + fillW, barY + barH / 2, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawEvidenceBoard(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
+  const tSec = currentMs / 1000;
+  const durSec = Math.max(0.4, durationMs / 1000);
+  const isTransparent = Boolean(props.transparent || props.backgroundMode === 'capcut_overlay');
+
+  const kicker = cleanDisplayText(props.kicker || '');
+  const title = cleanDisplayText(clipTextAtWord(props.title || '', 54));
+  const rawNodes =
+    Array.isArray(props.nodes) && props.nodes.length >= 3
+      ? props.nodes.slice(0, 6)
+      : [
+          { id: 'n1', label: 'Primary Clue', note: 'Timestamped log', icon: 'file_text', unknown: false },
+          { id: 'n2', label: 'Hidden Link', note: 'Shared account', icon: 'search', unknown: false },
+          { id: 'n3', label: 'Missing Piece', note: 'Unverified source', icon: 'alert', unknown: true },
+        ];
+  const nodes = rawNodes.map((nd, idx) => ({
+    id: String(nd?.id || `n${idx + 1}`).trim(),
+    label: cleanDisplayText(clipTextAtWord(nd?.label || `Clue ${idx + 1}`, 34)),
+    note: cleanDisplayText(clipTextAtWord(nd?.note || '', 40)),
+    icon: sanitizeIconName(nd?.icon || (nd?.unknown ? 'search' : 'file_text'), 'file_text'),
+    unknown: Boolean(nd?.unknown),
+    at: nd?.at || '',
+  }));
+  const nodeMap = new Map();
+
+  const rawLinks = Array.isArray(props.links) && props.links.length > 0 ? props.links.slice(0, 6) : [];
+  const validLinks = [];
+  for (let i = 0; i < rawLinks.length; i++) {
+    const lk = rawLinks[i];
+    const fromId = String(lk?.from || '').trim();
+    const toId = String(lk?.to || '').trim();
+    const hasFrom = nodes.some((n) => n.id === fromId);
+    const hasTo = nodes.some((n) => n.id === toId);
+    if (hasFrom && hasTo && fromId !== toId) {
+      validLinks.push({
+        from: fromId,
+        to: toId,
+        label: cleanDisplayText(clipTextAtWord(lk?.label || '', 24)),
+        at: lk?.at || '',
+      });
+    }
+  }
+  if (validLinks.length === 0) {
+    for (let i = 0; i < nodes.length - 1; i++) {
+      validLinks.push({ from: nodes[i].id, to: nodes[i + 1].id, label: '', at: '' });
+    }
+  }
+
+  const headIn = enterBlock(tSec, 0.02, 0.36, 18);
+
+  ctx.save();
+  if (isTransparent) {
+    ctx.save();
+    ctx.globalAlpha = headIn.alpha * 0.92;
+    drawRoundedRect(92, 66, WIDTH - 184, HEIGHT - 132, 26);
+    ctx.fillStyle = th.isLight ? 'rgba(246, 243, 237, 0.94)' : 'rgba(18, 19, 22, 0.92)';
+    ctx.fill();
+    ctx.strokeStyle = th.cardBorder;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (kicker) {
+    drawEditorialKicker(kicker, th, headIn.alpha, 96, 'search');
+  }
+  if (title) {
+    ctx.save();
+    ctx.globalAlpha = headIn.alpha;
+    const tFs = fitFontSize(title, 1480, 44, 28, 800);
+    ctx.font = `800 ${tFs}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillStyle = th.text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, WIDTH / 2, (kicker ? 166 : 128) + headIn.y * 0.4);
+    ctx.restore();
+  }
+
+  // Deterministic non-overlapping corkboard slots for 3-6 cards
+  const n = nodes.length;
+  const topOffset = title || kicker ? 225 : 165;
+  const boardH = 940 - topOffset;
+  const cardW = n <= 3 ? 440 : n === 4 ? 450 : 395;
+  const cardH = n <= 4 ? 210 : 196;
+
+  const SLOTS = {
+    3: [
+      [440, topOffset + boardH * 0.25],
+      [1480, topOffset + boardH * 0.25],
+      [960, topOffset + boardH * 0.77],
+    ],
+    4: [
+      [485, topOffset + boardH * 0.24],
+      [1435, topOffset + boardH * 0.28],
+      [515, topOffset + boardH * 0.78],
+      [1405, topOffset + boardH * 0.75],
+    ],
+    5: [
+      [395, topOffset + boardH * 0.24],
+      [960, topOffset + boardH * 0.21],
+      [1525, topOffset + boardH * 0.26],
+      [630, topOffset + boardH * 0.77],
+      [1290, topOffset + boardH * 0.77],
+    ],
+    6: [
+      [395, topOffset + boardH * 0.24],
+      [960, topOffset + boardH * 0.21],
+      [1525, topOffset + boardH * 0.25],
+      [395, topOffset + boardH * 0.77],
+      [960, topOffset + boardH * 0.79],
+      [1525, topOffset + boardH * 0.76],
+    ],
+  };
+
+  const slotList = SLOTS[n] || SLOTS[4];
+  const nodeBeats = nodes.map((nd, idx) =>
+    resolveBeatTime(props, nd.at, 0.06 + idx * (0.38 / Math.max(3, n)), durSec)
+  );
+
+  // Compute node geometries
+  nodes.forEach((nd, idx) => {
+    const [cx, cy] = slotList[idx];
+    const tiltDeg = ((((_activeSceneSeed + idx * 31) % 9) - 4) * 0.9); // deterministic ±3.6 deg
+    const pinX = cx;
+    const pinY = cy - cardH / 2 + 16;
+    nodeMap.set(nd.id, { ...nd, idx, cx, cy, w: cardW, h: cardH, tiltRad: (tiltDeg * Math.PI) / 180, pinX, pinY, beatT: nodeBeats[idx] });
+  });
+
+  // Draw pinned cards first
+  const unknownArriveSec = new Map();
+  nodes.forEach((nd) => {
+    const g = nodeMap.get(nd.id);
+    const pop = popEmphasis(tSec, g.beatT, 0.36, 1.4);
+    if (pop.alpha <= 0.01) return;
+
+    ctx.save();
+    ctx.globalAlpha = pop.alpha;
+    ctx.translate(g.cx, g.cy);
+    ctx.rotate(g.tiltRad);
+    ctx.scale(pop.scale, pop.scale);
+
+    applyCardShadow(th);
+    drawRoundedRect(-g.w / 2, -g.h / 2, g.w, g.h, 14);
+    ctx.fillStyle = th.isLight ? '#FCFBF7' : '#1B1E25';
+    ctx.fill();
+    clearShadow();
+
+    // Subtle hachure corner strip + Rough.js border (dashed if unknown)
+    if (rc) {
+      if (g.unknown) {
+        ctx.save();
+        ctx.setLineDash([10, 8]);
+        ctx.strokeStyle = '#D93829';
+        ctx.lineWidth = 3;
+        drawRoundedRect(-g.w / 2 + 3, -g.h / 2 + 3, g.w - 6, g.h - 6, 12);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      } else {
+        const frameD = rc.generator.rectangle(-g.w / 2 + 2, -g.h / 2 + 2, g.w - 4, g.h - 4, {
+          stroke: th.isLight ? 'rgba(20,21,24,0.28)' : 'rgba(242,239,233,0.22)',
+          strokeWidth: 2,
+          roughness: 1.05,
+          seed: _activeSceneSeed + 1401 + g.idx * 17,
+        });
+        rc.draw(frameD);
+      }
+      const cornerHat = rc.generator.rectangle(-g.w / 2 + 12, -g.h / 2 + 12, 46, 10, {
+        fill: g.unknown ? 'rgba(217, 56, 41, 0.35)' : 'rgba(229, 169, 60, 0.32)',
+        fillStyle: 'hachure',
+        hachureGap: 5,
+        stroke: 'none',
+        seed: _activeSceneSeed + 1451 + g.idx,
+      });
+      rc.draw(cornerHat);
+    }
+
+    // Icon or "?" badge
+    const icBoxSize = 54;
+    const icX = -g.w / 2 + 24;
+    const icY = -12;
+    drawRoundedRect(icX, icY - icBoxSize / 2, icBoxSize, icBoxSize, 13);
+    ctx.fillStyle = g.unknown ? 'rgba(217, 56, 41, 0.16)' : 'rgba(229, 169, 60, 0.14)';
+    ctx.fill();
+    if (g.unknown) {
+      ctx.fillStyle = '#D93829';
+      ctx.font = `900 32px 'Plus Jakarta Sans', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', icX + icBoxSize / 2, icY + 2);
+    } else {
+      drawIcon(ctx, g.icon, icX + 12, icY - 15, 30, th.accent, 2.2);
+    }
+
+    // Label + note
+    const txtX = icX + icBoxSize + 18;
+    const txtMaxW = g.w / 2 - txtX - 20;
+    const lblFs = fitFontSize(g.label, txtMaxW, 27, 19, 800);
+    ctx.font = `800 ${lblFs}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillStyle = th.text;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const lblLines = wrapTextLines(g.label, txtMaxW).slice(0, 2);
+    const lblStartY = g.note ? -18 - ((lblLines.length - 1) * (lblFs * 1.15)) / 2 : -4 - ((lblLines.length - 1) * (lblFs * 1.15)) / 2;
+    lblLines.forEach((ln, li) => {
+      ctx.fillText(ln, txtX, lblStartY + li * (lblFs * 1.18));
+    });
+
+    if (g.note) {
+      const nFs = fitFontSize(g.note, g.w - 48, 20, 15, 600);
+      ctx.font = `600 ${nFs}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillStyle = g.unknown ? '#D93829' : th.muted;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(g.note, -g.w / 2 + 24, g.h / 2 - 32);
+    }
+
+    // Red pushpin at top-center
+    ctx.fillStyle = '#D93829';
+    ctx.beginPath();
+    ctx.arc(0, -g.h / 2 + 16, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath();
+    ctx.arc(-3, -g.h / 2 + 13, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  });
+
+  // Draw drooping red Rough.js detective strings between pushpins
+  validLinks.forEach((lk, li) => {
+    const a = nodeMap.get(lk.from);
+    const b = nodeMap.get(lk.to);
+    if (!a || !b) return;
+    const minNodeReady = Math.max(a.beatT, b.beatT) + 0.14;
+    const linkBeat = Math.max(
+      minNodeReady,
+      resolveBeatTime(props, lk.at, 0.34 + li * (0.36 / Math.max(1, validLinks.length)), durSec)
+    );
+    const lp = drawStroke(tSec, linkBeat, 0.42);
+    if (b.unknown) {
+      const prev = unknownArriveSec.get(b.id) ?? Infinity;
+      unknownArriveSec.set(b.id, Math.min(prev, linkBeat + 0.34));
+    }
+    if (a.unknown) {
+      const prev = unknownArriveSec.get(a.id) ?? Infinity;
+      unknownArriveSec.set(a.id, Math.min(prev, linkBeat + 0.34));
+    }
+    if (lp <= 0.01) return;
+
+    const midX = (a.pinX + b.pinX) / 2;
+    const sag = Math.min(54, Math.max(22, Math.hypot(b.pinX - a.pinX, b.pinY - a.pinY) * 0.09));
+    const midY = (a.pinY + b.pinY) / 2 + sag;
+
+    if (rc) {
+      const strD = rc.generator.curve(
+        [
+          [a.pinX, a.pinY],
+          [midX, midY],
+          [b.pinX, b.pinY],
+        ],
+        {
+          stroke: '#D93829',
+          strokeWidth: 3.4,
+          roughness: 1.1,
+          seed: _activeSceneSeed + 1501 + li * 13,
+        }
+      );
+      drawOnDrawable(ctx, rc, strD, lp, { stroke: '#D93829', strokeWidth: 3.4 });
+    }
+
+    if (lk.label && lp > 0.65) {
+      const lAlpha = clamp01((lp - 0.65) / 0.35);
+      ctx.save();
+      ctx.globalAlpha = lAlpha;
+      ctx.font = `700 17px 'Plus Jakarta Sans', sans-serif`;
+      const lw = ctx.measureText(lk.label).width + 24;
+      drawRoundedRect(midX - lw / 2, midY - 15, lw, 30, 999);
+      ctx.fillStyle = th.isLight ? '#181A1F' : '#252934';
+      ctx.fill();
+      ctx.strokeStyle = '#D93829';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = '#F2EFE9';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(lk.label, midX, midY + 1);
+      ctx.restore();
+    }
+  });
+
+  // Unknown node 8 FPS boilSeed red Rough.js ellipse highlight once a string lands on it
+  nodes.forEach((nd) => {
+    if (!nd.unknown) return;
+    const g = nodeMap.get(nd.id);
+    const trig = unknownArriveSec.get(nd.id) ?? durSec * 0.62;
+    const ep = drawStroke(tSec, trig, 0.40);
+    if (rc && ep > 0.01) {
+      const ell = rc.generator.ellipse(g.cx, g.cy, g.w + 46, g.h + 44, {
+        stroke: '#D93829',
+        strokeWidth: 4.2,
+        roughness: 1.55,
+        seed: boilSeed(_activeSceneSeed + 1621 + g.idx * 17, tSec, 8),
+      });
+      drawOnDrawable(ctx, rc, ell, ep, { stroke: '#D93829', strokeWidth: 4.2 });
+    }
+  });
+
+  ctx.restore();
+}
+
+function drawSystemMap(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
+  const tSec = currentMs / 1000;
+  const durSec = Math.max(0.4, durationMs / 1000);
+  const isTransparent = Boolean(props.transparent || props.backgroundMode === 'capcut_overlay');
+
+  const kicker = cleanDisplayText(props.kicker || '');
+  const title = cleanDisplayText(clipTextAtWord(props.title || '', 54));
+  const rawNodes =
+    Array.isArray(props.nodes) && props.nodes.length >= 3
+      ? props.nodes.slice(0, 6)
+      : [
+          { id: 'client', label: 'Browser UI', role: 'client', icon: 'globe' },
+          { id: 'api', label: 'Express API', role: 'service', icon: 'cpu' },
+          { id: 'db', label: 'Project Store', role: 'data', icon: 'database' },
+        ];
+  const ROLE_ORDER = { client: 0, service: 1, data: 2, external: 3 };
+  const ROLE_META = {
+    client: { color: '#58A6FF', tag: 'CLIENT', defaultIcon: 'globe' },
+    service: { color: '#E5A93C', tag: 'SERVICE', defaultIcon: 'cpu' },
+    data: { color: '#2EAD6B', tag: 'DATA', defaultIcon: 'database' },
+    external: { color: '#C084FC', tag: 'EXTERNAL', defaultIcon: 'zap' },
+  };
+
+  const nodes = rawNodes.map((nd, idx) => {
+    const rk = ROLE_META[String(nd?.role || '').toLowerCase()] ? String(nd.role).toLowerCase() : 'service';
+    return {
+      id: String(nd?.id || `sys_${idx + 1}`).trim(),
+      label: cleanDisplayText(clipTextAtWord(nd?.label || `Node ${idx + 1}`, 30)),
+      role: rk,
+      icon: sanitizeIconName(nd?.icon || ROLE_META[rk].defaultIcon, ROLE_META[rk].defaultIcon),
+      origIdx: idx,
+    };
+  });
+
+  const failureId = String(props.failureId || '').trim();
+  const rawFlows = Array.isArray(props.flows) ? props.flows.slice(0, 6) : [];
+  const validFlows = [];
+  for (const fl of rawFlows) {
+    const fId = String(fl?.from || '').trim();
+    const tId = String(fl?.to || '').trim();
+    if (nodes.some((n) => n.id === fId) && nodes.some((n) => n.id === tId) && fId !== tId) {
+      validFlows.push({
+        from: fId,
+        to: tId,
+        label: cleanDisplayText(clipTextAtWord(fl?.label || '', 22)),
+        at: fl?.at || '',
+      });
+    }
+  }
+  if (validFlows.length === 0) {
+    for (let i = 0; i < nodes.length - 1; i++) {
+      validFlows.push({ from: nodes[i].id, to: nodes[i + 1].id, label: '', at: '' });
+    }
+  }
+
+  const headIn = enterBlock(tSec, 0.02, 0.36, 18);
+  ctx.save();
+
+  if (isTransparent) {
+    ctx.save();
+    ctx.globalAlpha = headIn.alpha * 0.92;
+    drawRoundedRect(92, 66, WIDTH - 184, HEIGHT - 132, 26);
+    ctx.fillStyle = th.isLight ? 'rgba(246, 243, 237, 0.94)' : 'rgba(18, 19, 22, 0.92)';
+    ctx.fill();
+    ctx.strokeStyle = th.cardBorder;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (kicker) drawEditorialKicker(kicker, th, headIn.alpha, 96, 'layers');
+  if (title) {
+    ctx.save();
+    ctx.globalAlpha = headIn.alpha;
+    const tFs = fitFontSize(title, 1480, 44, 28, 800);
+    ctx.font = `800 ${tFs}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillStyle = th.text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, WIDTH / 2, (kicker ? 166 : 128) + headIn.y * 0.4);
+    ctx.restore();
+  }
+
+  // Deterministic layered grid (1 row for 3-4 nodes; 2 clean rows for 5-6 nodes, ordered left-to-right by role)
+  const ordered = [...nodes].sort((a, b) => (ROLE_ORDER[a.role] - ROLE_ORDER[b.role]) || (a.origIdx - b.origIdx));
+  const n = ordered.length;
+  const topY = title || kicker ? 250 : 195;
+  const gridH = 910 - topY;
+  const twoRows = n >= 5;
+  const boxW = n === 3 ? 340 : n === 4 ? 295 : 320;
+  const boxH = twoRows ? 182 : 210;
+
+  const geomMap = new Map();
+  if (!twoRows) {
+    const gap = Math.min(140, Math.floor((WIDTH - 240 - n * boxW) / Math.max(1, n - 1)));
+    const totalW = n * boxW + (n - 1) * gap;
+    const startX = (WIDTH - totalW) / 2;
+    const cy = topY + gridH * 0.48;
+    ordered.forEach((nd, i) => {
+      geomMap.set(nd.id, { ...nd, cx: startX + i * (boxW + gap) + boxW / 2, cy, w: boxW, h: boxH, idx: i });
+    });
+  } else {
+    const topCount = Math.ceil(n / 2);
+    const botCount = n - topCount;
+    const rows = [
+      { list: ordered.slice(0, topCount), cy: topY + gridH * 0.26 },
+      { list: ordered.slice(topCount), cy: topY + gridH * 0.76 },
+    ];
+    rows.forEach((row, rIdx) => {
+      const cnt = row.list.length;
+      const gap = Math.min(180, Math.floor((WIDTH - 280 - cnt * boxW) / Math.max(1, cnt - 1)));
+      const totalW = cnt * boxW + (cnt - 1) * gap;
+      const startX = (WIDTH - totalW) / 2;
+      row.list.forEach((nd, ci) => {
+        geomMap.set(nd.id, {
+          ...nd,
+          cx: startX + ci * (boxW + gap) + boxW / 2,
+          cy: row.cy,
+          w: boxW,
+          h: boxH,
+          idx: rIdx * 3 + ci,
+        });
+      });
+    });
+  }
+
+  // Draw flow connectors + animated amber data packets FIRST (behind boxes so borders stay super clean)
+  validFlows.forEach((fl, fi) => {
+    const a = geomMap.get(fl.from);
+    const b = geomMap.get(fl.to);
+    if (!a || !b) return;
+    const flBeat = resolveBeatTime(props, fl.at, 0.18 + fi * (0.38 / Math.max(1, validFlows.length)), durSec);
+    const fp = drawStroke(tSec, flBeat, 0.40);
+    if (fp <= 0.01) return;
+
+    // Anchor on facing edges
+    const dx = b.cx - a.cx;
+    const dy = b.cy - a.cy;
+    const sameRow = Math.abs(dy) < 60;
+    const isSkipArc = sameRow && Math.abs(b.idx - a.idx) > 1;
+    const p0x = isSkipArc ? a.cx : sameRow ? a.cx + Math.sign(dx) * (a.w / 2 + 6) : a.cx;
+    const p0y = isSkipArc ? a.cy - a.h / 2 - 8 : sameRow ? a.cy : a.cy + Math.sign(dy) * (a.h / 2 + 6);
+    const p2x = isSkipArc ? b.cx : sameRow ? b.cx - Math.sign(dx) * (b.w / 2 + 12) : b.cx;
+    const p2y = isSkipArc ? b.cy - b.h / 2 - 12 : sameRow ? b.cy : b.cy - Math.sign(dy) * (b.h / 2 + 12);
+
+    const curveLift = isSkipArc ? -165 : sameRow ? (fi % 2 === 0 ? -34 : 34) : dx >= 0 ? -24 : 24;
+    const p1x = (p0x + p2x) / 2;
+    const p1y = (p0y + p2y) / 2 + curveLift;
+
+    const isFailEdge = failureId && (fl.to === failureId || fl.from === failureId) && tSec >= durSec * 0.50;
+    const edgeColor = isFailEdge ? '#D93829' : th.accent;
+
+    if (rc) {
+      const cD = rc.generator.curve(
+        [
+          [p0x, p0y],
+          [p1x, p1y],
+          [p2x, p2y],
+        ],
+        {
+          stroke: edgeColor,
+          strokeWidth: 3.2,
+          roughness: 1.0,
+          seed: _activeSceneSeed + 1701 + fi * 11,
+        }
+      );
+      drawOnDrawable(ctx, rc, cD, fp, { stroke: edgeColor, strokeWidth: 3.2 });
+    }
+
+    // Arrowhead at p2
+    if (fp > 0.78) {
+      const ang = Math.atan2(p2y - p1y, p2x - p1x);
+      const aAlpha = clamp01((fp - 0.78) / 0.22);
+      ctx.save();
+      ctx.globalAlpha = aAlpha;
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p2x - Math.cos(ang - 0.45) * 15, p2y - Math.sin(ang - 0.45) * 15);
+      ctx.lineTo(p2x, p2y);
+      ctx.lineTo(p2x - Math.cos(ang + 0.45) * 15, p2y - Math.sin(ang + 0.45) * 15);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Deterministic animated amber data packet gliding along quadratic Bezier once arrow is drawn
+    if (fp >= 0.85) {
+      const u = ((tSec - flBeat) * 0.78 + fi * 0.31) % 1;
+      for (let tr = 2; tr >= 0; tr--) {
+        const tu = Math.max(0, u - tr * 0.045);
+        const inv = 1 - tu;
+        const px = inv * inv * p0x + 2 * inv * tu * p1x + tu * tu * p2x;
+        const py = inv * inv * p0y + 2 * inv * tu * p1y + tu * tu * p2y;
+        ctx.save();
+        ctx.globalAlpha = tr === 0 ? 1 : tr === 1 ? 0.55 : 0.25;
+        ctx.fillStyle = edgeColor;
+        ctx.beginPath();
+        ctx.arc(px, py, tr === 0 ? 7.5 : tr === 1 ? 5.2 : 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Flow label pill
+    if (fl.label && fp > 0.55) {
+      const lx = 0.25 * p0x + 0.5 * p1x + 0.25 * p2x;
+      const ly = 0.25 * p0y + 0.5 * p1y + 0.25 * p2y;
+      ctx.save();
+      ctx.globalAlpha = clamp01((fp - 0.55) / 0.35);
+      ctx.font = `700 16px 'Plus Jakarta Sans', sans-serif`;
+      const lw = ctx.measureText(fl.label).width + 22;
+      drawRoundedRect(lx - lw / 2, ly - 14, lw, 28, 999);
+      ctx.fillStyle = th.isLight ? '#181A1F' : '#222630';
+      ctx.fill();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = '#F2EFE9';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fl.label, lx, ly + 1);
+      ctx.restore();
+    }
+  });
+
+  // Draw system architecture node boxes
+  const failTriggerSec = durSec * 0.48;
+  ordered.forEach((nd) => {
+    const g = geomMap.get(nd.id);
+    const rm = ROLE_META[nd.role] || ROLE_META.service;
+    const st = staggerProgress(tSec, g.idx, 0.04, 0.08, 0.34, 22);
+    if (st.alpha <= 0.01) return;
+
+    const isFailing = failureId && nd.id === failureId && tSec >= failTriggerSec;
+    const fShake = isFailing ? computeMicroShake(tSec, failTriggerSec, 0.45, 3.0) : { dx: 0, dy: 0 };
+    const borderCol = isFailing ? '#D93829' : rm.color;
+
+    ctx.save();
+    ctx.globalAlpha = st.alpha;
+    ctx.translate(g.cx + fShake.dx, g.cy + st.y + fShake.dy);
+
+    applyCardShadow(th);
+    drawRoundedRect(-g.w / 2, -g.h / 2, g.w, g.h, 16);
+    ctx.fillStyle = th.cardFill;
+    ctx.fill();
+    clearShadow();
+
+    if (rc) {
+      const boxD = rc.generator.rectangle(-g.w / 2 + 2, -g.h / 2 + 2, g.w - 4, g.h - 4, {
+        stroke: borderCol,
+        strokeWidth: isFailing ? 4 : 2.4,
+        roughness: 1.0,
+        seed: isFailing ? boilSeed(_activeSceneSeed + 1801 + g.idx, tSec, 8) : _activeSceneSeed + 1801 + g.idx * 13,
+      });
+      rc.draw(boxD);
+    }
+
+    // Role badge pill top-right
+    const tagTxt = isFailing ? 'FAILURE' : rm.tag;
+    ctx.font = `800 13px 'Plus Jakarta Sans', sans-serif`;
+    const tw = ctx.measureText(tagTxt).width + 20;
+    drawRoundedRect(g.w / 2 - 14 - tw, -g.h / 2 + 14, tw, 24, 999);
+    ctx.fillStyle = isFailing ? 'rgba(217, 56, 41, 0.22)' : 'rgba(242, 239, 233, 0.09)';
+    ctx.fill();
+    ctx.fillStyle = borderCol;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tagTxt, g.w / 2 - 14 - tw / 2, -g.h / 2 + 26);
+
+    // Lucide icon medallion
+    const mSize = 58;
+    drawRoundedRect(-mSize / 2, -g.h / 2 + 28, mSize, mSize, 15);
+    ctx.fillStyle = isFailing ? 'rgba(217, 56, 41, 0.18)' : 'rgba(229, 169, 60, 0.12)';
+    ctx.fill();
+    drawIcon(ctx, isFailing ? 'alert' : g.icon, -17, -g.h / 2 + 40, 34, borderCol, 2.3);
+
+    // Node label
+    const lFs = fitFontSize(g.label, g.w - 36, 26, 18, 800);
+    ctx.font = `800 ${lFs}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillStyle = th.text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const lLines = wrapTextLines(g.label, g.w - 36).slice(0, 2);
+    const lStartY = g.h / 2 - 44 - ((lLines.length - 1) * (lFs * 1.15)) / 2;
+    lLines.forEach((ln, li) => {
+      ctx.fillText(ln, 0, lStartY + li * (lFs * 1.18));
+    });
+
+    // 6 Rough.js fault burst lines around failure node
+    if (isFailing && rc) {
+      const burstP = drawStroke(tSec, failTriggerSec, 0.34);
+      if (burstP > 0.01) {
+        const rx = g.w / 2 + 16;
+        const ry = g.h / 2 + 16;
+        for (let k = 0; k < 6; k++) {
+          const ang = (k / 6) * Math.PI * 2 + 0.3;
+          const x1 = Math.cos(ang) * rx;
+          const y1 = Math.sin(ang) * ry;
+          const x2 = Math.cos(ang) * (rx + 28);
+          const y2 = Math.sin(ang) * (ry + 28);
+          const ray = rc.generator.line(x1, y1, x2, y2, {
+            stroke: '#D93829',
+            strokeWidth: 3.4,
+            roughness: 1.2,
+            seed: boilSeed(_activeSceneSeed + 1901 + k * 7, tSec, 8),
+          });
+          drawOnDrawable(ctx, rc, ray, burstP, { stroke: '#D93829', strokeWidth: 3.4 });
+        }
+      }
+    }
+
+    ctx.restore();
+  });
+
+  ctx.restore();
+}
+
+function drawLayerPeel(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
+  const tSec = currentMs / 1000;
+  const durSec = Math.max(0.4, durationMs / 1000);
+
+  const kicker = cleanDisplayText(props.kicker || 'BENEATH THE SURFACE');
+  const rawLayers =
+    Array.isArray(props.layers) && props.layers.length >= 2
+      ? props.layers.slice(0, 3)
+      : [
+          { label: 'Marketing Surface', note: 'Polished pitch deck', icon: 'sparkles' },
+          { label: 'Hidden Bottleneck', note: 'Manual work behind the scenes', icon: 'layers' },
+        ];
+  const core = props.core && typeof props.core === 'object'
+    ? props.core
+    : { label: 'The Real Mechanism', note: 'Simple deterministic core', icon: 'cpu' };
+
+  const layers = rawLayers.map((ly, i) => ({
+    label: cleanDisplayText(clipTextAtWord(ly?.label || `Layer ${i + 1}`, 42)),
+    note: cleanDisplayText(clipTextAtWord(ly?.note || '', 58)),
+    icon: sanitizeIconName(ly?.icon || 'layers', 'layers'),
+    at: ly?.at || '',
+  }));
+
+  const peelBeats = layers.map((ly, i) =>
+    resolveBeatTime(props, ly.at, 0.22 + i * (0.48 / Math.max(2, layers.length)), durSec)
+  );
+
+  // Cumulative zoom (1.0 -> 1.07 -> 1.14) as upper layers peel away
+  let peelZoom = 1.0;
+  const stepZoom = 0.14 / Math.max(1, layers.length);
+  for (let i = 0; i < layers.length; i++) {
+    const zp = resolveEase('power2.inOut')(clamp01((tSec - peelBeats[i]) / 0.50));
+    peelZoom += zp * stepZoom;
+  }
+
+  const headIn = enterBlock(tSec, 0.02, 0.36, 18);
+  const cardW = 940;
+  const cardH = 440;
+  const centerX = WIDTH / 2;
+  const centerY = 560;
+
+  ctx.save();
+  if (kicker) {
+    drawEditorialKicker(kicker, th, headIn.alpha, 100, 'layers');
+  }
+
+  // Apply gentle zoom into the core as layers peel
+  ctx.save();
+  ctx.translate(centerX, centerY);
+  ctx.scale(peelZoom, peelZoom);
+  ctx.translate(-centerX, -centerY);
+
+  const lastPeelEnd = (peelBeats[peelBeats.length - 1] || durSec * 0.65) + 0.38;
+  const coreRevealed = tSec >= lastPeelEnd - 0.15;
+  const corePulse = coreRevealed ? 1.0 + 0.022 * Math.sin((tSec - lastPeelEnd) * 4.5) : 1.0;
+
+  // 1) Draw CORE card at bottom of stack
+  {
+    const coreLabel = cleanDisplayText(clipTextAtWord(core.label || 'THE REAL CORE', 44));
+    const coreNote = cleanDisplayText(clipTextAtWord(core.note || '', 62));
+    const coreIcon = sanitizeIconName(core.icon || 'cpu', 'cpu');
+    const cOff = layers.length * 16;
+
+    ctx.save();
+    ctx.globalAlpha = headIn.alpha;
+    ctx.translate(centerX + cOff * 0.5, centerY + cOff * 0.5);
+    ctx.scale(corePulse, corePulse);
+
+    applyCardShadow(th);
+    drawRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 22);
+    ctx.fillStyle = th.isLight ? '#181A1F' : '#1E1A1A';
+    ctx.fill();
+    clearShadow();
+
+    if (rc) {
+      const cBorder = rc.generator.rectangle(-cardW / 2 + 4, -cardH / 2 + 4, cardW - 8, cardH - 8, {
+        stroke: '#D93829',
+        strokeWidth: 4.2,
+        roughness: 1.25,
+        seed: coreRevealed ? boilSeed(_activeSceneSeed + 2001, tSec, 8) : _activeSceneSeed + 2001,
+      });
+      rc.draw(cBorder);
+    }
+
+    // CORE badge
+    ctx.font = `800 16px 'Plus Jakarta Sans', sans-serif`;
+    const bw = 132;
+    drawRoundedRect(-bw / 2, -cardH / 2 + 34, bw, 32, 999);
+    ctx.fillStyle = 'rgba(217, 56, 41, 0.22)';
+    ctx.fill();
+    ctx.strokeStyle = '#D93829';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = '#F05545';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('THE CORE', 0, -cardH / 2 + 51);
+
+    drawRoundedRect(-40, -90, 80, 80, 20);
+    ctx.fillStyle = 'rgba(229, 169, 60, 0.16)';
+    ctx.fill();
+    drawIcon(ctx, coreIcon, -22, -72, 44, '#E5A93C', 2.4);
+
+    const fs = fitFontSize(coreLabel, cardW - 110, 48, 28, 800);
+    ctx.font = `800 ${fs}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillStyle = '#F2EFE9';
+    ctx.fillText(coreLabel, 0, 44);
+
+    if (coreNote) {
+      const nFs = fitFontSize(coreNote, cardW - 120, 27, 19, 600);
+      ctx.font = `600 ${nFs}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillStyle = '#E5A93C';
+      ctx.fillText(coreNote, 0, 108);
+    }
+    ctx.restore();
+  }
+
+  // 2) Draw upper layers from deepest (layers.length - 1) up to surface (0) so surface renders on top!
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const ly = layers[i];
+    const peelT = peelBeats[i];
+    const rawPeel = clamp01((tSec - peelT) / 0.56);
+    if (rawPeel >= 0.995) continue;
+
+    const pEase = resolveEase('power3.in')(rawPeel);
+    const depthFromCore = layers.length - i;
+    const baseOffX = -depthFromCore * 18;
+    const baseOffY = -depthFromCore * 16;
+
+    const tx = centerX + baseOffX + lerp(0, 680, pEase);
+    const ty = centerY + baseOffY + lerp(0, -390, pEase);
+    const rot = lerp(0, (18 * Math.PI) / 180, pEase);
+    const skewX = lerp(0, -0.22, pEase);
+    const alpha = headIn.alpha * (1 - clamp01((rawPeel - 0.35) / 0.65));
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(tx, ty);
+    ctx.rotate(rot);
+    ctx.transform(1, 0, skewX, 1, 0, 0);
+
+    applyCardShadow(th);
+    drawRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 22);
+    ctx.fillStyle = i === 0 ? (th.isLight ? '#FFFFFF' : '#222630') : (th.isLight ? '#F2EFE9' : '#1B1E26');
+    ctx.fill();
+    clearShadow();
+
+    if (rc) {
+      const lBorder = rc.generator.rectangle(-cardW / 2 + 3, -cardH / 2 + 3, cardW - 6, cardH - 6, {
+        stroke: i === 0 ? th.accent : th.cardBorder,
+        strokeWidth: 2.6,
+        roughness: 1.05,
+        seed: _activeSceneSeed + 2051 + i * 19,
+      });
+      rc.draw(lBorder);
+    }
+
+    // Layer pill top-left
+    const pillTxt = `LAYER 0${i + 1}`;
+    ctx.font = `800 15px 'Plus Jakarta Sans', sans-serif`;
+    const pw = 112;
+    drawRoundedRect(-cardW / 2 + 32, -cardH / 2 + 30, pw, 30, 999);
+    ctx.fillStyle = th.badgeFill;
+    ctx.fill();
+    ctx.fillStyle = th.accent;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pillTxt, -cardW / 2 + 32 + pw / 2, -cardH / 2 + 46);
+
+    // Subtle folded peel-tab corner hint top-right
+    ctx.fillStyle = 'rgba(229, 169, 60, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(cardW / 2 - 54, -cardH / 2);
+    ctx.lineTo(cardW / 2, -cardH / 2 + 54);
+    ctx.lineTo(cardW / 2 - 54, -cardH / 2 + 54);
+    ctx.closePath();
+    ctx.fill();
+
+    drawRoundedRect(-38, -94, 76, 76, 19);
+    ctx.fillStyle = 'rgba(229, 169, 60, 0.14)';
+    ctx.fill();
+    drawIcon(ctx, ly.icon, -20, -76, 40, th.accent, 2.3);
+
+    const fs = fitFontSize(ly.label, cardW - 110, 46, 26, 800);
+    ctx.font = `800 ${fs}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillStyle = th.text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ly.label, 0, 38);
+
+    if (ly.note) {
+      const nFs = fitFontSize(ly.note, cardW - 120, 26, 18, 600);
+      ctx.font = `600 ${nFs}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillStyle = th.muted;
+      ctx.fillText(ly.note, 0, 102);
+    }
+
+    ctx.restore();
+  }
+
+  ctx.restore(); // end peel zoom
+
+  // Depth tracker dots along bottom safe zone
+  const totalDots = layers.length + 1;
+  const activeDepth = peelBeats.filter((bt) => tSec >= bt + 0.28).length;
+  const dotSpacing = 124;
+  const startDotX = WIDTH / 2 - ((totalDots - 1) * dotSpacing) / 2;
+  const dotY = 935;
+  for (let d = 0; d < totalDots; d++) {
+    const isAct = d === activeDepth;
+    const isDone = d < activeDepth;
+    const lbl = d === totalDots - 1 ? 'CORE' : `L0${d + 1}`;
+    ctx.save();
+    ctx.globalAlpha = isDone ? 0.38 : 1;
+    ctx.fillStyle = isAct ? (d === totalDots - 1 ? '#D93829' : th.accent) : th.muted;
+    ctx.beginPath();
+    ctx.arc(startDotX + d * dotSpacing, dotY, isAct ? 7 : 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = `800 14px 'Plus Jakarta Sans', sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(lbl, startDotX + d * dotSpacing, dotY + 14);
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function drawLoopCycle(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
+  const tSec = currentMs / 1000;
+  const durSec = Math.max(0.4, durationMs / 1000);
+  const isTransparent = Boolean(props.transparent || props.backgroundMode === 'capcut_overlay');
+
+  const kicker = cleanDisplayText(props.kicker || '');
+  const title = cleanDisplayText(clipTextAtWord(props.title || '', 54));
+  const centerLabel = cleanDisplayText(clipTextAtWord(props.centerLabel || 'FEEDBACK LOOP', 24)).toUpperCase();
+  const rawNodes =
+    Array.isArray(props.nodes) && props.nodes.length >= 3
+      ? props.nodes.slice(0, 5)
+      : [
+          { label: 'Ship Tool', icon: 'rocket' },
+          { label: 'Publish Proof', icon: 'video' },
+          { label: 'Grow Trust', icon: 'trending_up' },
+          { label: 'Fund Next Build', icon: 'dollar' },
+        ];
+  const nodes = rawNodes.map((nd, i) => ({
+    label: cleanDisplayText(clipTextAtWord(nd?.label || `Stage ${i + 1}`, 28)),
+    icon: sanitizeIconName(nd?.icon || 'sparkles', 'sparkles'),
+    at: nd?.at || '',
+  }));
+  const n = nodes.length;
+  const amplifyIndex =
+    Number.isInteger(Number(props.amplifyIndex)) && Number(props.amplifyIndex) >= 0 && Number(props.amplifyIndex) < n
+      ? Number(props.amplifyIndex)
+      : -1;
+
+  const headIn = enterBlock(tSec, 0.02, 0.36, 18);
+
+  ctx.save();
+  if (isTransparent) {
+    ctx.save();
+    ctx.globalAlpha = headIn.alpha * 0.92;
+    drawRoundedRect(110, 68, WIDTH - 220, HEIGHT - 136, 28);
+    ctx.fillStyle = th.isLight ? 'rgba(246, 243, 237, 0.94)' : 'rgba(18, 19, 22, 0.92)';
+    ctx.fill();
+    ctx.strokeStyle = th.cardBorder;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (kicker) drawEditorialKicker(kicker, th, headIn.alpha, 92, 'zap');
+  if (title) {
+    ctx.save();
+    ctx.globalAlpha = headIn.alpha;
+    const tFs = fitFontSize(title, 1480, 44, 28, 800);
+    ctx.font = `800 ${tFs}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillStyle = th.text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, WIDTH / 2, (kicker ? 162 : 126) + headIn.y * 0.4);
+    ctx.restore();
+  }
+
+  const ocx = WIDTH / 2;
+  const ocy = title || kicker ? 578 : 548;
+  const rx = 470;
+  const ry = 250;
+
+  // Faint orbital guide ellipse + center label ring
+  ctx.save();
+  ctx.globalAlpha = headIn.alpha * 0.28;
+  ctx.strokeStyle = th.muted;
+  ctx.setLineDash([8, 10]);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(ocx, ocy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  if (centerLabel) {
+    ctx.save();
+    ctx.globalAlpha = headIn.alpha;
+    if (rc) {
+      const cRing = rc.generator.ellipse(ocx, ocy, 240, 106, {
+        stroke: th.accent,
+        strokeWidth: 2,
+        roughness: 1.0,
+        seed: _activeSceneSeed + 2201,
+      });
+      rc.draw(cRing);
+    }
+    const cFs = fitFontSize(centerLabel, 210, 22, 15, 800);
+    ctx.font = `800 ${cFs}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillStyle = th.accent;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(centerLabel, ocx, ocy);
+    ctx.restore();
+  }
+
+  const nodeBeats = nodes.map((nd, idx) =>
+    resolveBeatTime(props, nd.at, 0.08 + idx * (0.42 / Math.max(3, n)), durSec)
+  );
+  const nodeAngles = nodes.map((_, idx) => -Math.PI / 2 + (idx / n) * Math.PI * 2);
+  const orbitReadySec = (nodeBeats[n - 1] || durSec * 0.45) + 0.34;
+  const tokenActive = tSec >= orbitReadySec;
+  const tokenAngle = -Math.PI / 2 + Math.max(0, tSec - orbitReadySec) * 1.45;
+
+  // Curved Rough.js clockwise orbital arrows between consecutive nodes
+  for (let i = 0; i < n; i++) {
+    const a1 = nodeAngles[i] + 0.30;
+    const a2 = nodeAngles[i] + (Math.PI * 2) / n - 0.30;
+    const arcBeat = nodeBeats[i] + 0.14;
+    const ap = drawStroke(tSec, arcBeat, 0.38);
+    if (ap <= 0.01) continue;
+
+    const pts = [];
+    const steps = 8;
+    for (let s = 0; s <= steps; s++) {
+      const ang = lerp(a1, a2, s / steps);
+      pts.push([ocx + Math.cos(ang) * rx, ocy + Math.sin(ang) * ry]);
+    }
+    if (rc) {
+      const arcD = rc.generator.curve(pts, {
+        stroke: th.accent,
+        strokeWidth: 3.4,
+        roughness: 1.05,
+        seed: _activeSceneSeed + 2241 + i * 13,
+      });
+      drawOnDrawable(ctx, rc, arcD, ap, { stroke: th.accent, strokeWidth: 3.4 });
+    }
+    if (ap > 0.8) {
+      const endPt = pts[pts.length - 1];
+      const prevPt = pts[pts.length - 2];
+      const headAng = Math.atan2(endPt[1] - prevPt[1], endPt[0] - prevPt[0]);
+      ctx.save();
+      ctx.globalAlpha = clamp01((ap - 0.8) / 0.2);
+      ctx.strokeStyle = th.accent;
+      ctx.lineWidth = 3.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(endPt[0] - Math.cos(headAng - 0.5) * 15, endPt[1] - Math.sin(headAng - 0.5) * 15);
+      ctx.lineTo(endPt[0], endPt[1]);
+      ctx.lineTo(endPt[0] - Math.cos(headAng + 0.5) * 15, endPt[1] - Math.sin(headAng + 0.5) * 15);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Orbiting amber energy token with glowing comet trail
+  if (tokenActive) {
+    for (let tr = 4; tr >= 0; tr--) {
+      const ang = tokenAngle - tr * 0.075;
+      const tx = ocx + Math.cos(ang) * rx;
+      const ty = ocy + Math.sin(ang) * ry;
+      ctx.save();
+      ctx.globalAlpha = tr === 0 ? 1 : (5 - tr) * 0.14;
+      ctx.fillStyle = tr === 0 ? '#F2EFE9' : th.accent;
+      ctx.shadowColor = th.accent;
+      ctx.shadowBlur = tr === 0 ? 22 : 10;
+      ctx.beginPath();
+      ctx.arc(tx, ty, tr === 0 ? 10 : Math.max(3.5, 9 - tr * 1.4), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Draw cycle node cards
+  const cardW = n >= 5 ? 268 : 296;
+  const cardH = 114;
+  nodes.forEach((nd, i) => {
+    const pop = popEmphasis(tSec, nodeBeats[i], 0.36, 1.4);
+    if (pop.alpha <= 0.01) return;
+    const ang = nodeAngles[i];
+    const nx = ocx + Math.cos(ang) * rx;
+    const ny = ocy + Math.sin(ang) * ry;
+
+    // Amplify pulse when orbiting token passes over amplifyIndex
+    let ampBoost = 0;
+    if (i === amplifyIndex && tokenActive) {
+      const diff = Math.abs(Math.atan2(Math.sin(tokenAngle - ang), Math.cos(tokenAngle - ang)));
+      ampBoost = clamp01(1 - diff / 0.55);
+    }
+
+    const totalScale = pop.scale * (1 + ampBoost * 0.10);
+    const isAmpNode = i === amplifyIndex;
+
+    ctx.save();
+    ctx.globalAlpha = pop.alpha;
+    ctx.translate(nx, ny);
+    ctx.scale(totalScale, totalScale);
+
+    // Expanding amber ring ripple on amplify hit
+    if (ampBoost > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = ampBoost * 0.65;
+      ctx.strokeStyle = th.accent;
+      ctx.lineWidth = 3.5;
+      const grow = (1 - ampBoost) * 32 + 12;
+      drawRoundedRect(-cardW / 2 - grow, -cardH / 2 - grow, cardW + grow * 2, cardH + grow * 2, 22);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    applyCardShadow(th);
+    drawRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 18);
+    ctx.fillStyle = th.cardFill;
+    ctx.fill();
+    clearShadow();
+
+    if (rc) {
+      const nBox = rc.generator.rectangle(-cardW / 2 + 2, -cardH / 2 + 2, cardW - 4, cardH - 4, {
+        stroke: isAmpNode ? th.accent : th.cardBorder,
+        strokeWidth: isAmpNode ? 3.4 : 2,
+        roughness: 1.0,
+        seed: _activeSceneSeed + 2301 + i * 17,
+      });
+      rc.draw(nBox);
+    }
+
+    const icBox = 54;
+    drawRoundedRect(-cardW / 2 + 18, -icBox / 2, icBox, icBox, 14);
+    ctx.fillStyle = isAmpNode ? 'rgba(229, 169, 60, 0.22)' : 'rgba(229, 169, 60, 0.12)';
+    ctx.fill();
+    drawIcon(ctx, nd.icon, -cardW / 2 + 30, -15, 30, th.accent, 2.3);
+
+    const lblX = -cardW / 2 + 18 + icBox + 16;
+    const lblMaxW = cardW / 2 - lblX - 16;
+    const lFs = fitFontSize(nd.label, lblMaxW, 25, 17, 800);
+    ctx.font = `800 ${lFs}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillStyle = th.text;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const lLines = wrapTextLines(nd.label, lblMaxW).slice(0, 2);
+    const lStartY = -((lLines.length - 1) * (lFs * 1.15)) / 2;
+    lLines.forEach((ln, li) => {
+      ctx.fillText(ln, lblX, lStartY + li * (lFs * 1.18));
+    });
+
+    ctx.restore();
+  });
+
+  ctx.restore();
+}
+
+function drawBeforeAfterWipe(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
+  const tSec = currentMs / 1000;
+  const durSec = Math.max(0.4, durationMs / 1000);
+  const isTransparent = Boolean(props.transparent || props.backgroundMode === 'capcut_overlay');
+
+  const kicker = cleanDisplayText(props.kicker || '');
+  const before = props.before && typeof props.before === 'object'
+    ? props.before
+    : { label: 'BEFORE', detail: '40 minutes per render', icon: 'clock', points: ['Manual keyframes', 'Audio drift'] };
+  const after = props.after && typeof props.after === 'object'
+    ? props.after
+    : { label: 'AFTER', detail: '20 FPS parallel engine', icon: 'rocket', points: ['Word-locked beats', 'Zero drift'] };
+
+  const wipeBeat = resolveBeatTime(props, props.wipeAt, 0.40, durSec);
+  const wipeP = resolveEase('power3.inOut')(clamp01((tSec - wipeBeat) / 0.65));
+  const headIn = enterBlock(tSec, 0.02, 0.34, 18);
+
+  const stageX = 110;
+  const stageY = kicker ? 156 : 104;
+  const stageW = WIDTH - 220;
+  const stageH = HEIGHT - stageY - 96;
+
+  // 65-degree diagonal cut x-positions sweeping cleanly across the stage card
+  const tiltDx = Math.round(stageH / Math.tan((65 * Math.PI) / 180)); // ~380px horizontal run for 65 deg
+  const cutTopX = lerp(stageX - 80, stageX + stageW + tiltDx + 80, wipeP);
+  const cutBotX = cutTopX - tiltDx;
+
+  const drawWorldPanel = (sideObj, isAfter) => {
+    const lbl = cleanDisplayText(clipTextAtWord(sideObj.label || (isAfter ? 'AFTER' : 'BEFORE'), 34)).toUpperCase();
+    const detail = cleanDisplayText(clipTextAtWord(sideObj.detail || '', 58));
+    const iconName = sanitizeIconName(sideObj.icon || (isAfter ? 'rocket' : 'clock'), isAfter ? 'rocket' : 'clock');
+    const pts = Array.isArray(sideObj.points)
+      ? sideObj.points.slice(0, 3).map((pt) => cleanDisplayText(clipTextAtWord(pt, 48))).filter(Boolean)
+      : [];
+
+    // World background inside stage frame
+    drawRoundedRect(stageX, stageY, stageW, stageH, 24);
+    if (isAfter) {
+      ctx.fillStyle = th.isLight ? '#F8F4EC' : '#1A1C24';
+    } else {
+      ctx.fillStyle = th.isLight ? '#DFDDD7' : '#141519';
+    }
+    ctx.fill();
+
+    // Subtle ambient wash inside AFTER world
+    if (isAfter) {
+      const g = ctx.createRadialGradient(WIDTH / 2, stageY + stageH * 0.42, 40, WIDTH / 2, stageY + stageH * 0.42, stageW * 0.55);
+      g.addColorStop(0, 'rgba(229, 169, 60, 0.16)');
+      g.addColorStop(1, 'rgba(229, 169, 60, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(stageX, stageY, stageW, stageH);
+    }
+
+    // Outer border
+    if (rc) {
+      const fD = rc.generator.rectangle(stageX + 4, stageY + 4, stageW - 8, stageH - 8, {
+        stroke: isAfter ? th.accent : 'rgba(154, 157, 166, 0.25)',
+        strokeWidth: isAfter ? 3.8 : 2,
+        roughness: 1.0,
+        seed: _activeSceneSeed + (isAfter ? 2501 : 2401),
+      });
+      rc.draw(fD);
+    }
+
+    // Top status pill
+    const pillTxt = isAfter ? 'AFTER · TRANSFORMATION' : 'BEFORE · BASELINE';
+    ctx.font = `800 17px 'Plus Jakarta Sans', sans-serif`;
+    const pw = ctx.measureText(pillTxt).width + 38;
+    const py = stageY + 52;
+    drawRoundedRect(WIDTH / 2 - pw / 2, py, pw, 36, 999);
+    ctx.fillStyle = isAfter ? 'rgba(229, 169, 60, 0.20)' : 'rgba(154, 157, 166, 0.14)';
+    ctx.fill();
+    ctx.strokeStyle = isAfter ? th.accent : 'rgba(154, 157, 166, 0.35)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = isAfter ? th.accent : th.muted;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pillTxt, WIDTH / 2, py + 19);
+
+    // Icon medallion
+    const mSize = 86;
+    const my = py + 62;
+    drawRoundedRect(WIDTH / 2 - mSize / 2, my, mSize, mSize, 22);
+    ctx.fillStyle = isAfter ? 'rgba(229, 169, 60, 0.18)' : 'rgba(154, 157, 166, 0.12)';
+    ctx.fill();
+    drawIcon(ctx, iconName, WIDTH / 2 - 22, my + 21, 44, isAfter ? th.accent : th.muted, 2.4);
+
+    // Main world headline
+    const lFs = fitFontSize(lbl, stageW - 180, 64, 34, 900);
+    ctx.font = `900 ${lFs}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.fillStyle = isAfter ? th.text : th.isLight ? '#5B5E66' : '#7B808C';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, WIDTH / 2, my + mSize + 58);
+
+    // Detail subtitle
+    if (detail) {
+      const dFs = fitFontSize(detail, stageW - 200, 32, 22, 600);
+      ctx.font = `600 ${dFs}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillStyle = isAfter ? th.accent : th.muted;
+      ctx.fillText(detail, WIDTH / 2, my + mSize + 114);
+    }
+
+    // Bullet points row/cards (max 3)
+    if (pts.length > 0) {
+      const pCount = pts.length;
+      const pGap = 24;
+      const pCardW = Math.min(440, Math.floor((stageW - 140 - pGap * (pCount - 1)) / pCount));
+      const pCardH = 112;
+      const pTotalW = pCount * pCardW + (pCount - 1) * pGap;
+      const pStartX = WIDTH / 2 - pTotalW / 2;
+      const pTopY = stageY + stageH - 178;
+
+      pts.forEach((ptText, pi) => {
+        const st = isAfter
+          ? staggerProgress(tSec, pi, wipeBeat + 0.24, 0.12, 0.32, 20)
+          : enterBlock(tSec, 0.10 + pi * 0.08, 0.30, 14);
+        if (st.alpha <= 0.01) return;
+
+        const cx = pStartX + pi * (pCardW + pGap);
+        const cy = pTopY + st.y;
+        ctx.save();
+        ctx.globalAlpha = st.alpha;
+        drawRoundedRect(cx, cy, pCardW, pCardH, 16);
+        ctx.fillStyle = isAfter
+          ? th.isLight ? '#FFFFFF' : 'rgba(242, 239, 233, 0.07)'
+          : th.isLight ? 'rgba(20, 21, 24, 0.05)' : 'rgba(255, 255, 255, 0.03)';
+        ctx.fill();
+        ctx.strokeStyle = isAfter ? 'rgba(229, 169, 60, 0.45)' : 'rgba(154, 157, 166, 0.20)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        drawIcon(ctx, isAfter ? 'check' : 'x', cx + 22, cy + pCardH / 2 - 14, 28, isAfter ? '#2EAD6B' : '#D93829', 2.6);
+        const pFs = fitFontSize(ptText, pCardW - 80, 24, 17, 700);
+        ctx.font = `700 ${pFs}px 'Plus Jakarta Sans', sans-serif`;
+        ctx.fillStyle = isAfter ? th.text : th.muted;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ptText, cx + 62, cy + pCardH / 2 + 1);
+        ctx.restore();
+      });
+    }
+  };
+
+  ctx.save();
+  if (kicker) {
+    drawEditorialKicker(kicker, th, headIn.alpha, 96, 'sparkles');
+  }
+
+  ctx.globalAlpha = headIn.alpha;
+
+  // Clip everything inside the rounded stage frame (keeps ProRes 4444 alpha corners [0,0,0,0]!)
+  ctx.save();
+  drawRoundedRect(stageX, stageY, stageW, stageH, 24);
+  ctx.clip();
+
+  // 1) Draw BEFORE world across entire stage
+  drawWorldPanel(before, false);
+
+  // 2) Draw AFTER world clipped cleanly to the left of the 65-degree sweeping wipe boundary
+  if (wipeP > 0.002) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(stageX - 100, stageY - 40);
+    ctx.lineTo(cutTopX, stageY - 40);
+    ctx.lineTo(cutBotX, stageY + stageH + 40);
+    ctx.lineTo(stageX - 100, stageY + stageH + 40);
+    ctx.closePath();
+    ctx.clip();
+    drawWorldPanel(after, true);
+    ctx.restore();
+  }
+
+  // 3) Draw bold 65-degree Rough.js divider line while sweeping across stage
+  if (wipeP > 0.01 && wipeP < 0.99 && rc) {
+    const wipeLine = rc.generator.line(cutTopX, stageY - 12, cutBotX, stageY + stageH + 12, {
+      stroke: th.accent,
+      strokeWidth: 8,
+      roughness: 1.35,
+      seed: boilSeed(_activeSceneSeed + 2601, tSec, 8),
+    });
+    const wipeEdge = rc.generator.line(cutTopX + 8, stageY - 12, cutBotX + 8, stageY + stageH + 12, {
+      stroke: '#D93829',
+      strokeWidth: 3.5,
+      roughness: 1.15,
+      seed: boilSeed(_activeSceneSeed + 2631, tSec, 8),
+    });
+    rc.draw(wipeLine);
+    rc.draw(wipeEdge);
+  }
+
+  ctx.restore(); // end stage frame clip
+  ctx.restore();
+}
+
 /**
  * Deterministic 16:9 frame renderer invoked by graphics-renderer.js for each frame.
  * Supports 2.5D fake parallax, cameraMove (zoom_in|zoom_out|pan_left|pan_right),
@@ -6541,10 +7884,16 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
   const layoutOffsetX =
     layoutMode === 'split_left' ? -WIDTH * 0.20 : layoutMode === 'split_right' ? WIDTH * 0.20 : 0;
 
+  // Ambient Micro-Drift ("living world breath"): subtle deterministic drift even during hold frames
+  const useAmbientDrift = template !== 'broll_placeholder' && !p.seamlessLoop && p.disableAmbientDrift !== true;
+  const drift = useAmbientDrift
+    ? ambientMicroDrift(_activeSceneSeed, tSec, { transparent: isTransparent })
+    : { dx: 0, dy: 0, scale: 1.0 };
+
   ctx.save();
   ctx.globalAlpha = exitState.alpha;
-  ctx.translate(WIDTH / 2 + layoutOffsetX + fgPanX, HEIGHT / 2 + fgPanY + exitState.y);
-  ctx.scale(fgScale * layoutScale * exitState.scale, fgScale * layoutScale * exitState.scale);
+  ctx.translate(WIDTH / 2 + layoutOffsetX + fgPanX + drift.dx, HEIGHT / 2 + fgPanY + exitState.y + drift.dy);
+  ctx.scale(fgScale * layoutScale * exitState.scale * drift.scale, fgScale * layoutScale * exitState.scale * drift.scale);
   ctx.translate(-WIDTH / 2, -HEIGHT / 2);
 
   if (template === 'rolling_counter') {
@@ -6597,6 +7946,16 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
     drawCausalChain(p, effectiveMs, durationMs);
   } else if (template === 'fork_path') {
     drawForkPath(p, effectiveMs, durationMs);
+  } else if (template === 'evidence_board') {
+    drawEvidenceBoard(p, effectiveMs, durationMs);
+  } else if (template === 'system_map') {
+    drawSystemMap(p, effectiveMs, durationMs);
+  } else if (template === 'layer_peel') {
+    drawLayerPeel(p, effectiveMs, durationMs);
+  } else if (template === 'loop_cycle') {
+    drawLoopCycle(p, effectiveMs, durationMs);
+  } else if (template === 'before_after_wipe') {
+    drawBeforeAfterWipe(p, effectiveMs, durationMs);
   } else if (template === 'broll_placeholder') {
     drawBrollPlaceholder(p, effectiveMs, durationMs);
   }
@@ -6605,6 +7964,9 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
 
   // Optional MVP 2D Sheep Mascot Overlay (anchored cleanly in screen-space corner, alpha-safe)
   drawMascotOverlay(p, currentMs, durationMs);
+
+  // Optional Base Track Progress Strip (4px bottom bar, never drawn on transparent ProRes / Chroma clips)
+  drawProgressStrip(p, tSec, isTransparent, isChroma);
 
   if (!isChroma) {
     const grainOpacity = Number.isFinite(Number(p.filmGrainOpacity))

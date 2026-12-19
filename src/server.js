@@ -1943,6 +1943,11 @@ app.post('/api/v2/clips/render', async (req, res) => {
       'chat_thread',
       'causal_chain',
       'fork_path',
+      'evidence_board',
+      'system_map',
+      'layer_peel',
+      'loop_cycle',
+      'before_after_wipe',
     ]);
     if (!allowedTemplates.has(template)) {
       return res.status(400).json({ ok: false, error: `Desteklenmeyen sablon: ${template}` });
@@ -2039,6 +2044,11 @@ const ALLOWED_BASETRACK_TEMPLATES = new Set([
   'chat_thread',
   'causal_chain',
   'fork_path',
+  'evidence_board',
+  'system_map',
+  'layer_peel',
+  'loop_cycle',
+  'before_after_wipe',
 ]);
 
 async function writeBaseTrackEditGuides(project, lang = null) {
@@ -2646,6 +2656,7 @@ app.post('/api/v2/basetracks/:id/render', async (req, res) => {
 
     const safeFps = Number(req.body?.fps) === 60 ? 60 : 30;
     const includeSfx = req.body?.includeSfx !== false;
+    const showProgressStrip = req.body?.showProgressStrip === true;
     const outputName = String(req.body?.outputName || project.id).trim();
 
     await fsp.mkdir(BASE_TRACKS_OUT_DIR, { recursive: true });
@@ -2655,7 +2666,7 @@ app.post('/api/v2/basetracks/:id/render', async (req, res) => {
 
     await fsp.writeFile(
       specPath,
-      JSON.stringify({ project, fps: safeFps, includeSfx, outputName, resultPath }, null, 2),
+      JSON.stringify({ project, fps: safeFps, includeSfx, showProgressStrip, outputName, resultPath }, null, 2),
       'utf-8'
     );
 

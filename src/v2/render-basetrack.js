@@ -23,6 +23,7 @@ async function main() {
     project: spec.project,
     fps: spec.fps,
     includeSfx: spec.includeSfx !== false,
+    showProgressStrip: spec.showProgressStrip === true,
     outputName: spec.outputName,
     onProgress: ({ pct, frame, totalFrames, sceneIdx, sceneCount, avgFps, elapsedSec, workers }) => {
       process.stdout.write(

@@ -40,6 +40,16 @@ export function resolveEase(name) {
     // Deterministic pure-math fallbacks matching GSAP curves if run outside browser
     if (name.startsWith('power3.out')) {
       fn = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+    } else if (name.startsWith('power3.inOut')) {
+      fn = (x) => {
+        const t = clamp01(x);
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      };
+    } else if (name.startsWith('power3.in')) {
+      fn = (x) => {
+        const t = clamp01(x);
+        return t * t * t;
+      };
     } else if (name.startsWith('power2.inOut')) {
       fn = (x) => {
         const t = clamp01(x);
@@ -197,6 +207,24 @@ export function boilSeed(baseSeed, tSec, fps = 8) {
   const safeFps = Math.max(1, Number(fps) || 8);
   const step = Math.floor(Math.max(0, Number(tSec) || 0) * safeFps) % 3;
   return base + step;
+}
+
+/**
+ * Deterministic ambient micro-drift ("living world breath") so even hold frames never look frozen.
+ * Pure function of (seed, tSec) — 100% worker-isolated with zero parallel overhead.
+ */
+export function ambientMicroDrift(seed, tSec, { transparent = false } = {}) {
+  const s = Number.isFinite(Number(seed)) ? Math.abs(Number(seed)) : 42;
+  const t = Math.max(0, Number(tSec) || 0);
+  const phaseA = (s % 97) * 0.13;
+  const phaseB = (s % 53) * 0.21;
+  const amp = transparent ? 1.4 : 2.5;
+  const breathAmp = transparent ? 0.006 : 0.0125;
+  return {
+    dx: Math.sin(t * 0.85 + phaseA) * amp,
+    dy: Math.cos(t * 0.68 + phaseB) * amp,
+    scale: 1.0 + breathAmp * (1 - Math.cos(t * 0.55 + phaseA * 0.5)),
+  };
 }
 
 function normalizeMatchWord(w) {

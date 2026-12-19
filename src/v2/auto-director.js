@@ -26,14 +26,20 @@ export const ALLOWED_TEMPLATES = new Set([
   'chat_thread',
   'causal_chain',
   'fork_path',
+  'evidence_board',
+  'system_map',
+  'layer_peel',
+  'loop_cycle',
+  'before_after_wipe',
 ]);
 
 export const TEMPLATE_FAMILIES = {
   editorial: ['headline_card', 'kinetic_beat', 'quote_card', 'callout_zoom'],
   data: ['stat_grid', 'progress_meter', 'bar_chart', 'line_chart', 'rolling_counter', 'spectrum_gauge'],
   flow_decision: ['process_flow', 'timeline_strip', 'checklist_card', 'causal_chain', 'fork_path'],
-  evidence_ui: ['code_window', 'browser_card', 'social_toast', 'document_forensics', 'chat_thread'],
-  claim_contrast: ['claim_autopsy', 'versus_split'],
+  evidence_ui: ['code_window', 'browser_card', 'social_toast', 'document_forensics', 'chat_thread', 'evidence_board'],
+  claim_contrast: ['claim_autopsy', 'versus_split', 'brand_vs', 'before_after_wipe'],
+  systems: ['system_map', 'layer_peel', 'loop_cycle'],
   visual_slot: ['broll_placeholder'],
 };
 
@@ -182,19 +188,26 @@ export const TEMPLATE_CATALOG = {
     not_when: 'Do NOT use when no chat, prompt, or conversational exchange is discussed.',
     schema: '{ "header": "AI ASSISTANT", "messages": [{ "role": "user"|"ai", "text": "short realistic bubble", "at": "<optional cue word>" }], "flag": { "messageIndex": 1, "phrase": "<exact 1-3 words in message>", "note": "2-4 words", "tone": "error"|"funny"|"insight" } }',
   },
+  evidence_board: {
+    family: 'evidence_ui',
+    requiresNumbers: false,
+    use_when: 'Connecting 3-6 clues, sources, accounts, or an unexplained mystery/unknown ("?") in an investigation.',
+    not_when: 'Do NOT use for linear step-by-step workflows or simple two-item comparisons; links.from/to MUST match nodes.id.',
+    schema: '{ "kicker": "EVIDENCE BOARD", "title": "2-4 WORDS", "nodes": [{ "id": "n1", "label": "2-4 words", "note": "2-4 words", "icon": "<Lucide icon>", "unknown": false, "at": "<optional cue word>" }], "links": [{ "from": "n1", "to": "n2", "label": "1-3 words", "at": "<optional cue word>" }] }',
+  },
   // 5. claim_contrast
   claim_autopsy: {
     family: 'claim_contrast',
     requiresNumbers: false,
-    use_when: 'Dissecting, fact-checking, or exposing a bold claim, myth, marketing promise, or headline.',
-    not_when: 'Do NOT use for simple neutral facts with nothing to verify or challenge.',
+    use_when: 'PRIMARY CHOICE for testing, dissecting, or debunking hype claims, promises, myths, "supposedly", "$X in Y days", or "the truth is".',
+    not_when: 'Do NOT use for neutral step lists or pure time before/after transitions.',
     schema: '{ "kicker": "CLAIM AUTOPSY", "claim": "<6-12 word claim>", "parts": [{ "text": "2-5 words", "verdict": "holds"|"shaky"|"false"|"missing", "note": "2-4 words", "at": "<optional cue word>" }], "finalStamp": "UNVERIFIED"|"FALSE"|"VERIFIED"|"PARTIAL" }',
   },
   versus_split: {
     family: 'claim_contrast',
     requiresNumbers: false,
-    use_when: 'Clear side-by-side X vs Y comparison (expectation vs reality, old way vs new way).',
-    not_when: 'Do NOT use when only one side exists; use claim_autopsy to dissect a single claim.',
+    use_when: 'Static side-by-side X vs Y comparison of two opposing approaches.',
+    not_when: 'Use claim_autopsy for testing a claim, layer_peel for surface-vs-underneath, and before_after_wipe for time transformations.',
     schema: '{ "title": "2-4 WORDS", "left": { "heading": "OLD WAY", "points": ["2-4 words"], "tone": "negative" }, "right": { "heading": "NEW WAY", "points": ["2-4 words"], "tone": "positive" } }',
   },
   brand_vs: {
@@ -204,7 +217,36 @@ export const TEMPLATE_CATALOG = {
     not_when: 'NEVER use for <2 brands.',
     schema: '{ "title": "A VS B", "left": { "logo": "", "brand": "A", "color": "#D93829" }, "right": { "logo": "", "brand": "B", "color": "#E5A93C" } }',
   },
-  // 6. visual_slot
+  before_after_wipe: {
+    family: 'claim_contrast',
+    requiresNumbers: false,
+    use_when: 'Temporal transformation ("used to take X hours, now takes Y minutes", "before vs after upgrading").',
+    not_when: 'Do NOT use for static ideological contrasts (use versus_split) or hidden layers (use layer_peel).',
+    schema: '{ "kicker": "TRANSFORMATION", "before": { "label": "BEFORE", "detail": "2-5 words", "icon": "<Lucide icon>", "points": ["2-4 words"] }, "after": { "label": "AFTER", "detail": "2-5 words", "icon": "<Lucide icon>", "points": ["2-4 words"] }, "wipeAt": "<optional cue word>" }',
+  },
+  // 6. systems
+  system_map: {
+    family: 'systems',
+    requiresNumbers: false,
+    use_when: 'Architecture diagram showing data/API/worker flows across components (client/service/data/external) or pinpointing a failing component (failureId).',
+    not_when: 'Do NOT use for generic non-technical linear steps (use process_flow); flows.from/to and failureId MUST match nodes.id.',
+    schema: '{ "kicker": "ARCHITECTURE", "title": "2-4 WORDS", "nodes": [{ "id": "client", "label": "2-3 words", "role": "client"|"service"|"data"|"external", "icon": "<Lucide icon>" }], "flows": [{ "from": "client", "to": "api", "label": "1-3 words", "at": "<optional cue word>" }], "failureId": "<optional node id>" }',
+  },
+  layer_peel: {
+    family: 'systems',
+    requiresNumbers: false,
+    use_when: 'Peeling away surface appearances/hype/wrappers to expose what is actually happening underneath ("on the surface X, underneath Y").',
+    not_when: 'Do NOT use for simple side-by-side comparisons (use versus_split) or temporal before/after (use before_after_wipe).',
+    schema: '{ "kicker": "BENEATH THE SURFACE", "layers": [{ "label": "2-4 words", "note": "2-5 words", "icon": "<Lucide icon>", "at": "<optional cue word>" }], "core": { "label": "2-4 words", "note": "2-5 words", "icon": "<Lucide icon>" } }',
+  },
+  loop_cycle: {
+    family: 'systems',
+    requiresNumbers: false,
+    use_when: 'Repeating feedback loop, compounding spiral, or self-reinforcing cycle ("every time", "cycle", "loop", "compounds", "feeds back").',
+    not_when: 'Do NOT use for one-way linear workflows or single cause-effect events.',
+    schema: '{ "kicker": "FEEDBACK LOOP", "title": "2-4 WORDS", "centerLabel": "1-2 WORDS", "nodes": [{ "label": "2-4 words", "icon": "<Lucide icon>", "at": "<optional cue word>" }], "amplifyIndex": 2 }',
+  },
+  // 7. visual_slot
   broll_placeholder: {
     family: 'visual_slot',
     requiresNumbers: false,
@@ -1402,6 +1444,119 @@ function buildForkPathForSentence(text) {
   };
 }
 
+function buildEvidenceBoardForSentence(text) {
+  const clean = normalizeEditorialText(text);
+  const parts = clean
+    .split(/[,;:—–]|\b(?:and|plus|linked to|connected to|tied to|ve|bağlı)\b/i)
+    .map((p) => truncateAtWordBoundary(p, 30, { maxWords: 4 }))
+    .filter((p) => p.split(/\s+/).length >= 2);
+
+  const hasMystery = /\b(unknown|missing|mystery|who|unexplained|hidden|gizem|bilinmeyen|kayıp)\b/i.test(clean);
+  const nodes = [
+    { id: 'n1', label: parts[0] || 'Primary Clue', note: 'Verified record', icon: 'file_text', unknown: false, at: pickCueWordFromText(parts[0] || clean) },
+    { id: 'n2', label: parts[1] || 'Linked Signal', note: 'Cross-referenced', icon: 'search', unknown: false, at: pickCueWordFromText(parts[1] || clean) },
+    { id: 'n3', label: parts[2] || (hasMystery ? 'Missing Link' : 'Key Source'), note: hasMystery ? 'Unexplained gap' : 'Supporting trace', icon: hasMystery ? 'alert' : 'globe', unknown: hasMystery, at: pickCueWordFromText(parts[2] || clean) },
+  ];
+  return {
+    kicker: 'EVIDENCE BOARD',
+    title: truncateAtWordBoundary(toTitlePhrase(clean, 4) || 'CONNECTING THE CLUES', 38, { maxWords: 4 }),
+    nodes,
+    links: [
+      { from: 'n1', to: 'n2', label: 'linked', at: '' },
+      { from: 'n2', to: 'n3', label: hasMystery ? 'points to ?' : 'confirms', at: '' },
+    ],
+  };
+}
+
+function buildSystemMapForSentence(text) {
+  const clean = normalizeEditorialText(text);
+  const hasFail = /\b(fail|fails|crash|bottleneck|broke|timeout|stall|hata|çök|tıkandı)\b/i.test(clean);
+  const nodes = [
+    { id: 'client', label: /\b(browser|ui|user|frontend|client)\b/i.test(clean) ? 'Browser Client' : 'Input Source', role: 'client', icon: 'globe' },
+    { id: 'service', label: /\b(worker|server|api|engine|director|pipeline)\b/i.test(clean) ? 'Core Engine' : 'API Service', role: 'service', icon: 'cpu' },
+    { id: 'data', label: /\b(whisper|gemini|groq|stripe|external)\b/i.test(clean) ? 'External API' : 'Data Store', role: /\b(whisper|gemini|groq|stripe|external)\b/i.test(clean) ? 'external' : 'data', icon: /\b(whisper|gemini|groq|stripe|external)\b/i.test(clean) ? 'zap' : 'database' },
+  ];
+  return {
+    kicker: 'SYSTEM ARCHITECTURE',
+    title: truncateAtWordBoundary(toTitlePhrase(clean, 4) || 'DATA FLOW', 38, { maxWords: 4 }),
+    nodes,
+    flows: [
+      { from: 'client', to: 'service', label: 'request', at: pickCueWordFromText(clean) },
+      { from: 'service', to: 'data', label: hasFail ? 'timeout' : 'sync', at: '' },
+    ],
+    failureId: hasFail ? 'data' : '',
+  };
+}
+
+function buildLayerPeelForSentence(text) {
+  const clean = normalizeEditorialText(text);
+  const halves = clean
+    .split(/\b(?:underneath|beneath|under the hood|behind the scenes|in reality|actually|but really|ama aslında|altında|perde arkasında)\b[:,]?\s*/i)
+    .map((s) => normalizeEditorialText(s))
+    .filter(Boolean);
+  const surface = truncateAtWordBoundary(halves[0] || clean, 38, { maxWords: 5 });
+  const coreText = truncateAtWordBoundary(halves[1] || 'The real mechanism underneath', 38, { maxWords: 5 });
+  return {
+    kicker: 'BENEATH THE SURFACE',
+    layers: [
+      { label: 'Surface Appearance', note: surface, icon: 'sparkles', at: pickCueWordFromText(surface) },
+      { label: 'Hidden Wrapper', note: 'What looks automated at first glance', icon: 'layers', at: '' },
+    ],
+    core: {
+      label: coreText,
+      note: 'What actually drives the result',
+      icon: 'cpu',
+    },
+  };
+}
+
+function buildLoopCycleForSentence(text) {
+  const clean = normalizeEditorialText(text);
+  const parts = clean
+    .split(/[,;:—–]|\b(?:then|which|feeds|compounds|back into|sonra|tekrar|döngü)\b/i)
+    .map((p) => truncateAtWordBoundary(p, 26, { maxWords: 4 }))
+    .filter((p) => p.split(/\s+/).length >= 2);
+  const nodes = [
+    { label: parts[0] || 'Trigger Action', icon: 'zap', at: pickCueWordFromText(parts[0] || clean) },
+    { label: parts[1] || 'Visible Output', icon: 'trending_up', at: pickCueWordFromText(parts[1] || clean) },
+    { label: parts[2] || 'Feedback Signal', icon: 'sparkles', at: pickCueWordFromText(parts[2] || clean) },
+    { label: parts[3] || 'Compounds Again', icon: 'rocket', at: '' },
+  ].slice(0, parts.length >= 4 ? 4 : 3);
+  return {
+    kicker: 'FEEDBACK LOOP',
+    title: truncateAtWordBoundary(toTitlePhrase(clean, 4) || 'COMPOUNDING CYCLE', 38, { maxWords: 4 }),
+    centerLabel: 'CYCLE',
+    nodes,
+    amplifyIndex: nodes.length - 1,
+  };
+}
+
+function buildBeforeAfterWipeForSentence(text) {
+  const clean = normalizeEditorialText(text);
+  const halves = clean
+    .split(/\b(?:now|today|after|became|turned into|artık|şimdi|sonra)\b[:,]?\s*/i)
+    .map((s) => normalizeEditorialText(s))
+    .filter(Boolean);
+  const beforePart = truncateAtWordBoundary(halves[0] || clean, 46, { maxWords: 7 });
+  const afterPart = truncateAtWordBoundary(halves[1] || 'Fast automated workflow', 46, { maxWords: 7 });
+  return {
+    kicker: 'TRANSFORMATION',
+    before: {
+      label: 'BEFORE',
+      detail: beforePart,
+      icon: 'clock',
+      points: ['Slow manual process', 'Fragile output'],
+    },
+    after: {
+      label: 'AFTER',
+      detail: afterPart,
+      icon: 'rocket',
+      points: ['Fast & repeatable', 'Zero drift'],
+    },
+    wipeAt: halves.length >= 2 ? pickCueWordFromText(halves[1]) : 'now',
+  };
+}
+
 export function classifySceneFamily(scene, localEval, { prevFamily = null, density = 'full' } = {}) {
   const text = normalizeEditorialText(scene?.scriptExcerpt || '');
   const safeDensity = normalizeDensity(density);
@@ -1412,14 +1567,35 @@ export function classifySceneFamily(scene, localEval, { prevFamily = null, densi
     flow_decision: 0,
     evidence_ui: 0,
     claim_contrast: 0,
+    systems: 0,
     visual_slot: safeDensity === 'full' ? -999 : 48,
   };
 
-  if (/\b(claim|claims|promise|promises|myth|debunk|autopsy|unverified|fact.?check|really|actually|true or false|iddia|gerçek mi|yalan|test)\b/i.test(text)) {
-    scores.claim_contrast += 92;
+  // Strengthened claim_contrast (claim_autopsy + before_after_wipe + versus_split)
+  if (/\b(claim|claims|promise|promises|supposedly|myth|debunk|autopsy|unverified|fact.?check|truth is|actually false|overnight|in \d+ days|iddia|gerçek mi|yalan|sözde|çürüt)\b/i.test(text)) {
+    scores.claim_contrast += 102;
+  }
+  if (/\b(used to|before.*now|hours.*minutes|minutes.*seconds|formerly|transformed into|önceden.*şimdi|eskiden.*artık)\b/i.test(text)) {
+    scores.claim_contrast += 96;
   }
   if (/\b(versus|vs\.?|instead of|rather than|compared to|old way|new way|yerine|karşısında)\b/i.test(text)) {
     scores.claim_contrast += 84;
+  }
+
+  // New systems family (system_map, layer_peel, loop_cycle)
+  if (/\b(architecture|server|worker|client|database|endpoint|request|data flow|microservice|bottleneck|timeout|mimari|veri akışı|sunucu)\b/i.test(text)) {
+    scores.systems += 96;
+  }
+  if (/\b(on the surface|underneath|beneath|under the hood|behind the scenes|layers|peel back|looks like.*actually|yüzeyde|altında|katman|perde arkası)\b/i.test(text)) {
+    scores.systems += 98;
+  }
+  if (/\b(loop|cycle|feedback|compounds|compounding|spiral|every time|feeds back|repeats|döngü|sarmal|geri besleme|her seferinde)\b/i.test(text)) {
+    scores.systems += 98;
+  }
+
+  // evidence_ui (document_forensics, chat_thread, evidence_board, code_window, browser_card, social_toast)
+  if (/\b(clues|evidence|connected|linked|mystery|unknown|investigation|pieces|suspect|ipucu|kanıt|bağlantı|gizem|bilinmeyen)\b/i.test(text)) {
+    scores.evidence_ui += 96;
   }
   if (/\b(terms of service|fine print|clause|policy|contract|system log|error log|email|memo|official report|document|belge|sözleşme|madde|kayıt)\b/i.test(text)) {
     scores.evidence_ui += 94;
@@ -1433,6 +1609,8 @@ export function classifySceneFamily(scene, localEval, { prevFamily = null, densi
   if (/\b(stripe|notification|alert|views|likes|followers|x\.com|localhost|url|website|bildirim|fiş)\b/i.test(text)) {
     scores.evidence_ui += 82;
   }
+
+  // flow_decision
   if (/\b(because|led to|triggered|caused|domino|chain reaction|resulted in|which forced|sonucunda|tetikledi|zincirleme)\b/i.test(text)) {
     scores.flow_decision += 92;
   }
@@ -1442,6 +1620,8 @@ export function classifySceneFamily(scene, localEval, { prevFamily = null, densi
   if (/\b(rules|rule|step|workflow|pipeline|timeline|20\d{2}|kurallar|aşama|zaman)\b/i.test(text)) {
     scores.flow_decision += 80;
   }
+
+  // data (gated on real numbers or risk score)
   if (metrics.length > 0) {
     scores.data += 88 + Math.min(10, metrics.length * 4);
   } else if (/\b(risk|odds|probability|difficulty|score|out of 100|riskli|olasılık|skor)\b/i.test(text)) {
@@ -1449,7 +1629,7 @@ export function classifySceneFamily(scene, localEval, { prevFamily = null, densi
   }
 
   if (prevFamily && scores[prevFamily] > 0 && prevFamily !== 'editorial') {
-    scores[prevFamily] -= 18;
+    scores[prevFamily] -= 16;
   }
 
   const ordered = Object.entries(scores).sort((a, b) => b[1] - a[1]);
@@ -1814,13 +1994,58 @@ function evaluateSceneLocally(scene, availableLogos = [], { prevExcerpt = '', la
   }
 
   // 14b-14f) Phase 4A Channel-Core grounded candidates (strictly lexical-gated, NEVER chopping prose!)
-  if (/\b(claim|claims|promise|promises|myth|debunk|autopsy|unverified|fact.?check|iddia|gerçek mi|çürüt)\b/i.test(text)) {
+  if (/\b(claim|claims|promise|promises|supposedly|myth|debunk|autopsy|unverified|fact.?check|truth is|in \d+ days|iddia|gerçek mi|sözde|çürüt)\b/i.test(text)) {
     candidates.push({
       template: 'claim_autopsy',
-      score: 94 - humorPenalty,
+      score: 98 - humorPenalty,
       metricKeys: [],
       aiReason: isTr ? 'İddia sorgulama / test → İddia Otopsisi' : 'Claim verification beat → Claim Autopsy selected',
       props: buildClaimAutopsyForSentence(text),
+    });
+  }
+  if (/\b(clues|evidence|connected|linked|mystery|unknown|investigation|pieces|suspect|ipucu|kanıt|bağlantı|gizem|bilinmeyen)\b/i.test(text)) {
+    candidates.push({
+      template: 'evidence_board',
+      score: 96 - humorPenalty,
+      metricKeys: [],
+      aiReason: isTr ? 'İpucu / bağlantı ağı → Kanıt Panosu' : 'Investigation clue network → Evidence Board selected',
+      props: buildEvidenceBoardForSentence(text),
+    });
+  }
+  if (/\b(architecture|server|worker|client|database|endpoint|request|data flow|microservice|bottleneck|timeout|mimari|veri akışı|sunucu)\b/i.test(text)) {
+    candidates.push({
+      template: 'system_map',
+      score: 96 - humorPenalty,
+      metricKeys: [],
+      aiReason: isTr ? 'Sistem mimarisi ve veri akışı → Sistem Haritası' : 'System architecture & flow → System Map selected',
+      props: buildSystemMapForSentence(text),
+    });
+  }
+  if (/\b(on the surface|underneath|beneath|under the hood|behind the scenes|layers|peel back|looks like.*actually|yüzeyde|altında|katman|perde arkası)\b/i.test(text)) {
+    candidates.push({
+      template: 'layer_peel',
+      score: 97 - humorPenalty,
+      metricKeys: [],
+      aiReason: isTr ? 'Yüzey vs alt mekanizma → Katman Soyma' : 'Surface vs hidden mechanism → Layer Peel selected',
+      props: buildLayerPeelForSentence(text),
+    });
+  }
+  if (/\b(loop|cycle|feedback|compounds|compounding|spiral|every time|feeds back|repeats|döngü|sarmal|geri besleme|her seferinde)\b/i.test(text)) {
+    candidates.push({
+      template: 'loop_cycle',
+      score: 97 - humorPenalty,
+      metricKeys: [],
+      aiReason: isTr ? 'Tekrarlayan geri besleme → Döngü Çarkı' : 'Compounding feedback cycle → Loop Cycle selected',
+      props: buildLoopCycleForSentence(text),
+    });
+  }
+  if (/\b(used to|before.*now|hours.*minutes|minutes.*seconds|formerly|transformed into|önceden.*şimdi|eskiden.*artık)\b/i.test(text)) {
+    candidates.push({
+      template: 'before_after_wipe',
+      score: 96 - humorPenalty,
+      metricKeys: [],
+      aiReason: isTr ? 'Zamansal dönüşüm → Önce/Sonra Süpürme' : 'Temporal transformation → Before/After Wipe selected',
+      props: buildBeforeAfterWipeForSentence(text),
     });
   }
   if (/\b(terms of service|fine print|clause|policy|contract|system log|error log|email|memo|official report|belge|sözleşme|madde)\b/i.test(text)) {
@@ -2461,6 +2686,170 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
       props.question = truncateAtWordBoundary(props.question || 'Which path works?', 52, { maxWords: 8 });
       props.branches = cleanBranches;
     }
+  } else if (template === 'evidence_board') {
+    const rawNodes = Array.isArray(props.nodes) ? props.nodes.slice(0, 6) : [];
+    const seenIds = new Set();
+    const cleanNodes = rawNodes
+      .map((nd, idx) => {
+        let id = String(nd?.id || `n${idx + 1}`).trim() || `n${idx + 1}`;
+        while (seenIds.has(id)) id = `${id}_${idx + 1}`;
+        seenIds.add(id);
+        return {
+          id,
+          label: truncateAtWordBoundary(nd?.label || '', 34, { maxWords: 5 }),
+          note: truncateAtWordBoundary(nd?.note || '', 40, { maxWords: 6 }),
+          icon: sanitizeIconName(nd?.icon || (nd?.unknown ? 'alert' : 'file_text'), 'file_text'),
+          unknown: Boolean(nd?.unknown),
+          at: String(nd?.at || '').trim().split(/\s+/)[0] || '',
+        };
+      })
+      .filter((nd) => nd.label);
+    if (cleanNodes.length < 3) {
+      template = 'kinetic_beat';
+      props = buildGroundedKineticBeat(cleanExcerpt);
+      overrideReason = 'Insufficient evidence_board nodes -> switched to Kinetic Beat';
+    } else {
+      const validIds = new Set(cleanNodes.map((n) => n.id));
+      const rawLinks = Array.isArray(props.links) ? props.links.slice(0, 6) : [];
+      const cleanLinks = rawLinks
+        .map((lk) => ({
+          from: String(lk?.from || '').trim(),
+          to: String(lk?.to || '').trim(),
+          label: truncateAtWordBoundary(lk?.label || '', 24, { maxWords: 3 }),
+          at: String(lk?.at || '').trim().split(/\s+/)[0] || '',
+        }))
+        .filter((lk) => validIds.has(lk.from) && validIds.has(lk.to) && lk.from !== lk.to);
+      if (cleanLinks.length === 0) {
+        for (let i = 0; i < cleanNodes.length - 1; i++) {
+          cleanLinks.push({ from: cleanNodes[i].id, to: cleanNodes[i + 1].id, label: '', at: '' });
+        }
+      }
+      props.kicker = truncateAtWordBoundary(props.kicker || 'EVIDENCE BOARD', 24, { maxWords: 3 });
+      props.title = truncateAtWordBoundary(props.title || '', 44, { maxWords: 5 });
+      props.nodes = cleanNodes;
+      props.links = cleanLinks;
+    }
+  } else if (template === 'system_map') {
+    const rawNodes = Array.isArray(props.nodes) ? props.nodes.slice(0, 6) : [];
+    const seenIds = new Set();
+    const cleanNodes = rawNodes
+      .map((nd, idx) => {
+        let id = String(nd?.id || `sys_${idx + 1}`).trim() || `sys_${idx + 1}`;
+        while (seenIds.has(id)) id = `${id}_${idx + 1}`;
+        seenIds.add(id);
+        const role = ['client', 'service', 'data', 'external'].includes(String(nd?.role || '').toLowerCase())
+          ? String(nd.role).toLowerCase()
+          : 'service';
+        return {
+          id,
+          label: truncateAtWordBoundary(nd?.label || '', 30, { maxWords: 4 }),
+          role,
+          icon: sanitizeIconName(nd?.icon || (role === 'client' ? 'globe' : role === 'data' ? 'database' : role === 'external' ? 'zap' : 'cpu'), 'cpu'),
+        };
+      })
+      .filter((nd) => nd.label);
+    if (cleanNodes.length < 3) {
+      template = 'kinetic_beat';
+      props = buildGroundedKineticBeat(cleanExcerpt);
+      overrideReason = 'Insufficient system_map nodes -> switched to Kinetic Beat';
+    } else {
+      const validIds = new Set(cleanNodes.map((n) => n.id));
+      const rawFlows = Array.isArray(props.flows) ? props.flows.slice(0, 6) : [];
+      const cleanFlows = rawFlows
+        .map((fl) => ({
+          from: String(fl?.from || '').trim(),
+          to: String(fl?.to || '').trim(),
+          label: truncateAtWordBoundary(fl?.label || '', 22, { maxWords: 3 }),
+          at: String(fl?.at || '').trim().split(/\s+/)[0] || '',
+        }))
+        .filter((fl) => validIds.has(fl.from) && validIds.has(fl.to) && fl.from !== fl.to);
+      if (cleanFlows.length === 0) {
+        for (let i = 0; i < cleanNodes.length - 1; i++) {
+          cleanFlows.push({ from: cleanNodes[i].id, to: cleanNodes[i + 1].id, label: '', at: '' });
+        }
+      }
+      props.kicker = truncateAtWordBoundary(props.kicker || 'SYSTEM MAP', 24, { maxWords: 3 });
+      props.title = truncateAtWordBoundary(props.title || '', 44, { maxWords: 5 });
+      props.nodes = cleanNodes;
+      props.flows = cleanFlows;
+      const failId = String(props.failureId || '').trim();
+      props.failureId = validIds.has(failId) ? failId : '';
+    }
+  } else if (template === 'layer_peel') {
+    const rawLayers = Array.isArray(props.layers) ? props.layers.slice(0, 3) : [];
+    const cleanLayers = rawLayers
+      .map((ly) => ({
+        label: truncateAtWordBoundary(ly?.label || '', 42, { maxWords: 5 }),
+        note: truncateAtWordBoundary(ly?.note || '', 54, { maxWords: 8 }),
+        icon: sanitizeIconName(ly?.icon || 'layers', 'layers'),
+        at: String(ly?.at || '').trim().split(/\s+/)[0] || '',
+      }))
+      .filter((ly) => ly.label);
+    const coreObj = props.core && typeof props.core === 'object' ? props.core : null;
+    const cleanCoreLabel = truncateAtWordBoundary(coreObj?.label || '', 44, { maxWords: 5 });
+    if (cleanLayers.length < 2 || !cleanCoreLabel) {
+      template = 'kinetic_beat';
+      props = buildGroundedKineticBeat(cleanExcerpt);
+      overrideReason = 'Incomplete layer_peel -> switched to Kinetic Beat';
+    } else {
+      props.kicker = truncateAtWordBoundary(props.kicker || 'BENEATH THE SURFACE', 26, { maxWords: 3 });
+      props.layers = cleanLayers;
+      props.core = {
+        label: cleanCoreLabel,
+        note: truncateAtWordBoundary(coreObj?.note || '', 56, { maxWords: 8 }),
+        icon: sanitizeIconName(coreObj?.icon || 'cpu', 'cpu'),
+      };
+    }
+  } else if (template === 'loop_cycle') {
+    const rawNodes = Array.isArray(props.nodes) ? props.nodes.slice(0, 5) : [];
+    const cleanNodes = rawNodes
+      .map((nd) => ({
+        label: truncateAtWordBoundary(nd?.label || '', 28, { maxWords: 4 }),
+        icon: sanitizeIconName(nd?.icon || 'sparkles', 'sparkles'),
+        at: String(nd?.at || '').trim().split(/\s+/)[0] || '',
+      }))
+      .filter((nd) => nd.label);
+    if (cleanNodes.length < 3) {
+      template = 'kinetic_beat';
+      props = buildGroundedKineticBeat(cleanExcerpt);
+      overrideReason = 'Insufficient loop_cycle nodes -> switched to Kinetic Beat';
+    } else {
+      props.kicker = truncateAtWordBoundary(props.kicker || 'FEEDBACK LOOP', 24, { maxWords: 3 });
+      props.title = truncateAtWordBoundary(props.title || '', 44, { maxWords: 5 });
+      props.centerLabel = truncateAtWordBoundary(props.centerLabel || 'CYCLE', 22, { maxWords: 2 }).toUpperCase();
+      props.nodes = cleanNodes;
+      const ampIdx = Number(props.amplifyIndex);
+      props.amplifyIndex = Number.isInteger(ampIdx) && ampIdx >= 0 && ampIdx < cleanNodes.length ? ampIdx : cleanNodes.length - 1;
+    }
+  } else if (template === 'before_after_wipe') {
+    const bObj = props.before && typeof props.before === 'object' ? props.before : null;
+    const aObj = props.after && typeof props.after === 'object' ? props.after : null;
+    const bLabel = truncateAtWordBoundary(bObj?.label || '', 32, { maxWords: 4 });
+    const aLabel = truncateAtWordBoundary(aObj?.label || '', 32, { maxWords: 4 });
+    if (!bLabel || !aLabel) {
+      template = 'kinetic_beat';
+      props = buildGroundedKineticBeat(cleanExcerpt);
+      overrideReason = 'Incomplete before_after_wipe -> switched to Kinetic Beat';
+    } else {
+      props.kicker = truncateAtWordBoundary(props.kicker || 'TRANSFORMATION', 24, { maxWords: 3 });
+      props.before = {
+        label: bLabel,
+        detail: truncateAtWordBoundary(bObj?.detail || '', 54, { maxWords: 8 }),
+        icon: sanitizeIconName(bObj?.icon || 'clock', 'clock'),
+        points: Array.isArray(bObj?.points)
+          ? bObj.points.map((x) => truncateAtWordBoundary(x, 42, { maxWords: 6 })).filter(Boolean).slice(0, 3)
+          : [],
+      };
+      props.after = {
+        label: aLabel,
+        detail: truncateAtWordBoundary(aObj?.detail || '', 54, { maxWords: 8 }),
+        icon: sanitizeIconName(aObj?.icon || 'rocket', 'rocket'),
+        points: Array.isArray(aObj?.points)
+          ? aObj.points.map((x) => truncateAtWordBoundary(x, 42, { maxWords: 6 })).filter(Boolean).slice(0, 3)
+          : [],
+      };
+      props.wipeAt = String(props.wipeAt || '').trim().split(/\s+/)[0] || '';
+    }
   }
 
   if (props.accentStyle && !ALLOWED_ACCENT_STYLES.has(props.accentStyle)) delete props.accentStyle;
@@ -2981,7 +3370,7 @@ AVAILABLE LOGOS: ${JSON.stringify(availableLogos)}
 STRICT RULES:
 1. EXACT sceneIndex LOCK: Return ONE object for EVERY sceneIndex in SCENES below. Copy "sceneIndex" and "id" EXACTLY. NEVER shift or swap content between scenes!
 2. STAGE-2 FAMILY SELECTION: For each scene, pick the BEST template from its "allowedTemplates" array respecting "USE WHEN" and "NOT WHEN". If none of the structured templates fit without fabricating data, pick "kinetic_beat" or "quote_card".
-3. OPTIONAL WORD-LOCKED CUES ("at"): For claim_autopsy.parts, document_forensics.marks, chat_thread.messages, causal_chain.events, and fork_path.branches, set "at" to a single exact keyword spoken in that scene's text (e.g. "weekend") so animation fires 80ms before that spoken word.
+3. OPTIONAL WORD-LOCKED CUES ("at" / "wipeAt"): For claim_autopsy.parts, document_forensics.marks, chat_thread.messages, causal_chain.events, fork_path.branches, evidence_board.nodes/links, system_map.flows, layer_peel.layers, loop_cycle.nodes, and before_after_wipe.wipeAt, set "at" (or "wipeAt") to a single exact keyword spoken in that scene's text so animation fires 80ms before that spoken word.
 4. VISUAL HEADLINE RULE (NO SUBTITLE SLIDES): NEVER copy a 20+ word sentence verbatim onto a card. Distill into crisp 2-7 word labels (only kinetic_beat / quote_card / callout_zoom / claim_autopsy.claim may be 6-12 words). NEVER cut mid-word with "...".
 5. STRICT COOLDOWN = 3: Never repeat any template within 3 scenes (including across the boundary with previousChunkLast3Templates).
 6. STRICT GROUNDING: Never invent numbers, fake "const step1 =" code, or unrelated metrics.

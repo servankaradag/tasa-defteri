@@ -2936,6 +2936,26 @@
               <span class="cf-tpl-icon">🔀</span>
               <span>Karar Çatalı</span>
             </button>
+            <button class="cf-tpl-btn" type="button" data-template="evidence_board">
+              <span class="cf-tpl-icon">📌</span>
+              <span>Kanıt Panosu</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="system_map">
+              <span class="cf-tpl-icon">🕸️</span>
+              <span>Sistem Haritası</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="layer_peel">
+              <span class="cf-tpl-icon">🧅</span>
+              <span>Katman Soyma</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="loop_cycle">
+              <span class="cf-tpl-icon">🔄</span>
+              <span>Döngü Çarkı</span>
+            </button>
+            <button class="cf-tpl-btn" type="button" data-template="before_after_wipe">
+              <span class="cf-tpl-icon">✨</span>
+              <span>Önce / Sonra</span>
+            </button>
           </div>
 
           <!-- Dinamik Şablon Form Alanları -->
@@ -3101,7 +3121,7 @@
 
           <div id="cfPreviewFrame" class="video-frame-16x9">
             <span id="cfOverlayBadge" class="cf-overlay-badge">ProRes 4444 Şeffaf · CapCut'a Sürükle</span>
-            <video id="cfPreviewVideo" controls autoplay loop playsinline style="display: none;"></video>
+            <video id="cfPreviewVideo" controls playsinline style="display: none;"></video>
             <img id="cfPreviewImg" class="cf-preview-img" alt="Şeffaf Klip Önizleme" />
             <div id="cfEmptyPreview" class="empty-video">
               Henüz önizlenecek klip seçilmedi.<br />
@@ -3264,10 +3284,16 @@
                     <option value="60">60 FPS (Ultra Akıcı)</option>
                   </select>
                 </div>
-                <label class="checkbox-label" style="padding-bottom: 8px;">
-                  <input id="btIncludeSfxCheck" type="checkbox" checked />
-                  <span><strong>SFX Göm</strong> (Grafik vuruşları)</span>
-                </label>
+                <div style="display:flex;flex-direction:column;gap:6px;padding-bottom:4px;">
+                  <label class="checkbox-label">
+                    <input id="btIncludeSfxCheck" type="checkbox" checked />
+                    <span><strong>SFX Göm</strong> (Grafik vuruşları)</span>
+                  </label>
+                  <label class="checkbox-label" title="Bottom 4px amber progress bar across full Base Track">
+                    <input id="btShowProgressStripCheck" type="checkbox" />
+                    <span id="btProgressStripLabel"><strong>İlerleme Şeridi</strong> (Alt 4px çizgi)</span>
+                  </label>
+                </div>
               </div>
 
               <div class="actions-bar" style="margin-top: 2px;">
@@ -3498,6 +3524,8 @@
       ['Chroma Green (.mp4)', 'Chroma Green (.mp4)'],
       ['Lightweight #00FF00 Green Screen', 'Hafif #00FF00 Yeşil Perde'],
       ['Embed SFX', 'SFX Göm'],
+      ['Progress Strip', 'İlerleme Şeridi'],
+      ['(Bottom 4px line)', '(Alt 4px çizgi)'],
       ['(Beat-synced counter / whoosh / pop)', '(Vuruşa senkron sayaç / whoosh / pop)'],
       ['✨ Generate Clip', '✨ Klibi Üret'],
       ['Generating clip...', 'Klip üretiliyor...'],
@@ -4541,6 +4569,11 @@
         chat_thread: L('AI Chat Thread', 'AI Sohbet'),
         causal_chain: L('Causal Chain', 'Domino Zinciri'),
         fork_path: L('Fork Path', 'Karar Çatalı'),
+        evidence_board: L('Evidence Board', 'Kanıt Panosu'),
+        system_map: L('System Map', 'Sistem Haritası'),
+        layer_peel: L('Layer Peel', 'Katman Soyma'),
+        loop_cycle: L('Loop Cycle', 'Döngü Çarkı'),
+        before_after_wipe: L('Before / After', 'Önce / Sonra'),
       };
       return labels[tpl] || tpl;
     }
@@ -4623,7 +4656,16 @@
       { label: 'FUND', sublabel: '$10K Goal', highlight: true },
     ];
 
+    function pauseAllPreviewMedia() {
+      try { cfEls?.cfPreviewVideo?.pause(); } catch {}
+      try { btEls?.previewVideo?.pause(); } catch {}
+      try { btEls?.voicePlayer?.pause(); } catch {}
+      try { els?.previewVideo?.pause(); } catch {}
+      try { stopAudioAudition(); } catch {}
+    }
+
     function switchStudioTab(mode) {
+      pauseAllPreviewMedia();
       const isV2 = mode === 'v2';
       cfEls.tabBtnV1.classList.toggle('active', !isV2);
       cfEls.tabBtnV2.classList.toggle('active', isV2);
@@ -5788,6 +5830,111 @@ Build Public Tools | chosen | 100% transparent fund | rocket | tools</textarea>
         `;
         return;
       }
+
+      if (template === 'evidence_board') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;"><label for="cfEbKicker">${L('Kicker', 'Üst Etiket')}</label><input id="cfEbKicker" type="text" value="EVIDENCE BOARD" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfEbTitle">${L('Title', 'Başlık')}</label><input id="cfEbTitle" type="text" value="CONNECTING THE CLUES" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfEbTheme">${L('Theme', 'Tema')}</label><select id="cfEbTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select></div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfEbNodes">${L('Nodes (3-6 lines: id | label | note | icon | unknown(true/false) | atWord)', 'Kartlar (3-6 satır: id | etiket | not | ikon | unknown | atKelime)')}</label>
+            <textarea id="cfEbNodes" rows="4" style="font-size:12px;">n1 | Shell Company | Registered 2024 | file_text | false | company
+n2 | Same Wallet | $42K outflow | wallet | false | wallet
+n3 | Silent Partner | Unverified owner | alert | true | partner</textarea>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfEbLinks">${L('Links (from | to | label | atWord)', 'Bağlantılar (from | to | etiket | atKelime)')}</label>
+            <textarea id="cfEbLinks" rows="2" style="font-size:12px;">n1 | n2 | funded | wallet
+n2 | n3 | points to ? | partner</textarea>
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'system_map') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;"><label for="cfSmKicker">${L('Kicker', 'Üst Etiket')}</label><input id="cfSmKicker" type="text" value="ARCHITECTURE" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfSmTitle">${L('Title', 'Başlık')}</label><input id="cfSmTitle" type="text" value="PARALLEL RENDER ENGINE" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfSmFail">${L('Failure Node ID (Optional)', 'Hata Düğüm ID (Opsiyonel)')}</label><input id="cfSmFail" type="text" value="" placeholder="api" /></div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfSmNodes">${L('Nodes (3-6 lines: id | label | client/service/data/external | icon)', 'Düğümler (3-6 satır: id | etiket | client/service/data/external | ikon)')}</label>
+            <textarea id="cfSmNodes" rows="4" style="font-size:12px;">ui | Studio Panel | client | globe
+api | 4x Playwright Pool | service | cpu
+ff | FFmpeg Pipe | data | film
+llm | Gemini Flash | external | bot</textarea>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfSmFlows">${L('Flows (from | to | label | atWord)', 'Akışlar (from | to | etiket | atKelime)')}</label>
+            <textarea id="cfSmFlows" rows="3" style="font-size:12px;">ui | api | dispatch | panel
+api | llm | chunks | gemini
+api | ff | 20 FPS | ffmpeg</textarea>
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'layer_peel') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;"><label for="cfLpKicker">${L('Kicker', 'Üst Etiket')}</label><input id="cfLpKicker" type="text" value="BENEATH THE SURFACE" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfLpTheme">${L('Theme', 'Tema')}</label><select id="cfLpTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select></div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfLpLayers">${L('Upper Layers (2-3 lines: label | note | icon | atWord)', 'Üst Katmanlar (2-3 satır: etiket | not | ikon | atKelime)')}</label>
+            <textarea id="cfLpLayers" rows="3" style="font-size:12px;">Viral AI Pitch | Looks effortless on social media | sparkles | pitch
+Automated Wrapper | Thin prompt template layer | layers | wrapper</textarea>
+          </div>
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;"><label for="cfLpCoreLabel">${L('Core Label', 'Çekirdek Başlık')}</label><input id="cfLpCoreLabel" type="text" value="Manual Human QA" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfLpCoreNote">${L('Core Note', 'Çekirdek Not')}</label><input id="cfLpCoreNote" type="text" value="What actually keeps quality high" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfLpCoreIcon">${L('Core Icon', 'Çekirdek İkon')}</label><select id="cfLpCoreIcon" class="form-select">${buildLucideIconOptionsHtml('cpu')}</select></div>
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'loop_cycle') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;"><label for="cfLcTitle">${L('Title', 'Başlık')}</label><input id="cfLcTitle" type="text" value="COMPOUNDING FLYWHEEL" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfLcCenter">${L('Center Label', 'Merkez Etiket')}</label><input id="cfLcCenter" type="text" value="FEEDBACK LOOP" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfLcAmp">${L('Amplify Index (0-based)', 'Vurgu İndeksi (0-tabanlı)')}</label><input id="cfLcAmp" type="number" min="-1" max="4" value="2" /></div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfLcNodes">${L('Cycle Nodes (3-5 lines: label | icon | atWord)', 'Döngü Düğümleri (3-5 satır: etiket | ikon | atKelime)')}</label>
+            <textarea id="cfLcNodes" rows="4" style="font-size:12px;">Ship Micro Tool | rocket | tool
+Share Public Proof | video | proof
+Earn Audience Trust | heart | trust
+Fund Next Build | dollar | fund</textarea>
+          </div>
+        `;
+        return;
+      }
+
+      if (template === 'before_after_wipe') {
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;"><label for="cfBaKicker">${L('Kicker', 'Üst Etiket')}</label><input id="cfBaKicker" type="text" value="TRANSFORMATION" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfBaWipeAt">${L('Wipe Trigger Word (Optional)', 'Süpürme Kelimesi (Opsiyonel)')}</label><input id="cfBaWipeAt" type="text" value="now" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfBaTheme">${L('Theme', 'Tema')}</label><select id="cfBaTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select></div>
+          </div>
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;"><label for="cfBaBLabel">${L('Before Label', 'Önce Başlık')}</label><input id="cfBaBLabel" type="text" value="BEFORE" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfBaBDetail">${L('Before Detail', 'Önce Detay')}</label><input id="cfBaBDetail" type="text" value="6 hours in After Effects" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfBaBPts">${L('Before Points (comma)', 'Önce Maddeler (virgül)')}</label><input id="cfBaBPts" type="text" value="Manual keyframes, Audio drift" /></div>
+          </div>
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;"><label for="cfBaALabel">${L('After Label', 'Sonra Başlık')}</label><input id="cfBaALabel" type="text" value="AFTER" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfBaADetail">${L('After Detail', 'Sonra Detay')}</label><input id="cfBaADetail" type="text" value="28 seconds at 19 FPS" /></div>
+            <div class="field" style="margin-bottom:0;"><label for="cfBaAPts">${L('After Points (comma)', 'Sonra Maddeler (virgül)')}</label><input id="cfBaAPts" type="text" value="Whisper word sync, 0ms drift" /></div>
+          </div>
+        `;
+        return;
+      }
     }
 
     function buildRoughProp(val) {
@@ -6215,6 +6362,130 @@ Build Public Tools | chosen | 100% transparent fund | rocket | tools</textarea>
         };
       }
 
+      if (cfActiveTemplate === 'evidence_board') {
+        const nodes = String(document.getElementById('cfEbNodes')?.value || '')
+          .split(/\r?\n/)
+          .map((ln) => ln.split('|').map((x) => x.trim()))
+          .filter((c) => c[1])
+          .slice(0, 6)
+          .map((c, idx) => ({
+            id: c[0] || `n${idx + 1}`,
+            label: c[1],
+            note: c[2] || '',
+            icon: c[3] || 'file_text',
+            unknown: (c[4] || '').toLowerCase() === 'true',
+            at: c[5] || '',
+          }));
+        const links = String(document.getElementById('cfEbLinks')?.value || '')
+          .split(/\r?\n/)
+          .map((ln) => ln.split('|').map((x) => x.trim()))
+          .filter((c) => c[0] && c[1])
+          .slice(0, 6)
+          .map((c) => ({ from: c[0], to: c[1], label: c[2] || '', at: c[3] || '' }));
+        return {
+          ...sharedArt,
+          kicker: document.getElementById('cfEbKicker')?.value.trim() || 'EVIDENCE BOARD',
+          title: document.getElementById('cfEbTitle')?.value.trim() || '',
+          nodes,
+          links,
+          theme: document.getElementById('cfEbTheme')?.value || 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'system_map') {
+        const nodes = String(document.getElementById('cfSmNodes')?.value || '')
+          .split(/\r?\n/)
+          .map((ln) => ln.split('|').map((x) => x.trim()))
+          .filter((c) => c[1])
+          .slice(0, 6)
+          .map((c, idx) => ({
+            id: c[0] || `sys_${idx + 1}`,
+            label: c[1],
+            role: ['client', 'service', 'data', 'external'].includes((c[2] || '').toLowerCase()) ? c[2].toLowerCase() : 'service',
+            icon: c[3] || 'cpu',
+          }));
+        const flows = String(document.getElementById('cfSmFlows')?.value || '')
+          .split(/\r?\n/)
+          .map((ln) => ln.split('|').map((x) => x.trim()))
+          .filter((c) => c[0] && c[1])
+          .slice(0, 6)
+          .map((c) => ({ from: c[0], to: c[1], label: c[2] || '', at: c[3] || '' }));
+        return {
+          ...sharedArt,
+          kicker: document.getElementById('cfSmKicker')?.value.trim() || 'ARCHITECTURE',
+          title: document.getElementById('cfSmTitle')?.value.trim() || '',
+          nodes,
+          flows,
+          failureId: document.getElementById('cfSmFail')?.value.trim() || '',
+          theme: 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'layer_peel') {
+        const layers = String(document.getElementById('cfLpLayers')?.value || '')
+          .split(/\r?\n/)
+          .map((ln) => ln.split('|').map((x) => x.trim()))
+          .filter((c) => c[0])
+          .slice(0, 3)
+          .map((c) => ({ label: c[0], note: c[1] || '', icon: c[2] || 'layers', at: c[3] || '' }));
+        return {
+          ...sharedArt,
+          kicker: document.getElementById('cfLpKicker')?.value.trim() || 'BENEATH THE SURFACE',
+          layers,
+          core: {
+            label: document.getElementById('cfLpCoreLabel')?.value.trim() || 'THE CORE',
+            note: document.getElementById('cfLpCoreNote')?.value.trim() || '',
+            icon: document.getElementById('cfLpCoreIcon')?.value || 'cpu',
+          },
+          theme: document.getElementById('cfLpTheme')?.value || 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'loop_cycle') {
+        const nodes = String(document.getElementById('cfLcNodes')?.value || '')
+          .split(/\r?\n/)
+          .map((ln) => ln.split('|').map((x) => x.trim()))
+          .filter((c) => c[0])
+          .slice(0, 5)
+          .map((c) => ({ label: c[0], icon: c[1] || 'sparkles', at: c[2] || '' }));
+        return {
+          ...sharedArt,
+          kicker: 'FEEDBACK LOOP',
+          title: document.getElementById('cfLcTitle')?.value.trim() || '',
+          centerLabel: document.getElementById('cfLcCenter')?.value.trim() || 'CYCLE',
+          nodes,
+          amplifyIndex: Number(document.getElementById('cfLcAmp')?.value),
+          theme: 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'before_after_wipe') {
+        const splitCsv = (id) =>
+          String(document.getElementById(id)?.value || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 3);
+        return {
+          ...sharedArt,
+          kicker: document.getElementById('cfBaKicker')?.value.trim() || 'TRANSFORMATION',
+          before: {
+            label: document.getElementById('cfBaBLabel')?.value.trim() || 'BEFORE',
+            detail: document.getElementById('cfBaBDetail')?.value.trim() || '',
+            icon: 'clock',
+            points: splitCsv('cfBaBPts'),
+          },
+          after: {
+            label: document.getElementById('cfBaALabel')?.value.trim() || 'AFTER',
+            detail: document.getElementById('cfBaADetail')?.value.trim() || '',
+            icon: 'rocket',
+            points: splitCsv('cfBaAPts'),
+          },
+          wipeAt: document.getElementById('cfBaWipeAt')?.value.trim() || '',
+          theme: document.getElementById('cfBaTheme')?.value || 'dark_slate',
+        };
+      }
+
       return sharedArt;
     }
 
@@ -6267,7 +6538,6 @@ Build Public Tools | chosen | 100% transparent fund | rocket | tools</textarea>
         if (forceReload || !cfEls.cfPreviewVideo.src.includes(clip.fileUrl)) {
           cfEls.cfPreviewVideo.src = nextUrl;
           cfEls.cfPreviewVideo.load();
-          cfEls.cfPreviewVideo.play().catch(() => {});
         }
       }
 
@@ -6839,6 +7109,7 @@ Build Public Tools | chosen | 100% transparent fund | rocket | tools</textarea>
       outputNameInput: document.getElementById('btOutputNameInput'),
       fpsSelect: document.getElementById('btFpsSelect'),
       includeSfxCheck: document.getElementById('btIncludeSfxCheck'),
+      showProgressStripCheck: document.getElementById('btShowProgressStripCheck'),
       saveHint: document.getElementById('btSaveHint'),
       renderBtn: document.getElementById('btRenderBtn'),
       progressCard: document.getElementById('btProgressCard'),
@@ -6883,6 +7154,11 @@ Build Public Tools | chosen | 100% transparent fund | rocket | tools</textarea>
         { id: 'chat_thread', label: L('🤖 AI Chat Thread (chat_thread)', '🤖 AI Sohbet (chat_thread)') },
         { id: 'causal_chain', label: L('⛓️ Causal Chain (causal_chain)', '⛓️ Domino Zinciri (causal_chain)') },
         { id: 'fork_path', label: L('🔀 Fork Path (fork_path)', '🔀 Karar Çatalı (fork_path)') },
+        { id: 'evidence_board', label: L('📌 Evidence Board (evidence_board)', '📌 Kanıt Panosu (evidence_board)') },
+        { id: 'system_map', label: L('🕸️ System Map (system_map)', '🕸️ Sistem Haritası (system_map)') },
+        { id: 'layer_peel', label: L('🧅 Layer Peel (layer_peel)', '🧅 Katman Soyma (layer_peel)') },
+        { id: 'loop_cycle', label: L('🔄 Loop Cycle (loop_cycle)', '🔄 Döngü Çarkı (loop_cycle)') },
+        { id: 'before_after_wipe', label: L('✨ Before / After (before_after_wipe)', '✨ Önce / Sonra (before_after_wipe)') },
       ];
     }
 
@@ -6898,6 +7174,7 @@ Build Public Tools | chosen | 100% transparent fund | rocket | tools</textarea>
     let btSaveTimer = null;
 
     function switchV2SubTab(sub) {
+      pauseAllPreviewMedia();
       const isBt = sub === 'basetrack';
       btEls.subBtnClips.classList.toggle('active', !isBt);
       btEls.subBtnBaseTrack.classList.toggle('active', isBt);
@@ -7271,6 +7548,84 @@ Build Public Tools | chosen | 100% transparent fund | rocket | tools</textarea>
             { label: 'Old Way', fate: 'dead_end', note: 'Dead end', icon: 'x', at: '' },
             { label: 'New Way', fate: 'chosen', note: 'Chosen path', icon: 'rocket', at: '' },
           ],
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'evidence_board') {
+        return {
+          kicker: 'EVIDENCE BOARD',
+          title: 'CONNECTING THE CLUES',
+          nodes: [
+            { id: 'n1', label: 'Primary Clue', note: 'Verified log', icon: 'file_text', unknown: false, at: '' },
+            { id: 'n2', label: 'Hidden Link', note: 'Shared trail', icon: 'search', unknown: false, at: '' },
+            { id: 'n3', label: 'Unknown Piece', note: 'Missing source', icon: 'alert', unknown: true, at: '' },
+          ],
+          links: [
+            { from: 'n1', to: 'n2', label: 'linked', at: '' },
+            { from: 'n2', to: 'n3', label: 'points to ?', at: '' },
+          ],
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'system_map') {
+        return {
+          kicker: 'ARCHITECTURE',
+          title: 'DATA FLOW',
+          nodes: [
+            { id: 'client', label: 'Client UI', role: 'client', icon: 'globe' },
+            { id: 'api', label: 'Core Service', role: 'service', icon: 'cpu' },
+            { id: 'db', label: 'Data Store', role: 'data', icon: 'database' },
+          ],
+          flows: [
+            { from: 'client', to: 'api', label: 'request', at: '' },
+            { from: 'api', to: 'db', label: 'sync', at: '' },
+          ],
+          failureId: '',
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'layer_peel') {
+        return {
+          kicker: 'BENEATH THE SURFACE',
+          layers: [
+            { label: 'Surface Pitch', note: 'What looks simple on top', icon: 'sparkles', at: '' },
+            { label: 'Hidden Layer', note: 'Complex glue code', icon: 'layers', at: '' },
+          ],
+          core: { label: 'The Real Core', note: 'What actually drives results', icon: 'cpu' },
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'loop_cycle') {
+        return {
+          kicker: 'FEEDBACK LOOP',
+          title: 'COMPOUNDING CYCLE',
+          centerLabel: 'CYCLE',
+          nodes: [
+            { label: 'Ship Tool', icon: 'rocket', at: '' },
+            { label: 'Publish Proof', icon: 'video', at: '' },
+            { label: 'Grow Trust', icon: 'heart', at: '' },
+            { label: 'Fund Next', icon: 'dollar', at: '' },
+          ],
+          amplifyIndex: 2,
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'before_after_wipe') {
+        return {
+          kicker: 'TRANSFORMATION',
+          before: { label: 'BEFORE', detail: 'Slow manual workflow', icon: 'clock', points: ['Manual steps', 'Audio drift'] },
+          after: { label: 'AFTER', detail: 'Automated parallel engine', icon: 'rocket', points: ['Word-locked beats', 'Zero drift'] },
+          wipeAt: '',
           theme: 'dark_slate',
           cameraMove: 'zoom_in',
           layout: 'centered',
@@ -8109,6 +8464,172 @@ Build Public Tools | chosen | 100% transparent fund | rocket | tools</textarea>
         `;
       }
 
+      if (tpl === 'evidence_board') {
+        const nodes = Array.isArray(p.nodes) && p.nodes.length >= 3 ? p.nodes : [{ id: 'n1', label: '', note: '', icon: 'file_text', unknown: false, at: '' }, { id: 'n2', label: '', note: '', icon: 'search', unknown: false, at: '' }, { id: 'n3', label: '', note: '', icon: 'alert', unknown: true, at: '' }];
+        const links = Array.isArray(p.links) ? p.links : [];
+        const nHtml = nodes
+          .map(
+            (nd, ni) => `
+              <div class="cf-node-row" style="grid-template-columns:0.55fr 1.2fr 1.1fr 0.75fr 0.55fr 0.65fr;">
+                <input type="text" data-bt-ebn="${ni}" data-bt-ebk="id" value="${escapeHtml(nd.id || `n${ni + 1}`)}" placeholder="id" />
+                <input type="text" data-bt-ebn="${ni}" data-bt-ebk="label" value="${escapeHtml(nd.label || '')}" placeholder="${L('Label', 'Etiket')}" />
+                <input type="text" data-bt-ebn="${ni}" data-bt-ebk="note" value="${escapeHtml(nd.note || '')}" placeholder="${L('Note', 'Not')}" />
+                <select class="form-select" data-bt-ebn="${ni}" data-bt-ebk="icon">${buildLucideIconOptionsHtml(nd.icon || 'file_text')}</select>
+                <label class="checkbox-label" style="font-size:11px;gap:4px;"><input type="checkbox" data-bt-ebn="${ni}" data-bt-ebk="unknown" ${nd.unknown ? 'checked' : ''} /><span>?</span></label>
+                <input type="text" data-bt-ebn="${ni}" data-bt-ebk="at" value="${escapeHtml(nd.at || '')}" placeholder="at" />
+              </div>`
+          )
+          .join('');
+        const lHtml = links
+          .map(
+            (lk, li) => `
+              <div class="cf-node-row" style="grid-template-columns:0.8fr 0.8fr 1.2fr 0.8fr;">
+                <input type="text" data-bt-ebl="${li}" data-bt-eblk="from" value="${escapeHtml(lk.from || '')}" placeholder="from" />
+                <input type="text" data-bt-ebl="${li}" data-bt-eblk="to" value="${escapeHtml(lk.to || '')}" placeholder="to" />
+                <input type="text" data-bt-ebl="${li}" data-bt-eblk="label" value="${escapeHtml(lk.label || '')}" placeholder="${L('Link label', 'Bağ etiketi')}" />
+                <input type="text" data-bt-ebl="${li}" data-bt-eblk="at" value="${escapeHtml(lk.at || '')}" placeholder="at" />
+              </div>`
+          )
+          .join('');
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div><label>${L('Kicker', 'Üst Etiket')}</label><input type="text" data-bt-field="kicker" value="${escapeHtml(p.kicker || '')}" /></div>
+              <div><label>${L('Title', 'Başlık')}</label><input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" /></div>
+              <div><label>${L('Theme', 'Tema')}</label><select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select></div>
+            </div>
+            <div class="cf-node-list">${nHtml}</div>
+            ${lHtml ? `<div class="cf-node-list" style="margin-top:6px;">${lHtml}</div>` : ''}
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'system_map') {
+        const nodes = Array.isArray(p.nodes) && p.nodes.length >= 3 ? p.nodes : [{ id: 'client', label: '', role: 'client', icon: 'globe' }, { id: 'api', label: '', role: 'service', icon: 'cpu' }, { id: 'db', label: '', role: 'data', icon: 'database' }];
+        const flows = Array.isArray(p.flows) ? p.flows : [];
+        const nHtml = nodes
+          .map(
+            (nd, ni) => `
+              <div class="cf-node-row" style="grid-template-columns:0.7fr 1.4fr 0.9fr 0.9fr;">
+                <input type="text" data-bt-smn="${ni}" data-bt-smk="id" value="${escapeHtml(nd.id || '')}" placeholder="id" />
+                <input type="text" data-bt-smn="${ni}" data-bt-smk="label" value="${escapeHtml(nd.label || '')}" placeholder="${L('Node', 'Düğüm')}" />
+                <select class="form-select" data-bt-smn="${ni}" data-bt-smk="role">
+                  <option value="client" ${nd.role === 'client' ? 'selected' : ''}>client</option>
+                  <option value="service" ${(nd.role || 'service') === 'service' ? 'selected' : ''}>service</option>
+                  <option value="data" ${nd.role === 'data' ? 'selected' : ''}>data</option>
+                  <option value="external" ${nd.role === 'external' ? 'selected' : ''}>external</option>
+                </select>
+                <select class="form-select" data-bt-smn="${ni}" data-bt-smk="icon">${buildLucideIconOptionsHtml(nd.icon || 'cpu')}</select>
+              </div>`
+          )
+          .join('');
+        const fHtml = flows
+          .map(
+            (fl, fi) => `
+              <div class="cf-node-row" style="grid-template-columns:0.8fr 0.8fr 1.2fr 0.8fr;">
+                <input type="text" data-bt-smf="${fi}" data-bt-smfk="from" value="${escapeHtml(fl.from || '')}" placeholder="from" />
+                <input type="text" data-bt-smf="${fi}" data-bt-smfk="to" value="${escapeHtml(fl.to || '')}" placeholder="to" />
+                <input type="text" data-bt-smf="${fi}" data-bt-smfk="label" value="${escapeHtml(fl.label || '')}" placeholder="${L('Flow', 'Akış')}" />
+                <input type="text" data-bt-smf="${fi}" data-bt-smfk="at" value="${escapeHtml(fl.at || '')}" placeholder="at" />
+              </div>`
+          )
+          .join('');
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div><label>${L('Title', 'Başlık')}</label><input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" /></div>
+              <div><label>${L('Failure ID', 'Hata Düğüm ID')}</label><input type="text" data-bt-field="failureId" value="${escapeHtml(p.failureId || '')}" placeholder="api" /></div>
+              <div><label>${L('Theme', 'Tema')}</label><select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select></div>
+            </div>
+            <div class="cf-node-list">${nHtml}</div>
+            ${fHtml ? `<div class="cf-node-list" style="margin-top:6px;">${fHtml}</div>` : ''}
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'layer_peel') {
+        const layers = Array.isArray(p.layers) && p.layers.length >= 2 ? p.layers : [{ label: '', note: '', icon: 'sparkles', at: '' }, { label: '', note: '', icon: 'layers', at: '' }];
+        const core = p.core && typeof p.core === 'object' ? p.core : { label: '', note: '', icon: 'cpu' };
+        const lyHtml = layers
+          .map(
+            (ly, li) => `
+              <div class="cf-node-row" style="grid-template-columns:1.2fr 1.4fr 0.8fr 0.7fr;">
+                <input type="text" data-bt-ly="${li}" data-bt-lyk="label" value="${escapeHtml(ly.label || '')}" placeholder="Layer ${li + 1}" />
+                <input type="text" data-bt-ly="${li}" data-bt-lyk="note" value="${escapeHtml(ly.note || '')}" placeholder="${L('Note', 'Not')}" />
+                <select class="form-select" data-bt-ly="${li}" data-bt-lyk="icon">${buildLucideIconOptionsHtml(ly.icon || 'layers')}</select>
+                <input type="text" data-bt-ly="${li}" data-bt-lyk="at" value="${escapeHtml(ly.at || '')}" placeholder="at" />
+              </div>`
+          )
+          .join('');
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-2">
+              <div><label>${L('Kicker', 'Üst Etiket')}</label><input type="text" data-bt-field="kicker" value="${escapeHtml(p.kicker || '')}" /></div>
+              <div><label>${L('Theme', 'Tema')}</label><select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select></div>
+            </div>
+            <div class="cf-node-list">${lyHtml}</div>
+            <div class="bt-mini-grid-3" style="margin-top:6px;">
+              <div><label>${L('Core Label', 'Çekirdek')}</label><input type="text" data-bt-core="label" value="${escapeHtml(core.label || '')}" /></div>
+              <div><label>${L('Core Note', 'Çekirdek Not')}</label><input type="text" data-bt-core="note" value="${escapeHtml(core.note || '')}" /></div>
+              <div><label>${L('Core Icon', 'İkon')}</label><select class="form-select" data-bt-core="icon">${buildLucideIconOptionsHtml(core.icon || 'cpu')}</select></div>
+            </div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'loop_cycle') {
+        const nodes = Array.isArray(p.nodes) && p.nodes.length >= 3 ? p.nodes : [{ label: '', icon: 'rocket', at: '' }, { label: '', icon: 'video', at: '' }, { label: '', icon: 'heart', at: '' }];
+        const nHtml = nodes
+          .map(
+            (nd, ni) => `
+              <div class="cf-node-row" style="grid-template-columns:1.6fr 0.9fr 0.8fr;">
+                <input type="text" data-bt-lc="${ni}" data-bt-lck="label" value="${escapeHtml(nd.label || '')}" placeholder="Node ${ni + 1}" />
+                <select class="form-select" data-bt-lc="${ni}" data-bt-lck="icon">${buildLucideIconOptionsHtml(nd.icon || 'sparkles')}</select>
+                <input type="text" data-bt-lc="${ni}" data-bt-lck="at" value="${escapeHtml(nd.at || '')}" placeholder="at" />
+              </div>`
+          )
+          .join('');
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div><label>${L('Title', 'Başlık')}</label><input type="text" data-bt-field="title" value="${escapeHtml(p.title || '')}" /></div>
+              <div><label>${L('Center Label', 'Merkez')}</label><input type="text" data-bt-field="centerLabel" value="${escapeHtml(p.centerLabel || '')}" /></div>
+              <div><label>${L('Amplify Index', 'Vurgu İndeks')}</label><input type="number" min="-1" max="4" data-bt-field="amplifyIndex" value="${escapeHtml(p.amplifyIndex ?? -1)}" /></div>
+            </div>
+            <div class="cf-node-list">${nHtml}</div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'before_after_wipe') {
+        const b = p.before && typeof p.before === 'object' ? p.before : { label: 'BEFORE', detail: '', points: [] };
+        const a = p.after && typeof p.after === 'object' ? p.after : { label: 'AFTER', detail: '', points: [] };
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div><label>${L('Kicker', 'Üst Etiket')}</label><input type="text" data-bt-field="kicker" value="${escapeHtml(p.kicker || '')}" /></div>
+              <div><label>${L('Wipe Word (wipeAt)', 'Süpürme Kelimesi')}</label><input type="text" data-bt-field="wipeAt" value="${escapeHtml(p.wipeAt || '')}" placeholder="now" /></div>
+              <div><label>${L('Theme', 'Tema')}</label><select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select></div>
+            </div>
+            <div class="bt-mini-grid-3">
+              <div><label>${L('Before Label', 'Önce')}</label><input type="text" data-bt-ba="before" data-bt-bak="label" value="${escapeHtml(b.label || '')}" /></div>
+              <div><label>${L('Before Detail', 'Önce Detay')}</label><input type="text" data-bt-ba="before" data-bt-bak="detail" value="${escapeHtml(b.detail || '')}" /></div>
+              <div><label>${L('Before Points (,)', 'Önce Maddeler (,)')}</label><input type="text" data-bt-ba="before" data-bt-bak="points" value="${escapeHtml(Array.isArray(b.points) ? b.points.join(', ') : '')}" /></div>
+            </div>
+            <div class="bt-mini-grid-3">
+              <div><label>${L('After Label', 'Sonra')}</label><input type="text" data-bt-ba="after" data-bt-bak="label" value="${escapeHtml(a.label || '')}" /></div>
+              <div><label>${L('After Detail', 'Sonra Detay')}</label><input type="text" data-bt-ba="after" data-bt-bak="detail" value="${escapeHtml(a.detail || '')}" /></div>
+              <div><label>${L('After Points (,)', 'Sonra Maddeler (,)')}</label><input type="text" data-bt-ba="after" data-bt-bak="points" value="${escapeHtml(Array.isArray(a.points) ? a.points.join(', ') : '')}" /></div>
+            </div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
       return '';
     }
 
@@ -8619,6 +9140,7 @@ Build Public Tools | chosen | 100% transparent fund | rocket | tools</textarea>
             scenes: proj.scenes,
             fps: Number(btEls.fpsSelect.value) === 60 ? 60 : 30,
             includeSfx: Boolean(btEls.includeSfxCheck.checked),
+            showProgressStrip: Boolean(btEls.showProgressStripCheck?.checked),
             outputName: btEls.outputNameInput.value.trim(),
           }),
         });
@@ -8908,7 +9430,7 @@ Build Public Tools | chosen | 100% transparent fund | rocket | tools</textarea>
 
       if (el.dataset.btField) {
         const key = el.dataset.btField;
-        if (key === 'toValue' || key === 'current' || key === 'target' || key === 'value' || key === 'highlightIndex' || key === 'highlightLine') {
+        if (key === 'toValue' || key === 'current' || key === 'target' || key === 'value' || key === 'highlightIndex' || key === 'highlightLine' || key === 'amplifyIndex') {
           sc.props[key] = Number(el.value) || 0;
           if (key === 'toValue' && sc.props.toValue === 0) sc.props.fromValue = 0;
         } else if (key === 'codeLines') {
@@ -9081,6 +9603,78 @@ Build Public Tools | chosen | 100% transparent fund | rocket | tools</textarea>
         if (!Array.isArray(sc.props.branches)) sc.props.branches = [];
         if (!sc.props.branches[bi]) sc.props.branches[bi] = { label: '', fate: 'dead_end', note: '', icon: 'compass', at: '' };
         sc.props.branches[bi][brk] = el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+
+      if (el.dataset.btEbn !== undefined) {
+        const ni = Number(el.dataset.btEbn);
+        const k = el.dataset.btEbk;
+        if (!Array.isArray(sc.props.nodes)) sc.props.nodes = [];
+        if (!sc.props.nodes[ni]) sc.props.nodes[ni] = { id: `n${ni + 1}`, label: '', note: '', icon: 'file_text', unknown: false, at: '' };
+        sc.props.nodes[ni][k] = k === 'unknown' ? Boolean(el.checked) : el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+      if (el.dataset.btEbl !== undefined) {
+        const li = Number(el.dataset.btEbl);
+        const k = el.dataset.btEblk;
+        if (!Array.isArray(sc.props.links)) sc.props.links = [];
+        if (!sc.props.links[li]) sc.props.links[li] = { from: '', to: '', label: '', at: '' };
+        sc.props.links[li][k] = el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+      if (el.dataset.btSmn !== undefined) {
+        const ni = Number(el.dataset.btSmn);
+        const k = el.dataset.btSmk;
+        if (!Array.isArray(sc.props.nodes)) sc.props.nodes = [];
+        if (!sc.props.nodes[ni]) sc.props.nodes[ni] = { id: `sys_${ni + 1}`, label: '', role: 'service', icon: 'cpu' };
+        sc.props.nodes[ni][k] = el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+      if (el.dataset.btSmf !== undefined) {
+        const fi = Number(el.dataset.btSmf);
+        const k = el.dataset.btSmfk;
+        if (!Array.isArray(sc.props.flows)) sc.props.flows = [];
+        if (!sc.props.flows[fi]) sc.props.flows[fi] = { from: '', to: '', label: '', at: '' };
+        sc.props.flows[fi][k] = el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+      if (el.dataset.btLy !== undefined) {
+        const li = Number(el.dataset.btLy);
+        const k = el.dataset.btLyk;
+        if (!Array.isArray(sc.props.layers)) sc.props.layers = [];
+        if (!sc.props.layers[li]) sc.props.layers[li] = { label: '', note: '', icon: 'layers', at: '' };
+        sc.props.layers[li][k] = el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+      if (el.dataset.btCore) {
+        const k = el.dataset.btCore;
+        sc.props.core = sc.props.core && typeof sc.props.core === 'object' ? { ...sc.props.core } : { label: '', note: '', icon: 'cpu' };
+        sc.props.core[k] = el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+      if (el.dataset.btLc !== undefined) {
+        const ni = Number(el.dataset.btLc);
+        const k = el.dataset.btLck;
+        if (!Array.isArray(sc.props.nodes)) sc.props.nodes = [];
+        if (!sc.props.nodes[ni]) sc.props.nodes[ni] = { label: '', icon: 'sparkles', at: '' };
+        sc.props.nodes[ni][k] = el.value;
+        scheduleBtScenesSave();
+        return;
+      }
+      if (el.dataset.btBa) {
+        const side = el.dataset.btBa;
+        const k = el.dataset.btBak;
+        sc.props[side] = sc.props[side] && typeof sc.props[side] === 'object' ? { ...sc.props[side] } : { label: '', detail: '', points: [] };
+        sc.props[side][k] = k === 'points'
+          ? String(el.value || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3)
+          : el.value;
         scheduleBtScenesSave();
         return;
       }
