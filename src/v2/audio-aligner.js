@@ -84,8 +84,8 @@ function protectDots(text) {
   // 1. Protect full URLs (http://... or https://...)
   s = s.replace(/https?:\/\/[^\s]+/gi, (m) => m.replace(/\./g, DOT_SENTINEL));
 
-  // 2. Protect ellipses (... or ..)
-  s = s.replace(/\.{2,}/g, (m) => DOT_SENTINEL.repeat(m.length));
+  // 2. Protect mid-clause ellipses (... or ..), while allowing sentence-ending ellipses followed by a new sentence to split cleanly
+  s = s.replace(/\.{2,}(?!\s+[A-ZÇĞİÖŞÜ"“‘])/g, (m) => DOT_SENTINEL.repeat(m.length));
 
   // 3. Protect multi-dot abbreviations (e.g., i.e., a.m., p.m., U.S., Ph.D.)
   s = s.replace(MULTI_DOT_ABBREVS_RX, (m) => m.replace(/\./g, DOT_SENTINEL));
@@ -213,36 +213,50 @@ export function smartSplitSentences(scriptText, { maxWordsPerScene = 22, minHalf
   const rawSentences = [];
   for (const para of paragraphs) {
     const protectedPara = protectDots(para);
-    const matches = protectedPara.match(/[^.!?]+[.!?]+["'”’)\]]*|[^.!?]+$/g) || [protectedPara];
+    // Split on sentence-ending punctuation including Unicode ellipsis (…) and sentence-breaking ...
+    const matches = protectedPara.match(/[^.!?…]+(?:[.!?…]+["'”’)\]]*)|[^.!?…]+$/g) || [protectedPara];
     for (const m of matches) {
       const restored = restoreDots(m).trim();
       if (restored) rawSentences.push(restored);
     }
   }
 
-  // Split overly long sentences at natural punctuation / conjunction boundaries
+  // Split overly long sentences (or compound semicolon sentences >= 12 words) at natural boundaries
   const expanded = [];
   for (const sent of rawSentences) {
-    const parts = splitLongSentenceNaturally(sent, {
-      maxWords: maxWordsPerScene,
-      minHalfWords,
-    });
-    for (const p of parts) {
-      if (p) expanded.push(p);
+    const semParts =
+      countWords(sent) >= 12 && /;/.test(sent)
+        ? sent
+            .split(/;\s+/)
+            .map((p, i, arr) => (i < arr.length - 1 ? `${p.trim()};` : p.trim()))
+            .filter(Boolean)
+        : [sent];
+    const validSemParts = semParts.length >= 2 && semParts.every((p) => countWords(p) >= 4) ? semParts : [sent];
+    for (const seg of validSemParts) {
+      const parts = splitLongSentenceNaturally(seg, {
+        maxWords: maxWordsPerScene,
+        minHalfWords,
+      });
+      for (const p of parts) {
+        if (p) expanded.push(p);
+      }
     }
   }
 
-  // Merge orphaned 1-2 word fragments cleanly into neighbor (never leave dangling 1-2 word scenes)
+  // Merge ONLY tiny 1-2 word interjections/orphans (e.g. "Wait."), NEVER merging two full sentences (>= 3 words)
   const merged = [];
   for (const chunk of expanded) {
     const wc = countWords(chunk);
-    if (wc <= 2 && merged.length > 0) {
-      merged[merged.length - 1] = `${merged[merged.length - 1]} ${chunk}`.trim();
+    const prev = merged.length > 0 ? merged[merged.length - 1] : '';
+    const prevHasSentenceEnd = /[.!?…]["'”’)\]]*$/.test(prev);
+    const chunkIsShortInterjection = wc <= 2 && countWords(prev) <= 14;
+    if (wc <= 2 && merged.length > 0 && (!prevHasSentenceEnd || chunkIsShortInterjection)) {
+      merged[merged.length - 1] = `${prev} ${chunk}`.trim();
     } else {
       merged.push(chunk);
     }
   }
-  if (merged.length >= 2 && countWords(merged[0]) <= 2) {
+  if (merged.length >= 2 && countWords(merged[0]) <= 2 && countWords(merged[1]) <= 14) {
     merged[1] = `${merged[0]} ${merged[1]}`.trim();
     merged.shift();
   }
@@ -306,7 +320,7 @@ export function buildProportionalScenes(sentences, totalDurationSec) {
     cursor = end;
   }
 
-  return scenes;
+  return applyAntiFreezePass(scenes, [], total);
 }
 
 // ============================================================================
@@ -844,7 +858,230 @@ export function alignSentencesToWhisperWords(sentences, whisperWords, totalDurat
     };
   });
 
-  return { scenes, matchedRatio, lowConfidence: false };
+  const finalScenes = applyAntiFreezePass(scenes, whisperWords, total);
+  return { scenes: finalScenes, matchedRatio, lowConfidence: false };
+}
+
+/**
+ * Post-Whisper Anti-Freeze Pass:
+ * Prevents frozen cards (> 7.5s) by splitting cleanly on real speech pauses (>= 0.65s)
+ * or strong internal sentence/punctuation boundaries while keeping every sub-scene >= 2.0s and >= 3 words
+ * and preserving exact contiguous [0..total] timeline and relative words [{ w, t }].
+ */
+export function applyAntiFreezePass(
+  scenes,
+  whisperWords = [],
+  totalDurationSec = null,
+  { maxSceneSec = 7.5, minPauseSec = 0.65, minSubSceneSec = 2.0, minSubWords = 3 } = {}
+) {
+  if (!Array.isArray(scenes) || scenes.length === 0) return [];
+  const absWhisper = Array.isArray(whisperWords) ? whisperWords : [];
+
+  const findBestTextSplitIdx = (words, approxIdx) => {
+    const n = words.length;
+    if (n < minSubWords * 2) return -1;
+    const minI = minSubWords;
+    const maxI = n - minSubWords;
+
+    const searchBoundary = (rx, maxDist = n) => {
+      let best = -1;
+      let bestDist = Infinity;
+      for (let i = minI; i <= maxI; i++) {
+        if (rx.test(words[i - 1])) {
+          const d = Math.abs(i - approxIdx);
+          if (d <= maxDist && d < bestDist) {
+            bestDist = d;
+            best = i;
+          }
+        }
+      }
+      return best;
+    };
+
+    // Priority 1: sentence terminator (. ! ? …) anywhere valid
+    let idx = searchBoundary(/[.!?…]["'”’)\]]*$/);
+    if (idx !== -1) return idx;
+    // Priority 2: semicolon / colon / dash / comma near target
+    idx = searchBoundary(/[;:—–,]["'”’)\]]*$/, Math.max(4, Math.ceil(n * 0.4)));
+    if (idx !== -1) return idx;
+    // Priority 3: conjunction word near target
+    let bestConj = -1;
+    let bestConjDist = Infinity;
+    for (let i = minI; i <= maxI; i++) {
+      const clean = words[i].toLocaleLowerCase('tr-TR').replace(/^["'“(]+|["'”),.;:!?…]+$/g, '');
+      if (CONJUNCTION_WORDS.has(clean)) {
+        const d = Math.abs(i - approxIdx);
+        if (d <= Math.max(4, Math.ceil(n * 0.35)) && d < bestConjDist) {
+          bestConjDist = d;
+          bestConj = i;
+        }
+      }
+    }
+    if (bestConj !== -1) return bestConj;
+    // Priority 4: exact pause-projected word index clamped into [minI, maxI]
+    return Math.max(minI, Math.min(maxI, Math.round(approxIdx)));
+  };
+
+  const splitSingleScene = (scene) => {
+    const startSec = round3(Number(scene.startSec) || 0);
+    const endSec = round3(Number(scene.endSec) || startSec + (Number(scene.durationSec) || 0));
+    const dur = round3(endSec - startSec);
+    if (dur <= maxSceneSec) return null;
+
+    const textWords = String(scene.scriptExcerpt || '').trim().split(/\s+/).filter(Boolean);
+    if (textWords.length < minSubWords * 2) return null;
+
+    // Collect timed words inside this scene with both start and end
+    let timed = absWhisper
+      .filter((w) => Number.isFinite(Number(w?.start)) && Number(w.start) >= startSec - 0.03 && Number(w.start) <= endSec + 0.02)
+      .map((w) => ({
+        w: String(w.word || w.w || '').trim(),
+        start: Number(w.start),
+        end: Number.isFinite(Number(w.end)) && Number(w.end) >= Number(w.start) ? Number(w.end) : Number(w.start) + 0.18,
+      }))
+      .filter((w) => w.w);
+
+    if (timed.length < 2 && Array.isArray(scene.words) && scene.words.length >= 2) {
+      timed = scene.words
+        .map((w) => ({
+          w: String(w.w || w.word || '').trim(),
+          start: startSec + (Number(w.t) || 0),
+          end: startSec + (Number(w.t) || 0) + (Number.isFinite(Number(w.d)) ? Number(w.d) : 0.18),
+        }))
+        .filter((w) => w.w)
+        .sort((a, b) => a.start - b.start);
+    }
+
+    // 1) Look for clearest speech pause >= minPauseSec (0.65s) keeping both halves >= minSubSceneSec (2.0s)
+    let bestCutSec = null;
+    let bestApproxWordIdx = null;
+    let bestGap = 0;
+
+    if (timed.length >= 2) {
+      for (let i = 0; i < timed.length - 1; i++) {
+        const gap = timed[i + 1].start - timed[i].end;
+        if (gap < minPauseSec) continue;
+        const candidateCut = round3(Math.max(timed[i].end + 0.02, timed[i + 1].start - 0.05));
+        if (candidateCut - startSec < minSubSceneSec || endSec - candidateCut < minSubSceneSec) continue;
+        // Prefer the longest genuine pause (slight tie-breaker toward center)
+        const centerBias = 1 - Math.abs((candidateCut - startSec) / dur - 0.5) * 0.25;
+        const score = gap * centerBias;
+        if (score > bestGap) {
+          bestGap = score;
+          bestCutSec = candidateCut;
+          const frac = (i + 1) / timed.length;
+          bestApproxWordIdx = frac * textWords.length;
+        }
+      }
+    }
+
+    // 2) Fallback: if scene > maxSceneSec has internal sentence boundary or strong punctuation (;, :, —, ,)
+    let splitWordIdx = -1;
+    if (bestCutSec !== null) {
+      splitWordIdx = findBestTextSplitIdx(textWords, bestApproxWordIdx);
+    } else {
+      const approxMid = textWords.length / 2;
+      const minI = minSubWords;
+      const maxI = textWords.length - minSubWords;
+      let strongIdx = -1;
+      let strongDist = Infinity;
+      for (let i = minI; i <= maxI; i++) {
+        if (/[.!?…;:—–,]["'”’)\]]*$/.test(textWords[i - 1])) {
+          const d = Math.abs(i - approxMid);
+          if (d < strongDist) {
+            strongDist = d;
+            strongIdx = i;
+          }
+        }
+      }
+      if (strongIdx !== -1) {
+        const frac = strongIdx / textWords.length;
+        let candidateCut = round3(startSec + dur * frac);
+        // Snap candidateCut to nearest timed word start if available
+        if (timed.length >= 4) {
+          const wTargetIdx = Math.max(1, Math.min(timed.length - 1, Math.round(frac * timed.length)));
+          const snapped = round3(Math.max(startSec + minSubSceneSec, Math.min(endSec - minSubSceneSec, timed[wTargetIdx].start - 0.04)));
+          if (snapped - startSec >= minSubSceneSec && endSec - snapped >= minSubSceneSec) {
+            candidateCut = snapped;
+          }
+        }
+        if (candidateCut - startSec >= minSubSceneSec && endSec - candidateCut >= minSubSceneSec) {
+          bestCutSec = candidateCut;
+          splitWordIdx = strongIdx;
+        }
+      }
+    }
+
+    if (bestCutSec === null || splitWordIdx < minSubWords || textWords.length - splitWordIdx < minSubWords) {
+      return null;
+    }
+
+    const leftText = textWords.slice(0, splitWordIdx).join(' ').trim();
+    const rightText = textWords.slice(splitWordIdx).join(' ').trim();
+    if (!leftText || !rightText) return null;
+
+    const leftDur = round3(bestCutSec - startSec);
+    const rightDur = round3(endSec - bestCutSec);
+    const relCut = round3(bestCutSec - startSec);
+    const origWords = Array.isArray(scene.words) ? scene.words : [];
+
+    const leftWords = origWords
+      .filter((w) => Number(w?.t) <= relCut + 0.02)
+      .map((w) => ({ w: w.w, t: round3(Math.max(0, Math.min(leftDur, Number(w.t) || 0))) }));
+    const rightWords = origWords
+      .filter((w) => Number(w?.t) >= relCut - 0.02)
+      .map((w) => ({ w: w.w, t: round3(Math.max(0, Math.min(rightDur, (Number(w.t) || 0) - relCut))) }));
+
+    return [
+      {
+        ...scene,
+        startSec,
+        endSec: bestCutSec,
+        durationSec: leftDur,
+        scriptExcerpt: leftText,
+        words: leftWords,
+      },
+      {
+        ...scene,
+        startSec: bestCutSec,
+        endSec,
+        durationSec: rightDur,
+        scriptExcerpt: rightText,
+        words: rightWords,
+      },
+    ];
+  };
+
+  let current = scenes.map((s) => ({ ...s }));
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false;
+    const next = [];
+    for (const sc of current) {
+      const split = splitSingleScene(sc);
+      if (split) {
+        next.push(split[0], split[1]);
+        changed = true;
+      } else {
+        next.push(sc);
+      }
+    }
+    current = next;
+    if (!changed) break;
+  }
+
+  // Re-index IDs cleanly and ensure exact final endSec matches totalDurationSec if provided
+  const safeTotal = Number.isFinite(Number(totalDurationSec)) ? round3(Number(totalDurationSec)) : null;
+  return current.map((sc, i) => {
+    const startSec = i === 0 ? 0 : round3(current[i - 1].endSec);
+    const endSec = i === current.length - 1 && safeTotal !== null ? safeTotal : round3(sc.endSec);
+    return {
+      ...sc,
+      id: `scene_${String(i + 1).padStart(2, '0')}`,
+      startSec,
+      endSec,
+      durationSec: round3(Math.max(0.3, endSec - startSec)),
+    };
+  });
 }
 
 /**

@@ -259,8 +259,19 @@ export const TEMPLATE_CATALOG = {
 export { ALLOWED_ICON_SET, ICON_NAMES, sanitizeIconName };
 
 export const ALLOWED_DENSITIES = new Set(['balanced', 'high', 'full']);
+export const ALLOWED_TONES = new Set(['auto', 'documentary', 'story', 'investigative']);
 export const TEMPLATE_COOLDOWN = 3;
 export const GEMINI_CHUNK_SIZE = 14;
+
+const STORY_PREFERRED_TEMPLATES = new Set([
+  'kinetic_beat', 'quote_card', 'headline_card', 'timeline_strip', 'rolling_counter', 'before_after_wipe', 'fork_path',
+]);
+const STORY_TECHNICAL_TEMPLATES = new Set([
+  'code_window', 'system_map', 'document_forensics', 'spectrum_gauge',
+]);
+const INVESTIGATIVE_PREFERRED_TEMPLATES = new Set([
+  'claim_autopsy', 'document_forensics', 'evidence_board', 'layer_peel', 'causal_chain', 'browser_card',
+]);
 
 const ALLOWED_END_VARIANTS = new Set(['goal', 'danger', 'neutral']);
 const CAMERA_MOVES = ['zoom_in', 'zoom_out', 'pan_left', 'pan_right'];
@@ -293,21 +304,70 @@ const STOPWORDS = new Set([
 
 const TRAILING_DANGLE_WORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'but', 'to', 'of', 'in', 'on', 'at', 'for', 'with', 'from', 'by',
-  'my', 'your', 'our', 'his', 'her', 'their', 'its', 'into', 'onto', 'almost', 'still', 'just', 'very',
-  'next', 'that', 'this', 'which', 'who', 'is', 'are', 'was', 'were', 'be', 'as', 'about',
-  've', 'veya', 'ama', 'fakat', 'ile', 'için', 'gibi', 'bir', 'bu', 'şu', 'o', 'de', 'da', 'ki', 'kadar',
+  'my', 'your', 'our', 'his', 'her', 'their', 'its', 'into', 'onto', 'about', 'around',
+  'right', 'just', 'still', 'very', 'really', 'nearly', 'almost', 'quite', 'also', 'then', 'next',
+  'that', 'this', 'which', 'who', 'is', 'are', 'was', 'were', 'be', 'as', 'so',
+  'bir', 'bu', 'şu', 'o', 'çok', 'daha', 'en', 'bile', 'gibi', 'için', 'ile', 've', 'veya', 'ama', 'fakat', 'de', 'da', 'ki', 'kadar',
 ]);
 
 const ALLOWED_FOOTER_VISUALS = new Set(['auto', 'voice_wave', 'emblem_divider', 'micro_sketch', 'beat_dots', 'none']);
 
 const CORPORATE_BANNED_ON_EMOTIONAL = new Set([
-  'analiz', 'analysis', 'key takeaway', 'zaman farkı', 'editorial note', 'data breakdown',
-  'key beat', 'key insight', 'key point', 'note · log', 'log', 'report', 'rapor', 'özet', 'veri',
+  'analiz', 'analysis', 'key takeaway', 'özet not', 'key excerpt', 'öne çıkan',
+  'yanlış varsayım', 'zaman farkı', 'derin gerçek', 'bakış açısı',
+  'riskli', 'risky', 'decision point', 'karar anı', 'karar ani',
+  'editorial note', 'data breakdown', 'key beat', 'key insight', 'key point',
+  'note · log', 'log', 'report', 'rapor', 'özet', 'veri',
 ]);
+
+export function normalizeTone(raw) {
+  const v = String(raw || '').trim().toLowerCase();
+  if (ALLOWED_TONES.has(v)) return v;
+  return 'auto';
+}
 
 function isEmotionalOrPersonalTone(text = '') {
   const s = String(text || '').toLocaleLowerCase('tr-TR');
-  return /\b(sevmek|sevgi|aşk|kalp|anı|anılar|hatıra|gözlerin|evim|yıllar|büyümek|özlem|hayatım|birlikte|tanımak|tanımakmış|seçtim|sensiz|seninle|hüzün|mutluluk|umut|love|heart|memory|memories|growing up|together|home|forever|miss you|promise|feel|feeling|soul|tender|goodbye)\b/i.test(s);
+  return /\b(sevmek|sevgi|aşk|kalp|anı|anılar|hatıra|gözlerin|evim|yıllar|büyümek|özlem|hayatım|birlikte|tanımak|tanımakmış|seçtim|sensiz|seninle|hüzün|mutluluk|umut|eve|aitmiş|kırılınca|yorulunca|love|heart|memory|memories|growing up|together|home|forever|miss you|promise|feel|feeling|soul|tender|goodbye)\b/i.test(s);
+}
+
+export function detectScriptTone(fullScript = '') {
+  const s = String(fullScript || '').toLocaleLowerCase('tr-TR');
+  if (!s.trim()) return 'documentary';
+  const storyMatches = (
+    s.match(/\b(sevmek|sevgi|aşk|kalp|anı|anılar|hatıra|gözlerin|evim|eve|yıllar|büyümek|özlem|hayatım|birlikte|tanımak|tanımakmış|seçtim|sensiz|seninle|hüzün|mutluluk|umut|aitmiş|kırılınca|yorulunca|hayallerimiz|korkularımız|love|heart|memory|memories|growing up|together|home|forever|miss you|promise|feel|feeling|soul|tender|goodbye|wedding|girlfriend|family)\b/gi) || []
+  ).length;
+  const invMatches = (
+    s.match(/\b(claim|debunk|scam|fraud|autopsy|evidence|clue|clues|terms of service|contract|exposed|investigation|myth|unverified|cover.?up|fact.?check|iddia|kanıt|ipucu|yalan|sözde|çürüt|belge|sözleşme|araştırma)\b/gi) || []
+  ).length;
+  const techMatches = (
+    s.match(/\b(api|ffmpeg|playwright|whisper|server|database|code|script|javascript|python|css|html|json|worker|pipeline|architecture|algorithm|benchmark|gpu|cpu|model|prompt|kod|sunucu|mimari)\b/gi) || []
+  ).length;
+
+  if (storyMatches >= 3 && storyMatches >= techMatches && storyMatches >= invMatches) return 'story';
+  if (invMatches >= 3 && invMatches > techMatches) return 'investigative';
+  return 'documentary';
+}
+
+export function formatLocaleNumberInText(text, lang = 'en') {
+  const s = String(text || '');
+  if (!s) return '';
+  if (lang === 'tr') {
+    let out = s.replace(/(^|[\s(₺$€£])(\d{1,3}(?:,\d{3})+)(?=$|[\s.,!?;:…)%'"”’])/g, (m, pre, digits) => {
+      return `${pre}${digits.replace(/,/g, '.')}`;
+    });
+    out = out.replace(/(^|[\s(₺$€£])(\d{4,})(?=$|[\s.,!?;:…)%'"”’])/g, (m, pre, digits) => {
+      const n = Number(digits);
+      if (digits.length === 4 && n >= 1900 && n <= 2099) return m;
+      return `${pre}${n.toLocaleString('tr-TR')}`;
+    });
+    return out;
+  }
+  return s.replace(/(^|[\s($€£₺])(\d{4,})(?=$|[\s.,!?;:…)%'"”’])/g, (m, pre, digits) => {
+    const n = Number(digits);
+    if (digits.length === 4 && n >= 1900 && n <= 2099) return m;
+    return `${pre}${n.toLocaleString('en-US')}`;
+  });
 }
 
 function capitalizeSentenceStart(text = '') {
@@ -349,6 +409,7 @@ export function truncateAtWordBoundary(text, maxChars = 60, { maxWords = null } 
   const clean = normalizeEditorialText(text);
   if (!clean) return '';
   let words = clean.split(' ').filter(Boolean);
+  const origLen = words.length;
   if (Number.isInteger(maxWords) && maxWords > 0 && words.length > maxWords) {
     words = words.slice(0, maxWords);
   }
@@ -360,8 +421,19 @@ export function truncateAtWordBoundary(text, maxChars = 60, { maxWords = null } 
     kept.push(w);
     len += addLen;
   }
-  while (kept.length > 2 && TRAILING_DANGLE_WORDS.has(kept[kept.length - 1].toLowerCase().replace(/[.,!?;:]+$/, ''))) {
-    kept.pop();
+  const wasTrimmed = kept.length < origLen;
+  const endsWithSentencePunct = /[.!?…]["'”’)\]]*$/.test(kept[kept.length - 1] || '');
+  // Strip up to 4 trailing weak/dangling words if truncated OR if raw fragment hangs without sentence punctuation
+  if (wasTrimmed || !endsWithSentencePunct) {
+    let stripped = 0;
+    while (
+      kept.length > 2 &&
+      stripped < 4 &&
+      TRAILING_DANGLE_WORDS.has(kept[kept.length - 1].toLocaleLowerCase('tr-TR').replace(/[.,!?;:…\-–—"'”’)\]]+$/g, ''))
+    ) {
+      kept.pop();
+      stripped++;
+    }
   }
   return normalizeEditorialText(kept.join(' ').replace(/[,;:\-–—]+$/g, ''));
 }
@@ -1597,12 +1669,14 @@ function buildBeforeAfterWipeForSentence(text) {
   };
 }
 
-export function classifySceneFamily(scene, localEval, { prevFamily = null, density = 'full' } = {}) {
+export function classifySceneFamily(scene, localEval, { prevFamily = null, density = 'full', tone = 'documentary' } = {}) {
   const text = normalizeEditorialText(scene?.scriptExcerpt || '');
   const safeDensity = normalizeDensity(density);
+  const safeTone = tone === 'story' || tone === 'investigative' ? tone : 'documentary';
   const metrics = localEval?.metrics || [];
+  const hasRealTech = /\b(code|script|api|npm|ffmpeg|playwright|json|bug|console|terminal|server|database|worker|python|css|html|kod|sunucu|mimari)\b/i.test(text);
   const scores = {
-    editorial: 62,
+    editorial: safeTone === 'story' ? 80 : 62,
     data: 0,
     flow_decision: 0,
     evidence_ui: 0,
@@ -1668,6 +1742,18 @@ export function classifySceneFamily(scene, localEval, { prevFamily = null, densi
     scores.data += 82;
   }
 
+  if (safeTone === 'story') {
+    if (!hasRealTech) {
+      scores.systems -= 35;
+      scores.evidence_ui -= 35;
+    }
+    scores.editorial += 14;
+  } else if (safeTone === 'investigative') {
+    if (scores.claim_contrast > 0) scores.claim_contrast += 18;
+    if (scores.evidence_ui > 0) scores.evidence_ui += 18;
+    if (scores.systems > 0) scores.systems += 12;
+  }
+
   if (prevFamily && scores[prevFamily] > 0 && prevFamily !== 'editorial') {
     scores[prevFamily] -= 16;
   }
@@ -1676,8 +1762,13 @@ export function classifySceneFamily(scene, localEval, { prevFamily = null, densi
   const chosenFamily = ordered[0][0];
   let candidates = [...(TEMPLATE_FAMILIES[chosenFamily] || TEMPLATE_FAMILIES.editorial)];
 
+  if (safeTone === 'story' && !hasRealTech) {
+    candidates = candidates.filter((t) => !STORY_TECHNICAL_TEMPLATES.has(t));
+    if (candidates.length === 0) candidates = ['kinetic_beat', 'quote_card', 'headline_card'];
+  }
+
   if (chosenFamily === 'data' && metrics.length === 0) {
-    candidates = ['spectrum_gauge', 'kinetic_beat'];
+    candidates = safeTone === 'story' ? ['kinetic_beat', 'quote_card'] : ['spectrum_gauge', 'kinetic_beat'];
   }
   if (chosenFamily !== 'editorial' && chosenFamily !== 'visual_slot' && !candidates.includes('kinetic_beat')) {
     candidates.push('kinetic_beat');
@@ -1690,19 +1781,19 @@ export function classifySceneFamily(scene, localEval, { prevFamily = null, densi
   };
 }
 
-function classifyChunkFamilies(chunkScenes, localEvals, { density = 'full', prevFamily = null } = {}) {
+function classifyChunkFamilies(chunkScenes, localEvals, { density = 'full', prevFamily = null, tone = 'documentary' } = {}) {
   const assignments = [];
   let runningPrev = prevFamily;
   for (const sc of chunkScenes) {
     const ev = localEvals[sc.sceneIndex];
-    const cls = classifySceneFamily(sc, ev, { prevFamily: runningPrev, density });
+    const cls = classifySceneFamily(sc, ev, { prevFamily: runningPrev, density, tone });
     assignments.push({ sceneIndex: sc.sceneIndex, ...cls });
     runningPrev = cls.family;
   }
   return { assignments, lastFamily: runningPrev };
 }
 
-function evaluateSceneLocally(scene, availableLogos = [], { prevExcerpt = '', lang = 'en' } = {}) {
+function evaluateSceneLocally(scene, availableLogos = [], { prevExcerpt = '', lang = 'en', tone = 'documentary' } = {}) {
   const isTr = lang === 'tr';
   const text = normalizeEditorialText(scene.scriptExcerpt || '');
   const lower = text.toLocaleLowerCase('tr-TR');
@@ -2161,12 +2252,27 @@ function evaluateSceneLocally(scene, availableLogos = [], { prevExcerpt = '', la
     props: buildHeadlineCardForSentence(text),
   });
 
-  candidates.sort((a, b) => b.score - a.score);
+  // Apply soft Tone weighting (story vs investigative vs documentary)
+  const hasRealTechTokens = /\b(code|script|api|npm|ffmpeg|playwright|json|bug|console|terminal|server|database|worker|python|css|html|kod|sunucu|mimari)\b/i.test(text);
+  for (const cand of candidates) {
+    if (tone === 'story') {
+      if (STORY_PREFERRED_TEMPLATES.has(cand.template)) cand.score += 14;
+      if (STORY_TECHNICAL_TEMPLATES.has(cand.template) && !hasRealTechTokens) cand.score -= 48;
+    } else if (tone === 'investigative') {
+      if (INVESTIGATIVE_PREFERRED_TEMPLATES.has(cand.template)) cand.score += 16;
+    }
+  }
+  const filteredCandidates =
+    tone === 'story' && !hasRealTechTokens
+      ? candidates.filter((c) => !STORY_TECHNICAL_TEMPLATES.has(c.template))
+      : candidates;
+
+  filteredCandidates.sort((a, b) => b.score - a.score);
   return {
-    best: candidates[0] || null,
-    candidates,
+    best: filteredCandidates[0] || null,
+    candidates: filteredCandidates,
     metrics,
-    isHumorOrStory: humorHits > 0,
+    isHumorOrStory: humorHits > 0 || tone === 'story',
     placeholderReason: isTr ? 'Anlatım sahnesi → CapCut B-Roll alanı' : 'Storytelling beat → CapCut B-roll slot',
     brollHint: generateBrollHint(text, { lang }),
   };
@@ -2295,11 +2401,26 @@ function splitOverlongGraphicScenes(
  * - Deduplicates triple-repeated headline_card/callout_zoom metadata
  * - Ensures bar_chart X-axis labels are real semantic names, never "USD"/"%"
  */
-function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localEval = null } = {}) {
+function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localEval = null, tone = 'documentary', lang = 'en' } = {}) {
   let template = ALLOWED_TEMPLATES.has(tpl) ? tpl : 'broll_placeholder';
   let props = rawProps && typeof rawProps === 'object' ? { ...rawProps } : {};
   let overrideReason = '';
   const cleanExcerpt = normalizeEditorialText(excerpt);
+  const isStoryTone = tone === 'story' || isEmotionalOrPersonalTone(cleanExcerpt);
+  const isCorporateLabel = (s) => {
+    const k = normalizeEditorialText(s).toLocaleLowerCase('tr-TR');
+    return k && (CORPORATE_BANNED_ON_EMOTIONAL.has(k) || CORPORATE_BANNED_ON_EMOTIONAL.has(k.toLowerCase()));
+  };
+
+  // In story tone without real technical terms, downgrade technical templates to clean narrative cards
+  if (tone === 'story' && STORY_TECHNICAL_TEMPLATES.has(template)) {
+    const hasTech = /\b(code|script|api|npm|ffmpeg|playwright|json|bug|console|terminal|server|database|worker|python|css|html|kod|sunucu|mimari)\b/i.test(cleanExcerpt);
+    if (!hasTech) {
+      template = 'kinetic_beat';
+      props = buildGroundedKineticBeat(cleanExcerpt);
+      overrideReason = lang === 'tr' ? 'Hikâye tonu → Kinetik Tipografi' : 'Story tone → Kinetic Beat';
+    }
+  }
 
   if (template === 'bar_chart' && hasMixedUnitsInBarChart(props)) {
     const statAlt = (localEval?.candidates || []).find((c) => c.template === 'stat_grid');
@@ -2338,20 +2459,19 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
     }
   } else if (template === 'headline_card') {
     const fb = buildHeadlineCardForSentence(cleanExcerpt);
-    const emotional = isEmotionalOrPersonalTone(cleanExcerpt);
     const rawSrc = truncateAtWordBoundary(props.source ?? fb.source, 28, { maxWords: 3 });
-    props.source = emotional && CORPORATE_BANNED_ON_EMOTIONAL.has(rawSrc.toLocaleLowerCase('tr-TR')) ? '' : rawSrc || (emotional ? '' : 'EDITORIAL NOTE');
+    props.source = isStoryTone && isCorporateLabel(rawSrc) ? '' : rawSrc || (isStoryTone ? '' : 'EDITORIAL NOTE');
     props.date = sanitizeContextualDate(props.date ?? fb.date, cleanExcerpt, fullScript);
     const rawBadge = truncateAtWordBoundary(props.badge ?? fb.badge, 20, { maxWords: 2 });
-    props.badge = emotional && CORPORATE_BANNED_ON_EMOTIONAL.has(rawBadge.toLocaleLowerCase('tr-TR')) ? '' : rawBadge;
+    props.badge = isStoryTone && isCorporateLabel(rawBadge) ? '' : rawBadge;
     // Prevent triple-repeated identical metadata across source / date / badge!
     const srcKey = props.source.toUpperCase();
     if (props.date && props.date.toUpperCase() === srcKey) props.date = '';
     if (props.badge && (props.badge.toUpperCase() === srcKey || (props.date && props.badge.toUpperCase() === props.date.toUpperCase()))) {
       props.badge = '';
     }
-    props.headline = capitalizeSentenceStart(truncateAtWordBoundary(props.headline || fb.headline, 110, { maxWords: 16 }));
-    props.highlightText = truncateAtWordBoundary(props.highlightText || pickHighlightPhrase(props.headline), 38, { maxWords: 4 });
+    props.headline = formatLocaleNumberInText(capitalizeSentenceStart(truncateAtWordBoundary(props.headline || fb.headline, 110, { maxWords: 16 })), lang);
+    props.highlightText = formatLocaleNumberInText(truncateAtWordBoundary(props.highlightText || pickHighlightPhrase(props.headline), 38, { maxWords: 4 }), lang);
   } else if (template === 'bar_chart') {
     const rawList = Array.isArray(props.items) && props.items.length > 0 ? props.items : Array.isArray(props.bars) ? props.bars : [];
     const fallbackNames = ['CURRENT', 'GOAL', 'PHASE 3', 'PHASE 4', 'ITEM 5', 'ITEM 6'];
@@ -2522,27 +2642,25 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
     }
   } else if (template === 'callout_zoom') {
     const fb = buildCalloutZoomForSentence(cleanExcerpt);
-    const emotional = isEmotionalOrPersonalTone(cleanExcerpt);
-    const rawSrc = truncateAtWordBoundary(props.sourceLabel || fb.sourceLabel, 28, { maxWords: 3 });
-    props.sourceLabel = emotional && CORPORATE_BANNED_ON_EMOTIONAL.has(rawSrc.toLocaleLowerCase('tr-TR')) ? '' : rawSrc;
-    props.highlightQuote = capitalizeSentenceStart(truncateAtWordBoundary(props.highlightQuote || fb.highlightQuote, 130, { maxWords: 18 }));
+    const rawSrc = truncateAtWordBoundary(props.sourceLabel ?? (isStoryTone ? '' : fb.sourceLabel), 28, { maxWords: 3 });
+    props.sourceLabel = isStoryTone && isCorporateLabel(rawSrc) ? '' : rawSrc;
+    props.highlightQuote = formatLocaleNumberInText(capitalizeSentenceStart(truncateAtWordBoundary(props.highlightQuote || fb.highlightQuote, 130, { maxWords: 18 })), lang);
     const rawNote = props.calloutNote ? sanitizeContextualDate(props.calloutNote, cleanExcerpt, fullScript) : '';
     props.calloutNote =
       rawNote &&
       rawNote.toUpperCase() !== props.sourceLabel.toUpperCase() &&
-      !(emotional && CORPORATE_BANNED_ON_EMOTIONAL.has(rawNote.toLocaleLowerCase('tr-TR')))
+      !(isStoryTone && isCorporateLabel(rawNote))
         ? truncateAtWordBoundary(rawNote, 26, { maxWords: 3 })
         : '';
   } else if (template === 'quote_card') {
     const fb = buildGroundedQuoteCard(cleanExcerpt);
-    const emotional = isEmotionalOrPersonalTone(cleanExcerpt);
-    const rawKicker = truncateAtWordBoundary(props.kicker ?? fb.kicker, 26, { maxWords: 3 });
-    props.kicker = emotional && CORPORATE_BANNED_ON_EMOTIONAL.has(rawKicker.toLocaleLowerCase('tr-TR')) ? '' : rawKicker;
-    props.quote = capitalizeSentenceStart(truncateAtWordBoundary(props.quote || fb.quote, 140, { maxWords: 18 }));
-    props.highlightWord = truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.quote), 38, { maxWords: 4 });
+    const rawKicker = truncateAtWordBoundary(props.kicker ?? (isStoryTone ? '' : fb.kicker), 26, { maxWords: 3 });
+    props.kicker = isStoryTone && isCorporateLabel(rawKicker) ? '' : rawKicker;
+    props.quote = formatLocaleNumberInText(capitalizeSentenceStart(truncateAtWordBoundary(props.quote || fb.quote, 140, { maxWords: 18 })), lang);
+    props.highlightWord = formatLocaleNumberInText(truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.quote), 38, { maxWords: 4 }), lang);
     const attr = truncateAtWordBoundary(props.attribution || '', 28, { maxWords: 3 });
     props.attribution = attr && attr.toUpperCase() !== props.kicker.toUpperCase() ? attr : '';
-    props.icon = props.icon ? sanitizeIconName(props.icon, emotional ? 'feather' : 'sparkles') : emotional ? 'feather' : '';
+    props.icon = props.icon ? sanitizeIconName(props.icon, isStoryTone ? 'feather' : 'sparkles') : isStoryTone ? 'feather' : '';
   } else if (template === 'spectrum_gauge') {
     props.title = truncateAtWordBoundary(props.title || 'RISK LEVEL', 36, { maxWords: 4 });
     props.leftLabel = truncateAtWordBoundary(props.leftLabel || 'LOW', 14, { maxWords: 2 });
@@ -2558,17 +2676,16 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
           : 'low';
   } else if (template === 'kinetic_beat') {
     const fb = buildGroundedKineticBeat(cleanExcerpt);
-    const emotional = isEmotionalOrPersonalTone(cleanExcerpt);
-    const rawKicker = truncateAtWordBoundary(props.kicker ?? fb.kicker, 26, { maxWords: 3 });
-    props.kicker = emotional && CORPORATE_BANNED_ON_EMOTIONAL.has(rawKicker.toLocaleLowerCase('tr-TR')) ? '' : rawKicker;
+    const rawKicker = truncateAtWordBoundary(props.kicker ?? (isStoryTone ? '' : fb.kicker), 26, { maxWords: 3 });
+    props.kicker = isStoryTone && isCorporateLabel(rawKicker) ? '' : rawKicker;
     if (Array.isArray(props.lines) && props.lines.length > 0) {
-      props.lines = props.lines.map((l) => normalizeEditorialText(l)).filter(Boolean).slice(0, 4);
+      props.lines = props.lines.map((l) => formatLocaleNumberInText(normalizeEditorialText(l), lang)).filter(Boolean).slice(0, 4);
     }
     const rawTxt = normalizeEditorialText(props.text || (Array.isArray(props.lines) ? props.lines.join(' ') : '') || fb.text);
-    props.text = capitalizeSentenceStart(truncateAtWordBoundary(rawTxt, 140, { maxWords: 18 }));
-    props.highlightWord = truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.text), 38, { maxWords: 4 });
+    props.text = formatLocaleNumberInText(capitalizeSentenceStart(truncateAtWordBoundary(rawTxt, 140, { maxWords: 18 })), lang);
+    props.highlightWord = formatLocaleNumberInText(truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.text), 38, { maxWords: 4 }), lang);
     props.mood = ['neutral', 'accent', 'warning'].includes(String(props.mood || '').toLowerCase()) ? String(props.mood).toLowerCase() : fb.mood;
-    props.icon = props.icon ? sanitizeIconName(props.icon, emotional ? 'heart' : 'sparkles') : emotional ? 'feather' : '';
+    props.icon = props.icon ? sanitizeIconName(props.icon, isStoryTone ? 'heart' : 'sparkles') : isStoryTone ? 'feather' : '';
   } else if (template === 'code_window') {
     const fixBrokenHex = (s) =>
       String(s ?? '').replace(/\b(background(?:-color)?|color|border(?:-color)?|fill|stroke)\s*:\s*#\s*(;|$)/gi, '$1: #121316$2');
@@ -2726,17 +2843,22 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
   } else if (template === 'fork_path') {
     const rawBranches = Array.isArray(props.branches) ? props.branches.slice(0, 4) : [];
     const cleanBranches = rawBranches
-      .map((br, idx, arr) => ({
-        label: truncateAtWordBoundary(br?.label || '', 38, { maxWords: 5 }),
-        fate: ['chosen', 'dead_end', 'risky'].includes(String(br?.fate || '').toLowerCase())
+      .map((br, idx, arr) => {
+        let fate = ['chosen', 'dead_end', 'risky'].includes(String(br?.fate || '').toLowerCase())
           ? String(br.fate).toLowerCase()
           : idx === arr.length - 1
             ? 'chosen'
-            : 'dead_end',
-        note: truncateAtWordBoundary(br?.note || '', 42, { maxWords: 6 }),
-        icon: sanitizeIconName(br?.icon || (br?.fate === 'chosen' ? 'rocket' : br?.fate === 'dead_end' ? 'x' : 'alert'), 'compass'),
-        at: String(br?.at || '').trim().split(/\s+/)[0] || '',
-      }))
+            : 'dead_end';
+        const rawBadge = br?.badge ? truncateAtWordBoundary(br.badge, 18, { maxWords: 2 }) : '';
+        return {
+          label: truncateAtWordBoundary(br?.label || '', 38, { maxWords: 5 }),
+          fate,
+          ...(rawBadge && !(isStoryTone && isCorporateLabel(rawBadge)) ? { badge: rawBadge } : {}),
+          note: truncateAtWordBoundary(br?.note || '', 42, { maxWords: 6 }),
+          icon: sanitizeIconName(br?.icon || (fate === 'chosen' ? (isStoryTone ? 'heart' : 'rocket') : fate === 'dead_end' ? 'x' : (isStoryTone ? 'clock' : 'alert')), 'compass'),
+          at: String(br?.at || '').trim().split(/\s+/)[0] || '',
+        };
+      })
       .filter((br) => br.label);
     if (cleanBranches.length < 2) {
       template = 'kinetic_beat';
@@ -2744,6 +2866,7 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
       overrideReason = 'Insufficient fork_path branches -> switched to Kinetic Beat';
     } else {
       props.question = truncateAtWordBoundary(props.question || 'Which path works?', 52, { maxWords: 8 });
+      if (props.kicker && isStoryTone && isCorporateLabel(props.kicker)) props.kicker = '';
       props.branches = cleanBranches;
     }
   } else if (template === 'evidence_board') {
@@ -3012,10 +3135,11 @@ function pickGroundedCooldownSafeGraphic(
 function enforceDirectorGuardrails(
   plannedScenes,
   evalsByIndex = [],
-  { fullScript = '', lang = 'en', density = 'full', autoMascot = false } = {}
+  { fullScript = '', lang = 'en', density = 'full', tone = 'documentary', autoMascot = false } = {}
 ) {
   const isTr = lang === 'tr';
   const safeDensity = normalizeDensity(density);
+  const safeTone = tone === 'story' || tone === 'investigative' ? tone : 'documentary';
   const total = plannedScenes.length;
   if (total === 0) return [];
 
@@ -3031,6 +3155,8 @@ function enforceDirectorGuardrails(
     let { template, props, overrideReason } = sanitizeTemplateProps(sc.template, sc.props, excerpt, {
       fullScript,
       localEval,
+      tone: safeTone,
+      lang,
     });
 
     const groundCheck = isSceneGroundedInContext(template, props, excerpt, prevExcerpt);
@@ -3197,21 +3323,47 @@ function enforceDirectorGuardrails(
   const cleaned = sanitized.map(({ _priorityScore, ...rest }) => rest);
   const paced = splitOverlongGraphicScenes(cleaned, 6.0, 5.0, { lang, density: safeDensity });
 
-  // Step 7: Alternate themes ("dark_slate" <-> "newsprint") & vary cameraMove
+  // Step 7: Alternate themes ("dark_slate" <-> "newsprint"), vary cameraMove, stamp lang/tone & final story-tone hygiene
+  const STORY_FOOTER_CYCLE = ['voice_wave', 'emblem_divider', 'micro_sketch', 'beat_dots'];
+  const STORY_SKETCH_CYCLE = ['journey', 'ripple', 'time'];
   let graphicCounter = 0;
+  let storyFooterCounter = 0;
   let lastGfxCam = null;
   for (const sc of paced) {
     if (sc.template === 'broll_placeholder') {
       if (!sc.brollHint) sc.brollHint = generateBrollHint(sc.scriptExcerpt, { lang });
       continue;
     }
+    // Re-sanitize any cooldown-replaced fallback props with full tone + locale awareness
+    const reSan = sanitizeTemplateProps(sc.template, sc.props, sc.scriptExcerpt, {
+      fullScript,
+      tone: safeTone,
+      lang,
+    });
+    sc.template = reSan.template;
+    sc.props = { ...(reSan.props || {}) };
+
     const assignedTheme = graphicCounter % 2 === 0 ? 'dark_slate' : 'newsprint';
     const defaultCam = CAMERA_MOVES[graphicCounter % CAMERA_MOVES.length];
     let cam = sc.props?.cameraMove && ALLOWED_CAMERA_MOVES.has(sc.props.cameraMove) ? sc.props.cameraMove : defaultCam;
     if (cam === lastGfxCam) {
       cam = CAMERA_MOVES[(CAMERA_MOVES.indexOf(cam) + 1) % CAMERA_MOVES.length];
     }
-    sc.props = { ...(sc.props || {}), theme: assignedTheme, cameraMove: cam };
+
+    if (['kinetic_beat', 'quote_card', 'headline_card', 'callout_zoom'].includes(sc.template)) {
+      if (safeTone === 'story' && (!sc.props.footerVisual || sc.props.footerVisual === 'auto')) {
+        const fv = STORY_FOOTER_CYCLE[storyFooterCounter % STORY_FOOTER_CYCLE.length];
+        sc.props.footerVisual = fv;
+        if (fv === 'micro_sketch' && !sc.props.sketchKind) {
+          sc.props.sketchKind = STORY_SKETCH_CYCLE[Math.floor(storyFooterCounter / STORY_FOOTER_CYCLE.length) % STORY_SKETCH_CYCLE.length];
+        }
+        storyFooterCounter++;
+      } else if (!sc.props.footerVisual) {
+        sc.props.footerVisual = 'auto';
+      }
+    }
+
+    sc.props = { ...(sc.props || {}), theme: assignedTheme, cameraMove: cam, lang, tone: safeTone };
     lastGfxCam = cam;
     graphicCounter++;
   }
@@ -3244,13 +3396,14 @@ function enforceDirectorGuardrails(
   return paced;
 }
 
-function runLocalAutoDirector(scenes, availableLogos = [], { lang = 'en', density = 'full', autoMascot = false } = {}) {
+function runLocalAutoDirector(scenes, availableLogos = [], { lang = 'en', density = 'full', tone = 'documentary', autoMascot = false } = {}) {
   const safeDensity = normalizeDensity(density);
   const fullScript = scenes.map((s) => s.scriptExcerpt || '').join(' ');
   const evals = scenes.map((sc, idx) =>
     evaluateSceneLocally(sc, availableLogos, {
       prevExcerpt: idx > 0 ? scenes[idx - 1]?.scriptExcerpt || '' : '',
       lang,
+      tone,
     })
   );
 
@@ -3318,6 +3471,7 @@ function runLocalAutoDirector(scenes, availableLogos = [], { lang = 'en', densit
     fullScript,
     lang,
     density: safeDensity,
+    tone,
     autoMascot,
   });
 }
@@ -3368,13 +3522,22 @@ function buildGeminiChunkPrompt({
   availableLogos,
   lang,
   density,
+  tone = 'documentary',
   autoMascot,
   chunkNumber,
   totalChunks,
 }) {
   const isTr = lang === 'tr';
   const safeDensity = normalizeDensity(density);
+  const safeTone = tone === 'story' || tone === 'investigative' ? tone : 'documentary';
   const curYear = getCurrentYearStr();
+
+  const toneInstruction =
+    safeTone === 'story'
+      ? 'PERSONAL & STORY TONE (STRICT): Warm, human, poetic narrative. NEVER emit corporate/analytical kickers or badges ("ÖZET NOT", "KEY TAKEAWAY", "ANALİZ", "ANALYSIS", "YANLIŞ VARSAYIM", "ZAMAN FARKI", "DERİN GERÇEK", "BAKIŞ AÇISI", "RİSKLİ", "DECISION POINT") — leave kicker/sourceLabel/calloutNote empty ("") or warm & minimal. Favor kinetic_beat, quote_card, headline_card, timeline_strip, rolling_counter, before_after_wipe, fork_path (with gentle labels). Do NOT pick code_window, system_map, document_forensics, or spectrum_gauge unless genuine tech/system context exists.'
+      : safeTone === 'investigative'
+        ? 'INVESTIGATION & DEBUNK TONE: Forensic documentary pacing. Gently prioritize claim_autopsy, document_forensics, evidence_board, layer_peel, causal_chain, and browser_card whenever supported by the script.'
+        : 'TECH & DOCUMENTARY TONE: Crisp Vox / Johnny Harris analytical editorial pacing.';
 
   const densityInstruction =
     safeDensity === 'full'
@@ -3438,9 +3601,10 @@ STRICT RULES:
 5. STRICT COOLDOWN = 3: Never repeat any template within 3 scenes (including across the boundary with previousChunkLast3Templates).
 6. STRICT GROUNDING: Never invent numbers, fake "const step1 =" code, unspoken dates, or unrelated metrics. For code_window, match language to filename extension (.py->py, .css->css, .js->js) and write valid syntax.
 7. DISTINCT METADATA: Never repeat the same string across source / badge / date / kicker. Never invent "2024" or any month/year unless spoken (current year is ${curYear}).
-8. VISUAL DENSITY: ${densityInstruction}
-9. ${mascotInstruction}
-10. ${reasonLangInstruction}
+8. VIDEO TONE PROFILE: ${toneInstruction}
+9. VISUAL DENSITY: ${densityInstruction}
+10. ${mascotInstruction}
+11. ${reasonLangInstruction}
 
 SCENES:
 ${JSON.stringify(payloadScenes, null, 2)}
@@ -3542,10 +3706,11 @@ async function runGeminiAutoDirector(
   scenes,
   availableLogos = [],
   apiKey,
-  { lang = 'en', density = 'full', autoMascot = false, onLog = () => {}, _mockChunkCaller = null } = {}
+  { lang = 'en', density = 'full', tone = 'documentary', autoMascot = false, onLog = () => {}, _mockChunkCaller = null } = {}
 ) {
   const isTr = lang === 'tr';
   const safeDensity = normalizeDensity(density);
+  const safeTone = tone === 'story' || tone === 'investigative' ? tone : 'documentary';
   const indexedScenes = scenes.map((sc, idx) => ({
     ...sc,
     sceneIndex: idx,
@@ -3559,6 +3724,7 @@ async function runGeminiAutoDirector(
     evaluateSceneLocally(sc, availableLogos, {
       prevExcerpt: idx > 0 ? indexedScenes[idx - 1]?.scriptExcerpt || '' : '',
       lang,
+      tone: safeTone,
     })
   );
 
@@ -3587,8 +3753,8 @@ async function runGeminiAutoDirector(
       );
     }
 
-    // Stage 1: Fast deterministic 6-family classification with soft consecutive-family diversity
-    const stage1 = classifyChunkFamilies(chunk, localEvals, { density: safeDensity, prevFamily: lastFamily });
+    // Stage 1: Fast deterministic 6-family classification with soft consecutive-family diversity & tone profile
+    const stage1 = classifyChunkFamilies(chunk, localEvals, { density: safeDensity, prevFamily: lastFamily, tone: safeTone });
     lastFamily = stage1.lastFamily;
 
     const prompt = buildGeminiChunkPrompt({
@@ -3599,6 +3765,7 @@ async function runGeminiAutoDirector(
       availableLogos,
       lang,
       density: safeDensity,
+      tone: safeTone,
       autoMascot,
       chunkNumber: cIdx + 1,
       totalChunks: chunks.length,
@@ -3629,6 +3796,7 @@ async function runGeminiAutoDirector(
             availableLogos,
             lang,
             density: safeDensity,
+            tone: safeTone,
             autoMascot,
             chunkNumber: cIdx + 1,
             totalChunks: chunks.length,
@@ -3697,6 +3865,7 @@ async function runGeminiAutoDirector(
     fullScript,
     lang,
     density: safeDensity,
+    tone: safeTone,
     autoMascot,
   });
 
@@ -3809,6 +3978,7 @@ export async function planBaseTrackWithDirector({
   availableLogos = ['bmw', 'ford', 'toyota'],
   lang = 'en',
   density = 'full',
+  tone = 'auto',
   autoMascot = false,
   forceLocal = false,
   onLog = () => {},
@@ -3817,6 +3987,9 @@ export async function planBaseTrackWithDirector({
   const safeLang = lang === 'tr' ? 'tr' : 'en';
   const isTr = safeLang === 'tr';
   const safeDensity = normalizeDensity(density);
+  const requestedTone = normalizeTone(tone);
+  const fullScript = Array.isArray(scenes) ? scenes.map((s) => s.scriptExcerpt || '').join(' ') : '';
+  const resolvedTone = requestedTone === 'auto' ? detectScriptTone(fullScript) : requestedTone;
   const enableMascot = autoMascot === true;
 
   if (!Array.isArray(scenes) || scenes.length === 0) {
@@ -3829,6 +4002,8 @@ export async function planBaseTrackWithDirector({
         sceneCount: 0,
         graphicRatioPct: 0,
         density: safeDensity,
+        tone: requestedTone,
+        resolvedTone,
         autoMascot: enableMascot,
         cooldown: TEMPLATE_COOLDOWN,
         chunkCount: 0,
@@ -3850,12 +4025,13 @@ export async function planBaseTrackWithDirector({
     try {
       onLog(
         isTr
-          ? `[AI Yönetmen V2.5] Gemini Flash ile paketli planlama (${scenes.length} sahne, yoğunluk: ${safeDensity})...`
-          : `[AI Director V2.5] Chunked Gemini Flash planning (${scenes.length} scenes, density: ${safeDensity})...`
+          ? `[AI Yönetmen V3.3] Gemini Flash ile paketli planlama (${scenes.length} sahne, yoğunluk: ${safeDensity}, ton: ${resolvedTone})...`
+          : `[AI Director V3.3] Chunked Gemini Flash planning (${scenes.length} scenes, density: ${safeDensity}, tone: ${resolvedTone})...`
       );
       const res = await runGeminiAutoDirector(scenes, availableLogos, apiKey, {
         lang: safeLang,
         density: safeDensity,
+        tone: resolvedTone,
         autoMascot: enableMascot,
         onLog,
         _mockChunkCaller,
@@ -3867,15 +4043,15 @@ export async function planBaseTrackWithDirector({
       engineLabel = `Gemini Flash (${res.model}${chunkCount > 1 ? ` · ${chunkCount} chunks` : ''})`;
       onLog(
         isTr
-          ? `[AI Yönetmen V2.5] ${engineLabel} planı başarıyla üretti.`
-          : `[AI Director V2.5] Plan generated successfully via ${engineLabel}.`
+          ? `[AI Yönetmen V3.3] ${engineLabel} planı başarıyla üretti.`
+          : `[AI Director V3.3] Plan generated successfully via ${engineLabel}.`
       );
     } catch (err) {
       fallbackReason = err.message;
       onLog(
         isTr
-          ? `[AI Yönetmen V2.5] Gemini erişilemedi (${err.message}) → Temiz Yerel Motor devreye alındı.`
-          : `[AI Director V2.5] Gemini unavailable (${err.message}) → Falling back to clean Local Engine.`
+          ? `[AI Yönetmen V3.3] Gemini erişilemedi (${err.message}) → Temiz Yerel Motor devreye alındı.`
+          : `[AI Director V3.3] Gemini unavailable (${err.message}) → Falling back to clean Local Engine.`
       );
     }
   }
@@ -3884,6 +4060,7 @@ export async function planBaseTrackWithDirector({
     plannedScenes = runLocalAutoDirector(scenes, availableLogos, {
       lang: safeLang,
       density: safeDensity,
+      tone: resolvedTone,
       autoMascot: enableMascot,
     });
     engine = 'local';
@@ -3908,6 +4085,8 @@ export async function planBaseTrackWithDirector({
       sceneCount: plannedScenes.length,
       graphicRatioPct,
       density: safeDensity,
+      tone: requestedTone,
+      resolvedTone,
       autoMascot: enableMascot,
       cooldown: TEMPLATE_COOLDOWN,
       chunkCount,

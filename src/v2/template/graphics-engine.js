@@ -95,10 +95,16 @@ function getThemePalette(props) {
   return THEMES.dark_slate;
 }
 
+let _activeLang = 'en';
+let _activeTone = 'documentary';
+
 /**
- * Formats numbers cleanly without forcing ".0%" — respects explicit prefix, suffix, and decimals.
+ * Locale-aware number formatter:
+ * - lang === 'tr': 4+ digit integers use Turkish dot grouping (5.500, 10.000) and comma decimals
+ * - lang === 'en': English comma grouping (5,500, 10,000) and dot decimals
+ * - Never inserts thousands separators into standalone calendar years (1900..2099) without affixes.
  */
-function formatMetricNumber(val, { prefix = '', suffix = '', decimals = null, useCommas = true } = {}) {
+function formatLocaleNumber(val, { prefix = '', suffix = '', decimals = null, useCommas = true, lang = null } = {}) {
   const num = Number(val);
   const safeNum = Number.isFinite(num) ? num : 0;
   let dec = 0;
@@ -109,10 +115,55 @@ function formatMetricNumber(val, { prefix = '', suffix = '', decimals = null, us
     dec = 1;
   }
   const rounded = dec === 0 ? Math.round(safeNum) : Number(safeNum.toFixed(dec));
-  const numStr = useCommas
-    ? rounded.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })
-    : rounded.toFixed(dec);
+  const isStandaloneYear = dec === 0 && !prefix && !suffix && rounded >= 1900 && rounded <= 2099;
+  const resolvedLang = String(lang || _activeLang || 'en').toLowerCase();
+  const locale = resolvedLang === 'tr' ? 'tr-TR' : 'en-US';
+  const numStr =
+    useCommas && !isStandaloneYear
+      ? rounded.toLocaleString(locale, { minimumFractionDigits: dec, maximumFractionDigits: dec })
+      : dec > 0 && resolvedLang === 'tr'
+        ? rounded.toFixed(dec).replace('.', ',')
+        : rounded.toFixed(dec);
   return `${prefix || ''}${numStr}${suffix || ''}`;
+}
+
+/**
+ * Formats numbers cleanly without forcing ".0%" — respects explicit prefix, suffix, decimals & active locale.
+ */
+function formatMetricNumber(val, opts = {}) {
+  return formatLocaleNumber(val, opts);
+}
+
+/**
+ * Formats 4+ digit numbers inside prose/text cards consistently per language (5500 / 5,500 -> 5.500 in TR, 5,500 in EN)
+ * while preserving calendar years (1900..2099), versions (v3.3), decimals ($10.50), ports (:3001) and dimensions (1920x1080).
+ */
+function formatNumbersInText(text, lang = null) {
+  const s = String(text || '');
+  if (!s) return '';
+  const resolvedLang = String(lang || _activeLang || 'en').toLowerCase();
+  const isTr = resolvedLang === 'tr';
+
+  if (isTr) {
+    // 1) Convert English comma-grouped thousands (e.g. 5,500 or 10,000) to Turkish dot grouping (5.500, 10.000)
+    let out = s.replace(/(^|[\s(₺$€£])(\d{1,3}(?:,\d{3})+)(?=$|[\s.,!?;:…)%'"”’])/g, (m, pre, digits) => {
+      return `${pre}${digits.replace(/,/g, '.')}`;
+    });
+    // 2) Format bare 4+ digit numbers (e.g. 5500 -> 5.500) unless standalone year 1900..2099, port, version or decimal
+    out = out.replace(/(^|[\s(₺$€£])(\d{4,})(?=$|[\s.,!?;:…)%'"”’])/g, (m, pre, digits) => {
+      const n = Number(digits);
+      if (digits.length === 4 && n >= 1900 && n <= 2099) return m;
+      return `${pre}${n.toLocaleString('tr-TR')}`;
+    });
+    return out;
+  }
+
+  // English: format bare 4+ digit integers (e.g. 5500 -> 5,500) while preserving years 1900..2099, versions, decimals, ports
+  return s.replace(/(^|[\s($€£₺])(\d{4,})(?=$|[\s.,!?;:…)%'"”’])/g, (m, pre, digits) => {
+    const n = Number(digits);
+    if (digits.length === 4 && n >= 1900 && n <= 2099) return m;
+    return `${pre}${n.toLocaleString('en-US')}`;
+  });
 }
 
 /**
@@ -1240,11 +1291,29 @@ function drawCrossedOutGarageIcon(cx, cy, scale = 1, slashProgress = 1, pulse = 
 // ============================================================================
 
 const DANGLING_END_WORDS = new Set([
-  'to', 'my', 'your', 'our', 'his', 'her', 'their', 'its', 'the', 'a', 'an', 'of', 'in', 'on', 'at', 'for',
-  'with', 'into', 'onto', 'from', 'by', 'as', 'almost', 'about', 'and', 'or', 'but', 'so', 'that', 'this',
-  'which', 'who', 'is', 'are', 'was', 'were', 'be', 'still', 'just', 'very',
-  've', 'veya', 'ama', 'fakat', 'ile', 'için', 'gibi', 'bir', 'bu', 'şu', 'o', 'de', 'da', 'ki', 'kadar',
+  'the', 'a', 'an', 'and', 'or', 'but', 'to', 'of', 'in', 'on', 'at', 'for', 'with', 'from', 'by',
+  'my', 'your', 'our', 'his', 'her', 'their', 'its', 'into', 'onto', 'about', 'around',
+  'right', 'just', 'still', 'very', 'really', 'nearly', 'almost', 'quite', 'also', 'then', 'next',
+  'that', 'this', 'which', 'who', 'is', 'are', 'was', 'were', 'be', 'as', 'so',
+  'bir', 'bu', 'şu', 'o', 'çok', 'daha', 'en', 'bile', 'gibi', 'için', 'ile', 've', 'veya', 'ama', 'fakat', 'de', 'da', 'ki', 'kadar',
 ]);
+
+const STORY_CORPORATE_BADGES = new Set([
+  'KEY TAKEAWAY', 'ÖZET NOT', 'KEY EXCERPT', 'ÖNE ÇIKAN', 'ANALİZ', 'ANALYSIS',
+  'YANLIŞ VARSAYIM', 'ZAMAN FARKI', 'DERİN GERÇEK', 'BAKIŞ AÇISI', 'RİSKLİ', 'RISKY',
+  'DECISION POINT', 'KARAR ANI', 'EDITORIAL NOTE', 'DATA BREAKDOWN', 'REPORT', 'RAPOR', 'LOG',
+]);
+
+function isStoryToneProps(props = {}) {
+  const raw = String(props?.tone || props?._tone || _activeTone || '').trim().toLowerCase();
+  return raw === 'story';
+}
+
+function isCorporateBadgeForStory(text = '') {
+  const clean = cleanDisplayText(text).toLocaleUpperCase('tr-TR');
+  if (!clean) return false;
+  return STORY_CORPORATE_BADGES.has(clean) || STORY_CORPORATE_BADGES.has(clean.toUpperCase());
+}
 
 function isTurkishProps(props = {}) {
   const explicit = String(props?.lang || props?._lang || '').trim().toLowerCase();
@@ -1296,10 +1365,177 @@ function cleanDisplayText(text) {
     .trim();
 }
 
+/**
+ * Splits normalized display text strictly on whitespace while keeping closing punctuation glued
+ * to the preceding word token and opening quotes/parens glued to the following word token.
+ */
+function splitDisplayTokens(text) {
+  const clean = cleanDisplayText(text);
+  if (!clean) return [];
+  const raw = clean.split(/\s+/).filter(Boolean);
+  const tokens = [];
+  for (const tok of raw) {
+    if (/^[.,!?;:…)\]"'”’]+$/.test(tok) && tokens.length > 0) {
+      tokens[tokens.length - 1] += tok;
+    } else if (tokens.length > 0 && /^[(\[“‘]+$/.test(tokens[tokens.length - 1])) {
+      tokens[tokens.length - 1] += tok;
+    } else {
+      tokens.push(tok);
+    }
+  }
+  return tokens;
+}
+
+function getFontSizeFromCtx(ctx2d) {
+  const m = String(ctx2d?.font || '').match(/(\d+(?:\.\d+)?)px/);
+  return m ? Number(m[1]) : 48;
+}
+
+/**
+ * Splits a display line into segments where trailing/closing punctuation attached to a word
+ * gets optical kerning adjustment to eliminate Plus Jakarta Sans's wide left side-bearing
+ * (which otherwise visually mimics "Sevmek ," or "tanımakmış .").
+ */
+function buildOpticalLineRuns(ctx2d, line) {
+  const clean = cleanDisplayText(line);
+  if (!clean) return { runs: [], totalWidth: 0 };
+  const fontSize = getFontSizeFromCtx(ctx2d);
+  // Match closing punctuation glued right after a word/quote/paren character (preserves decimals like 3.14 & 5.500)
+  const rx = /([.,!?;:…]+)(?=$|\s|["'”’\)\]])/g;
+  const runs = [];
+  let lastIdx = 0;
+  let cursorX = 0;
+  let m;
+  while ((m = rx.exec(clean)) !== null) {
+    const idx = m.index;
+    const prevChar = idx > 0 ? clean[idx - 1] : '';
+    const isGluedToWord = /[A-Za-z0-9çğıöşüÇĞİÖŞÜ"'”’\)\]]/.test(prevChar);
+    if (!isGluedToWord) continue;
+    if (idx > lastIdx) {
+      const seg = clean.slice(lastIdx, idx);
+      const w = ctx2d.measureText(seg).width;
+      runs.push({ text: seg, start: lastIdx, end: idx, x: cursorX, width: w, isPunct: false });
+      cursorX += w;
+    }
+    const punct = m[1];
+    const pm = ctx2d.measureText(punct);
+    // actualBoundingBoxLeft is negative when glyph starts to the right of its origin (excess left side-bearing)
+    const emptyLeft = Math.max(0, -(pm.actualBoundingBoxLeft || 0));
+    const targetGap = Math.max(1.0, fontSize * 0.022);
+    const pullLeft = fontSize >= 28 ? Math.min(emptyLeft * 0.82, Math.max(0, emptyLeft - targetGap)) : 0;
+    const drawX = Math.max(0, cursorX - pullLeft);
+    const advance = Math.max(pm.width - pullLeft * 0.85, pm.width * 0.55);
+    runs.push({ text: punct, start: idx, end: idx + punct.length, x: drawX, width: pm.width, advance, isPunct: true });
+    cursorX += advance;
+    lastIdx = idx + punct.length;
+  }
+  if (lastIdx < clean.length) {
+    const seg = clean.slice(lastIdx);
+    const w = ctx2d.measureText(seg).width;
+    runs.push({ text: seg, start: lastIdx, end: clean.length, x: cursorX, width: w, isPunct: false });
+    cursorX += w;
+  }
+  return { runs, totalWidth: cursorX };
+}
+
+function measureEditorialLine(ctx2d, line) {
+  return buildOpticalLineRuns(ctx2d, line).totalWidth;
+}
+
+function measureEditorialSubstringX(ctx2d, line, charIndex) {
+  const { runs, totalWidth } = buildOpticalLineRuns(ctx2d, line);
+  const idx = Math.max(0, Math.min(charIndex, cleanDisplayText(line).length));
+  for (const r of runs) {
+    if (idx <= r.start) return r.x;
+    if (idx >= r.start && idx <= r.end) {
+      if (idx === r.end) return r.x + (r.advance ?? r.width);
+      const sub = r.text.slice(0, idx - r.start);
+      return r.x + ctx2d.measureText(sub).width;
+    }
+  }
+  return totalWidth;
+}
+
+/**
+ * Draws a line of text with optical punctuation kerning so closing punctuation (",", ".", ":", "!", "?")
+ * sits visually tight against the preceding character with ZERO fake gap.
+ */
+function drawEditorialLine(ctx2d, line, x, y, align = null) {
+  const clean = cleanDisplayText(line);
+  if (!clean) return 0;
+  const effAlign = align || ctx2d.textAlign || 'left';
+  const { runs, totalWidth } = buildOpticalLineRuns(ctx2d, clean);
+  let startX = x;
+  if (effAlign === 'center') startX = x - totalWidth / 2;
+  else if (effAlign === 'right') startX = x - totalWidth;
+  const prevAlign = ctx2d.textAlign;
+  ctx2d.textAlign = 'left';
+  for (const r of runs) {
+    ctx2d.fillText(r.text, startX + r.x, y);
+  }
+  ctx2d.textAlign = prevAlign;
+  return totalWidth;
+}
+
+/**
+ * Locates highlightPhrase inside a display line by stripping punctuation ONLY for comparison,
+ * returning exact optical { xOffset, width } covering ONLY the word core (excluding trailing punctuation).
+ */
+function findHighlightSpanInLine(ctx2d, line, highlightPhrase) {
+  const cleanLine = cleanDisplayText(line);
+  const cleanTarget = cleanDisplayText(highlightPhrase).replace(/^[.,!?;:…"'“‘(\[]+|[.,!?;:…"'”’)\]]+$/g, '');
+  if (!cleanLine || !cleanTarget) return null;
+
+  const lineLower = cleanLine.toLocaleLowerCase('tr-TR');
+  const targetLower = cleanTarget.toLocaleLowerCase('tr-TR');
+  let startPos = lineLower.indexOf(targetLower);
+  let matchLen = targetLower.length;
+
+  // Fallback: punctuation-stripped token match (e.g. target="seçtim" matches "seçtim.")
+  if (startPos < 0) {
+    const stripPunct = (s) => s.replace(/[.,!?;:…"'“”‘’()\[\]]+/g, '');
+    const strippedTarget = stripPunct(targetLower).trim();
+    if (!strippedTarget) return null;
+    const wordRx = /\S+/g;
+    let m;
+    while ((m = wordRx.exec(cleanLine)) !== null) {
+      const rawTok = m[0];
+      const core = rawTok.replace(/^[.,!?;:…"'“‘(\[]+|[.,!?;:…"'”’)\]]+$/g, '');
+      if (core.toLocaleLowerCase('tr-TR') === strippedTarget) {
+        const leadPad = rawTok.indexOf(core);
+        startPos = m.index + Math.max(0, leadPad);
+        matchLen = core.length;
+        break;
+      }
+    }
+  }
+
+  if (startPos < 0 || matchLen <= 0) return null;
+
+  // Trim any trailing punctuation from the matched span so highlight ends cleanly before "," / "." / ":"
+  let endPos = startPos + matchLen;
+  while (endPos > startPos && /[.,!?;:…"'”’)\]]/.test(cleanLine[endPos - 1])) {
+    endPos--;
+  }
+  while (startPos < endPos && /["'“‘(\[]/.test(cleanLine[startPos])) {
+    startPos++;
+  }
+  if (endPos <= startPos) return null;
+
+  const xStart = measureEditorialSubstringX(ctx2d, cleanLine, startPos);
+  const xEnd = measureEditorialSubstringX(ctx2d, cleanLine, endPos);
+  return {
+    startPos,
+    endPos,
+    xOffset: xStart,
+    width: Math.max(12, xEnd - xStart),
+  };
+}
+
 function clipTextAtWord(text, maxChars = 64) {
   const clean = cleanDisplayText(text);
-  if (!clean || clean.length <= maxChars) return clean;
-  const words = clean.split(' ').filter(Boolean);
+  if (!clean) return clean;
+  const words = splitDisplayTokens(clean);
   const kept = [];
   let len = 0;
   for (const w of words) {
@@ -1308,11 +1544,18 @@ function clipTextAtWord(text, maxChars = 64) {
     kept.push(w);
     len += add;
   }
-  while (
-    kept.length > 2 &&
-    DANGLING_END_WORDS.has(kept[kept.length - 1].toLowerCase().replace(/[.,!?;:…\-–—]+$/g, ''))
-  ) {
-    kept.pop();
+  const wasTrimmed = kept.length < words.length;
+  const endsWithSentencePunct = /[.!?…]["'”’)\]]*$/.test(kept[kept.length - 1] || '');
+  if (wasTrimmed || !endsWithSentencePunct) {
+    let stripped = 0;
+    while (
+      kept.length > 2 &&
+      stripped < 4 &&
+      DANGLING_END_WORDS.has(kept[kept.length - 1].toLocaleLowerCase('tr-TR').replace(/[.,!?;:…\-–—"'”’)\]]+$/g, ''))
+    ) {
+      kept.pop();
+      stripped++;
+    }
   }
   return cleanDisplayText(kept.join(' ').replace(/[,;:\-–—]+$/g, ''));
 }
@@ -1321,22 +1564,21 @@ function clipTextAtWord(text, maxChars = 64) {
  * Helper: wraps text strictly at word boundaries (never mid-word, punctuation stays attached to preceding word).
  */
 function wrapTextLines(text, maxWidth) {
-  const words = cleanDisplayText(text).split(' ').filter(Boolean);
+  const words = splitDisplayTokens(text);
   if (words.length === 0) return [];
   const lines = [];
   let current = words[0];
   for (let i = 1; i < words.length; i++) {
     const tok = words[i];
-    const isStandalonePunct = /^[.,!?;:…]+$/.test(tok);
-    const next = isStandalonePunct ? `${current}${tok}` : `${current} ${tok}`;
-    if (ctx.measureText(next).width <= maxWidth || isStandalonePunct) {
+    const next = `${current} ${tok}`;
+    if (measureEditorialLine(ctx, next) <= maxWidth) {
       current = next;
     } else {
-      lines.push(current);
+      lines.push(cleanDisplayText(current));
       current = tok;
     }
   }
-  lines.push(current);
+  lines.push(cleanDisplayText(current));
   return lines;
 }
 
@@ -2611,11 +2853,18 @@ function drawHeadlineCard(props, currentMs, durationMs) {
   ctx.fillRect(cardX + 64, cardY + 62, cardW - 128, 2);
 
   // Masthead row: deduplicated source + optional date + optional badge (NEVER prints same text 3x!)
-  const sourceLabel = props.source === '' ? '' : smartUpper(localizeLabel(props.source || (isTurkishProps(props) ? 'NOT' : 'EDITORIAL NOTE'), props));
+  const isStory = isStoryToneProps(props);
+  const rawSourceCandidate =
+    props.source === ''
+      ? ''
+      : props.source || (isStory ? '' : isTurkishProps(props) ? 'NOT' : 'EDITORIAL NOTE');
+  const localizedSource = rawSourceCandidate ? smartUpper(localizeLabel(rawSourceCandidate, props)) : '';
+  const sourceLabel = isStory && isCorporateBadgeForStory(localizedSource) ? '' : localizedSource;
   const rawDate = props.date ? smartUpper(cleanDisplayText(props.date)) : '';
   const dateLabel = rawDate && rawDate !== sourceLabel ? rawDate : '';
   const rawBadge = props.badge ? smartUpper(localizeLabel(props.badge, props)) : '';
-  const badgeTxt = rawBadge && rawBadge !== sourceLabel && rawBadge !== dateLabel ? rawBadge : '';
+  const safeBadge = isStory && isCorporateBadgeForStory(rawBadge) ? '' : rawBadge;
+  const badgeTxt = safeBadge && safeBadge !== sourceLabel && safeBadge !== dateLabel ? safeBadge : '';
 
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
@@ -2684,8 +2933,8 @@ function drawHeadlineCard(props, currentMs, durationMs) {
   }
 
   // Headline + Animated Yellow Highlighter Marker Stroke
-  const headline = cleanDisplayText(props.headline || props.title || '');
-  const highlightTarget = cleanDisplayText(props.highlightText || '');
+  const headline = formatNumbersInText(cleanDisplayText(props.headline || props.title || ''), _activeLang);
+  const highlightTarget = formatNumbersInText(cleanDisplayText(props.highlightText || ''), _activeLang);
   const maxTextW = cardW - 128;
 
   if (headline) {
@@ -2699,36 +2948,37 @@ function drawHeadlineCard(props, currentMs, durationMs) {
     const explicitLineIdx =
       Number.isInteger(props.highlightLine) ? props.highlightLine : null;
 
-    // Pass 1: Draw yellow highlighter UNDER the black ink (supports multi-line wrap of highlightText!)
+    // Pass 1: Draw yellow highlighter UNDER the black ink (clean coreWord bounds, zero trailing punct overlap)
     const hlSpans = [];
     const hlWords = hlTargetLower ? hlTargetLower.split(/\s+/).filter(Boolean) : [];
     let matchedExact = false;
 
     lines.forEach((line, idx) => {
       const ly = cursorY + idx * lineHeight;
-      const lineLower = line.toLocaleLowerCase('tr-TR');
-      let matchStart = -1;
-      let matchLen = 0;
+      let spanX = -1;
+      let spanW = 0;
 
-      if (hlTargetLower && lineLower.includes(hlTargetLower)) {
-        matchStart = lineLower.indexOf(hlTargetLower);
-        matchLen = hlTargetLower.length;
-        matchedExact = true;
-      } else if (explicitLineIdx === idx) {
-        matchStart = 0;
-        matchLen = line.length;
-      } else if (!hlTargetLower && explicitLineIdx === null && idx === lines.length - 1) {
-        matchStart = 0;
-        matchLen = line.length;
+      if (hlTargetLower) {
+        const span = findHighlightSpanInLine(ctx, line, highlightTarget);
+        if (span) {
+          spanX = cardX + 64 + span.xOffset;
+          spanW = span.width;
+          matchedExact = true;
+        }
+      }
+      if (spanX < 0 && explicitLineIdx === idx) {
+        spanX = cardX + 64;
+        spanW = measureEditorialLine(ctx, line);
+      } else if (spanX < 0 && !hlTargetLower && explicitLineIdx === null && idx === lines.length - 1) {
+        spanX = cardX + 64;
+        spanW = measureEditorialLine(ctx, line);
       }
 
-      if (matchStart >= 0 && matchLen > 0) {
-        const prefixW = ctx.measureText(line.slice(0, matchStart)).width;
-        const segmentW = ctx.measureText(line.slice(matchStart, matchStart + matchLen)).width;
+      if (spanX >= 0 && spanW > 0) {
         hlSpans.push({
-          hx: cardX + 64 + prefixW,
+          hx: spanX,
           hy: ly + fontSize * 0.14,
-          sw: segmentW,
+          sw: spanW,
           hh: fontSize * 0.94,
           ulY: ly + fontSize * 1.06,
         });
@@ -2739,25 +2989,21 @@ function drawHeadlineCard(props, currentMs, durationMs) {
     if (hlTargetLower && !matchedExact && hlWords.length >= 2) {
       lines.forEach((line, idx) => {
         const ly = cursorY + idx * lineHeight;
-        const lineLower = line.toLocaleLowerCase('tr-TR');
-        let bestStart = -1;
-        let bestEnd = -1;
+        let bestLeft = Infinity;
+        let bestRight = -1;
         for (const w of hlWords) {
           if (w.length < 2) continue;
-          const pos = lineLower.indexOf(w);
-          if (pos !== -1) {
-            if (bestStart === -1 || pos < bestStart) bestStart = pos;
-            const endPos = pos + w.length;
-            if (endPos > bestEnd) bestEnd = endPos;
+          const sp = findHighlightSpanInLine(ctx, line, w);
+          if (sp) {
+            if (sp.xOffset < bestLeft) bestLeft = sp.xOffset;
+            if (sp.xOffset + sp.width > bestRight) bestRight = sp.xOffset + sp.width;
           }
         }
-        if (bestStart !== -1 && bestEnd > bestStart) {
-          const prefixW = ctx.measureText(line.slice(0, bestStart)).width;
-          const segmentW = ctx.measureText(line.slice(bestStart, bestEnd)).width;
+        if (bestRight > bestLeft) {
           hlSpans.push({
-            hx: cardX + 64 + prefixW,
+            hx: cardX + 64 + bestLeft,
             hy: ly + fontSize * 0.14,
-            sw: segmentW,
+            sw: bestRight - bestLeft,
             hh: fontSize * 0.94,
             ulY: ly + fontSize * 1.06,
           });
@@ -2776,10 +3022,10 @@ function drawHeadlineCard(props, currentMs, durationMs) {
       };
     }
 
-    // Pass 2: Draw sharp dark ink headline text
+    // Pass 2: Draw sharp dark ink headline text with optical punctuation kerning
     ctx.fillStyle = '#141518';
     lines.forEach((line, idx) => {
-      ctx.fillText(line, cardX + 64, cursorY + idx * lineHeight);
+      drawEditorialLine(ctx, line, cardX + 64, cursorY + idx * lineHeight, 'left');
     });
 
     // Pass 3: Animated rough.js hand-drawn underline beneath highlighted phrase(s)
@@ -4218,20 +4464,25 @@ function drawCalloutZoom(props, currentMs, durationMs) {
   ctx.fillStyle = COLORS.danger;
   ctx.fill();
 
-  const sourceLbl = smartUpper(localizeLabel(props.sourceLabel || 'KEY EXCERPT', props));
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = COLORS.danger;
-  ctx.font = "800 22px 'Plus Jakarta Sans', sans-serif";
-  ctx.fillText(sourceLbl, stripX + 68, stripY + 58);
+  const isStory = isStoryToneProps(props);
+  const rawSourceCandidate = props.sourceLabel === '' ? '' : props.sourceLabel || (isStory ? '' : 'KEY EXCERPT');
+  const localizedSource = rawSourceCandidate ? smartUpper(localizeLabel(rawSourceCandidate, props)) : '';
+  const sourceLbl = isStory && isCorporateBadgeForStory(localizedSource) ? '' : localizedSource;
+  if (sourceLbl) {
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = COLORS.danger;
+    ctx.font = "800 22px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(sourceLbl, stripX + 68, stripY + 58);
+  }
 
   if (props.contextTop) {
     ctx.fillStyle = 'rgba(20, 21, 24, 0.36)';
     ctx.font = "600 26px 'Plus Jakarta Sans', sans-serif";
-    ctx.fillText(clipTextAtWord(props.contextTop, 84), stripX + 68, stripY + 106);
+    drawEditorialLine(ctx, clipTextAtWord(props.contextTop, 84), stripX + 68, stripY + 106, 'left');
   }
 
-  const quote = cleanDisplayText(props.highlightQuote || 'Every single mistake stays public.');
+  const quote = formatNumbersInText(cleanDisplayText(props.highlightQuote || 'Every single mistake stays public.'), _activeLang);
   const maxTextW = stripW - 136;
   let qFontSize = quote.length > 82 ? 40 : quote.length > 56 ? 48 : 58;
   ctx.font = `800 ${qFontSize}px 'Plus Jakarta Sans', sans-serif`;
@@ -4244,18 +4495,18 @@ function drawCalloutZoom(props, currentMs, durationMs) {
   lines = lines.slice(0, 3);
   const qLineH = Math.round(qFontSize * 1.32);
   const blockH = lines.length * qLineH;
-  const startTextY = stripY + (props.contextTop ? 142 : 114) + Math.max(0, (210 - blockH) / 2);
+  const startTextY = stripY + (props.contextTop ? 142 : sourceLbl ? 114 : 96) + Math.max(0, (220 - blockH) / 2);
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   lines.forEach((line, li) => {
     const ly = startTextY + li * qLineH;
-    const lw = ctx.measureText(line).width;
+    const lw = measureEditorialLine(ctx, line);
     const lineHlP = clamp01(hlProgress * lines.length - li);
     drawHighlighterStroke(
       stripX + 64,
       ly + qFontSize * 0.1,
-      lw + 12,
+      lw + 10,
       qFontSize * 0.96,
       lineHlP,
       'rgba(255, 224, 51, 0.78)'
@@ -4264,18 +4515,19 @@ function drawCalloutZoom(props, currentMs, durationMs) {
 
   ctx.fillStyle = '#141518';
   lines.forEach((line, li) => {
-    ctx.fillText(line, stripX + 68, startTextY + li * qLineH);
+    drawEditorialLine(ctx, line, stripX + 68, startTextY + li * qLineH, 'left');
   });
 
   if (props.contextBottom) {
     ctx.fillStyle = 'rgba(20, 21, 24, 0.36)';
     ctx.font = "600 25px 'Plus Jakarta Sans', sans-serif";
-    ctx.fillText(String(props.contextBottom).slice(0, 88), stripX + 68, stripY + stripH - 58);
+    drawEditorialLine(ctx, clipTextAtWord(props.contextBottom, 88), stripX + 68, stripY + stripH - 58, 'left');
   }
 
   ctx.restore();
 
-  const dedupedNote = props.calloutNote ? smartUpper(cleanDisplayText(props.calloutNote)) : '';
+  const rawNoteCandidate = props.calloutNote ? smartUpper(cleanDisplayText(props.calloutNote)) : '';
+  const dedupedNote = isStory && isCorporateBadgeForStory(rawNoteCandidate) ? '' : rawNoteCandidate;
   if (dedupedNote && dedupedNote !== sourceLbl && noteProgress > 0.02) {
     const noteText = dedupedNote;
     const notePop = easeSpring(noteProgress, 1.35);
@@ -4567,10 +4819,13 @@ function drawKineticBeat(props, currentMs, durationMs) {
   const moodColor = mood === 'warning' ? th.danger : th.accent;
 
   const rawLines = Array.isArray(props.lines) && props.lines.length > 0
-    ? props.lines.map((s) => cleanDisplayText(s)).filter(Boolean)
+    ? props.lines.map((s) => formatNumbersInText(cleanDisplayText(s), _activeLang)).filter(Boolean)
     : [];
-  const fullText = cleanDisplayText(rawLines.length > 0 ? rawLines.join(' ') : String(props.text || 'Every detail matters.'));
-  const highlightWord = cleanDisplayText(props.highlightWord || '');
+  const fullText = formatNumbersInText(
+    cleanDisplayText(rawLines.length > 0 ? rawLines.join(' ') : String(props.text || 'Every detail matters.')),
+    _activeLang
+  );
+  const highlightWord = formatNumbersInText(cleanDisplayText(props.highlightWord || ''), _activeLang);
 
   const safeMaxW = 1440;
   let fontSize = fullText.length > 100 ? 54 : fullText.length > 72 ? 62 : fullText.length > 44 ? 74 : 90;
@@ -4603,8 +4858,10 @@ function drawKineticBeat(props, currentMs, durationMs) {
     ctx.restore();
   }
 
-  if (props.kicker) {
-    drawEditorialKicker(localizeLabel(props.kicker, props), th, introAlpha, Math.max(130, startY - lineHeight * 0.88 - 54), props.icon || '');
+  const rawKineticKicker = props.kicker ? localizeLabel(props.kicker, props) : '';
+  const kineticKicker = isStoryToneProps(props) && isCorporateBadgeForStory(rawKineticKicker) ? '' : rawKineticKicker;
+  if (kineticKicker) {
+    drawEditorialKicker(kineticKicker, th, introAlpha, Math.max(130, startY - lineHeight * 0.88 - 54), props.icon || '');
   }
 
   const hlLower = highlightWord.toLowerCase();
@@ -4625,22 +4882,18 @@ function drawKineticBeat(props, currentMs, durationMs) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    const lineW = ctx.measureText(line).width;
+    const lineW = measureEditorialLine(ctx, line);
     const lineLeft = WIDTH / 2 - lineW / 2;
 
     if (hlLower && !hlBox) {
-      const matchPos = line.toLowerCase().indexOf(hlLower);
-      if (matchPos >= 0) {
-        const beforeStr = line.slice(0, matchPos);
-        const targetStr = line.slice(matchPos, matchPos + highlightWord.length);
-        const beforeW = ctx.measureText(beforeStr).width;
-        const targetW = ctx.measureText(targetStr).width;
+      const span = findHighlightSpanInLine(ctx, line, highlightWord);
+      if (span) {
         hlBox = {
-          x: lineLeft + beforeW,
+          x: lineLeft + span.xOffset,
           y: ly - fontSize * 0.52,
-          w: targetW,
+          w: span.width,
           h: fontSize * 1.06,
-          cx: lineLeft + beforeW + targetW / 2,
+          cx: lineLeft + span.xOffset + span.width / 2,
           cy: ly,
         };
         hlDelay = delayMs + 220;
@@ -4656,13 +4909,13 @@ function drawKineticBeat(props, currentMs, durationMs) {
               : th.isLight
                 ? 'rgba(245, 198, 48, 0.62)'
                 : 'rgba(229, 169, 60, 0.34)';
-          drawHighlighterStroke(hlBox.x - 10, hlBox.y + 4, hlBox.w + 20, hlBox.h - 4, wipeP, wipeColor);
+          drawHighlighterStroke(hlBox.x - 8, hlBox.y + 4, hlBox.w + 16, hlBox.h - 4, wipeP, wipeColor);
         }
       }
     }
 
     ctx.fillStyle = th.text;
-    ctx.fillText(line, WIDTH / 2, ly);
+    drawEditorialLine(ctx, line, WIDTH / 2, ly, 'center');
     ctx.restore();
   });
 
@@ -5272,11 +5525,12 @@ function drawSocialToast(props, currentMs, durationMs) {
 function drawQuoteCard(props, currentMs, durationMs) {
   const th = getThemePalette(props);
   const intro = enterBlock(currentMs / 1000, 0, 0.38, 22);
-  const quote = cleanDisplayText(props.quote || props.text || 'Clarity beats complexity.');
+  const quote = formatNumbersInText(cleanDisplayText(props.quote || props.text || 'Clarity beats complexity.'), _activeLang);
   const rawKicker = cleanDisplayText(props.kicker || '');
-  const kicker = rawKicker ? localizeLabel(rawKicker, props) : '';
+  const localizedKicker = rawKicker ? localizeLabel(rawKicker, props) : '';
+  const kicker = isStoryToneProps(props) && isCorporateBadgeForStory(localizedKicker) ? '' : localizedKicker;
   const attribution = cleanDisplayText(props.attribution || '');
-  const highlightWord = cleanDisplayText(props.highlightWord || '');
+  const highlightWord = formatNumbersInText(cleanDisplayText(props.highlightWord || ''), _activeLang);
 
   const cardW = 1380;
   const maxTextW = cardW - 200;
@@ -5340,16 +5594,16 @@ function drawQuoteCard(props, currentMs, durationMs) {
     ctx.textBaseline = 'middle';
 
     if (hlLower && !hlFound) {
-      const pos = ln.toLowerCase().indexOf(hlLower);
-      if (pos >= 0) {
+      const span = findHighlightSpanInLine(ctx, ln, highlightWord);
+      if (span) {
         hlFound = true;
-        const bx = cardX + 104 + ctx.measureText(ln.slice(0, pos)).width;
-        const bw = ctx.measureText(ln.slice(pos, pos + highlightWord.length)).width;
+        const bx = cardX + 104 + span.xOffset;
+        const bw = span.width;
         const wipeP = drawStroke(currentMs / 1000, 0.34, 0.44);
         drawHighlighterStroke(
-          bx - 8,
+          bx - 6,
           ly - fontSize * 0.48,
-          bw + 16,
+          bw + 12,
           fontSize * 0.96,
           wipeP,
           th.isLight ? 'rgba(245, 198, 48, 0.56)' : 'rgba(229, 169, 60, 0.30)'
@@ -5358,7 +5612,7 @@ function drawQuoteCard(props, currentMs, durationMs) {
     }
 
     ctx.fillStyle = th.text;
-    ctx.fillText(ln, cardX + 104, ly);
+    drawEditorialLine(ctx, ln, cardX + 104, ly, 'left');
     ctx.restore();
   });
 
@@ -6678,12 +6932,17 @@ function drawForkPath(props, currentMs, durationMs) {
     });
     rc.draw(qBox);
   }
+  const isStoryFork = isStoryToneProps(props);
+  const forkIsTr = isTurkishProps(props);
+  const forkTopLabel = isStoryFork
+    ? (props.kicker ? smartUpper(localizeLabel(props.kicker, props)) : (forkIsTr ? 'YOL' : 'PATH'))
+    : localizeLabel('DECISION POINT', props);
   drawIcon(ctx, 'compass', qX + 32, qY + trunkIn.y * 0.5 + 30, 34, th.accent, 2.2);
   ctx.fillStyle = th.accent;
   ctx.font = `800 16px 'Plus Jakarta Sans', sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(localizeLabel('DECISION POINT', props), qX + 78, qY + trunkIn.y * 0.5 + 48);
+  ctx.fillText(forkTopLabel, qX + 78, qY + trunkIn.y * 0.5 + 48);
 
   const qFs = fitFontSize(question, qW - 60, 34, 24, 800);
   ctx.font = `800 ${qFs}px 'Plus Jakarta Sans', sans-serif`;
@@ -6831,21 +7090,27 @@ function drawForkPath(props, currentMs, durationMs) {
     const lblText = cleanDisplayText(clipTextAtWord(br?.label || `Option ${idx + 1}`, 44));
     const noteText = cleanDisplayText(clipTextAtWord(br?.note || '', 50));
     const isTr = isTurkishProps(props);
-    const badgeTxt = isChosen ? (isTr ? 'SEÇİLEN' : 'CHOSEN') : isDead ? (isTr ? 'ÇIKMAZ' : 'DEAD END') : (isTr ? 'RİSKLİ' : 'RISKY');
+    const customBrBadge = br?.badge ? smartUpper(cleanDisplayText(br.badge)) : '';
+    const badgeTxt = isStoryFork
+      ? (customBrBadge || (isChosen ? (isTr ? 'SEÇİM' : 'CHOICE') : ''))
+      : (customBrBadge || (isChosen ? (isTr ? 'SEÇİLEN' : 'CHOSEN') : isDead ? (isTr ? 'ÇIKMAZ' : 'DEAD END') : (isTr ? 'RİSKLİ' : 'RISKY')));
 
-    ctx.font = `800 15px 'Plus Jakarta Sans', sans-serif`;
-    const bw = ctx.measureText(badgeTxt).width + 26;
-    drawRoundedRect(cardX + cardW - 24 - bw, topY + 20, bw, 28, 999);
-    ctx.fillStyle = isChosen
-      ? 'rgba(229, 169, 60, 0.20)'
-      : isDead
-        ? 'rgba(217, 56, 41, 0.16)'
-        : 'rgba(229, 169, 60, 0.14)';
-    ctx.fill();
-    ctx.fillStyle = branchColor;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(badgeTxt, cardX + cardW - 24 - bw / 2, topY + 35);
+    let bw = 0;
+    if (badgeTxt) {
+      ctx.font = `800 15px 'Plus Jakarta Sans', sans-serif`;
+      bw = ctx.measureText(badgeTxt).width + 26;
+      drawRoundedRect(cardX + cardW - 24 - bw, topY + 20, bw, 28, 999);
+      ctx.fillStyle = isChosen
+        ? 'rgba(229, 169, 60, 0.20)'
+        : isDead
+          ? 'rgba(217, 56, 41, 0.16)'
+          : 'rgba(229, 169, 60, 0.14)';
+      ctx.fill();
+      ctx.fillStyle = branchColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeTxt, cardX + cardW - 24 - bw / 2, topY + 35);
+    }
 
     const lblMaxW = cardW - (textX - cardX) - bw - 48;
     const lblFs = fitFontSize(lblText, lblMaxW, cardH >= 150 ? 34 : 28, 22, 800);
@@ -8219,6 +8484,8 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
   const p = props || {};
+  _activeLang = isTurkishProps(p) ? 'tr' : 'en';
+  _activeTone = String(p.tone || p._tone || 'documentary').trim().toLowerCase() || 'documentary';
   _activeSceneSeed = computeDeterministicSeed(
     `${template}|${p._sceneSeedKey || p.title || p.claim || p.question || p.header || p.headline || p.text || p.quote || p.filename || p.url || p.kicker || ''}`
   );
@@ -8371,6 +8638,23 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
       : 0.045;
     drawFilmGrain(currentMs, grainOpacity, isTransparent);
   }
+};
+
+window.__v33Helpers = {
+  cleanDisplayText,
+  splitDisplayTokens,
+  clipTextAtWord,
+  formatLocaleNumber,
+  formatMetricNumber,
+  formatNumbersInText,
+  measureEditorialLine: (line, font = "800 72px 'Plus Jakarta Sans', sans-serif") => {
+    ctx.font = font;
+    return measureEditorialLine(ctx, line);
+  },
+  findHighlightSpanInLine: (line, target, font = "800 72px 'Plus Jakarta Sans', sans-serif") => {
+    ctx.font = font;
+    return findHighlightSpanInLine(ctx, line, target);
+  },
 };
 
 window.__V2_GRAPHICS_READY__ = true;

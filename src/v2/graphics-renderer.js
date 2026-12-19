@@ -98,7 +98,7 @@ function hashSegment(seg, width, height, fps) {
     .createHash('sha256')
     .update(
       JSON.stringify({
-        engineRev: 'v3.2-phase4c',
+        engineRev: 'v3.3-production',
         template: seg.template,
         props: seg.props,
         transparent: isTransparentSegment(seg),
@@ -1340,6 +1340,7 @@ export async function renderBaseTrackVideo({
           _sceneIndex: idx,
           _totalScenes: scenes.length,
           _lang: project.uiLang || project.directorMeta?.lang || '',
+          _tone: project.directorMeta?.resolvedTone || project.tone || '',
           _sceneWords: Array.isArray(sc.words) ? sc.words : [],
           showProgressStrip: Boolean(showProgressStrip),
           _sceneStartSec: sc.startSec,

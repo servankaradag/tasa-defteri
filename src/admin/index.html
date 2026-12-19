@@ -3193,6 +3193,15 @@
                       <option value="balanced">Dengeli (~%45)</option>
                     </select>
                   </label>
+                  <label class="bt-density-wrap" for="btToneSelect">
+                    <span>Anlatım Tonu</span>
+                    <select id="btToneSelect">
+                      <option value="auto" selected>Otomatik</option>
+                      <option value="documentary">Teknoloji &amp; Belgesel</option>
+                      <option value="story">Hikâye &amp; Duygusal</option>
+                      <option value="investigative">Araştırma &amp; İddia Testi</option>
+                    </select>
+                  </label>
                   <label class="bt-automascot-wrap" for="btAutoMascotCheck">
                     <input id="btAutoMascotCheck" type="checkbox" />
                     <span>Otomatik Maskot</span>
@@ -3710,6 +3719,11 @@
       ['Full Visual (100%)', 'Tam Görsel (%100)'],
       ['High (~75%)', 'Yüksek (~%75)'],
       ['Balanced (~45%)', 'Dengeli (~%45)'],
+      ['Video Tone', 'Anlatım Tonu'],
+      ['Auto-Detect', 'Otomatik'],
+      ['Tech & Documentary', 'Teknoloji & Belgesel'],
+      ['Personal & Story', 'Hikâye & Duygusal'],
+      ['Investigation & Debunk', 'Araştırma & İddia Testi'],
       ['Auto-Mascot', 'Otomatik Maskot'],
       ['Sync: Whisper', 'Senkron: Whisper'],
       ['Sync: Estimated', 'Senkron: Tahmini'],
@@ -7122,6 +7136,7 @@ Fund Next Build | dollar | fund</textarea>
       scriptInput: document.getElementById('btScriptInput'),
       scriptStatus: document.getElementById('btScriptStatus'),
       densitySelect: document.getElementById('btDensitySelect'),
+      toneSelect: document.getElementById('btToneSelect'),
       autoMascotCheck: document.getElementById('btAutoMascotCheck'),
       syncScriptBtn: document.getElementById('btSyncScriptBtn'),
       dropzone: document.getElementById('btVoiceDropzone'),
@@ -9053,6 +9068,7 @@ Fund Next Build | dollar | fund</textarea>
               script: pastedScript,
               lang: currentLang,
               density: btEls.densitySelect?.value || 'full',
+              tone: btEls.toneSelect?.value || 'auto',
               autoMascot: Boolean(btEls.autoMascotCheck?.checked),
             }),
           });
@@ -9102,6 +9118,7 @@ Fund Next Build | dollar | fund</textarea>
             script,
             lang: currentLang,
             density: btEls.densitySelect?.value || 'full',
+            tone: btEls.toneSelect?.value || 'auto',
             autoMascot: Boolean(btEls.autoMascotCheck?.checked),
           }),
         });
@@ -9138,6 +9155,7 @@ Fund Next Build | dollar | fund</textarea>
             script: btEls.scriptInput.value.trim(),
             lang: currentLang,
             density: btEls.densitySelect?.value || 'full',
+            tone: btEls.toneSelect?.value || 'auto',
             autoMascot: Boolean(btEls.autoMascotCheck?.checked),
           }),
         });
@@ -9276,11 +9294,15 @@ Fund Next Build | dollar | fund</textarea>
     btEls.subBtnClips.addEventListener('click', () => switchV2SubTab('clips'));
     btEls.subBtnBaseTrack.addEventListener('click', () => switchV2SubTab('basetrack'));
 
-    // Persist Visual Density (default 'full') and Auto-Mascot (default false) in localStorage
+    // Persist Visual Density (default 'full'), Video Tone (default 'auto') and Auto-Mascot (default false) in localStorage
     try {
       const savedDensity = localStorage.getItem('td_v2_density');
       if (btEls.densitySelect && ['full', 'high', 'balanced'].includes(savedDensity)) {
         btEls.densitySelect.value = savedDensity;
+      }
+      const savedTone = localStorage.getItem('td_v2_tone');
+      if (btEls.toneSelect && ['auto', 'documentary', 'story', 'investigative'].includes(savedTone)) {
+        btEls.toneSelect.value = savedTone;
       }
       const savedAutoMascot = localStorage.getItem('td_v2_automascot');
       if (btEls.autoMascotCheck && savedAutoMascot !== null) {
@@ -9290,6 +9312,11 @@ Fund Next Build | dollar | fund</textarea>
     btEls.densitySelect?.addEventListener('change', () => {
       try {
         localStorage.setItem('td_v2_density', btEls.densitySelect.value);
+      } catch {}
+    });
+    btEls.toneSelect?.addEventListener('change', () => {
+      try {
+        localStorage.setItem('td_v2_tone', btEls.toneSelect.value);
       } catch {}
     });
     btEls.autoMascotCheck?.addEventListener('change', () => {

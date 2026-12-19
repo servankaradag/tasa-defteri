@@ -14,6 +14,7 @@ import {
   buildEditGuideMarkdown,
   buildEditGuideSrt,
   normalizeDensity,
+  normalizeTone,
   planBaseTrackWithDirector,
 } from './v2/auto-director.js';
 import {
@@ -2466,9 +2467,11 @@ app.post('/api/v2/basetracks/:id/script', async (req, res) => {
     const script = String(req.body?.script || '').trim();
     const lang = req.body?.lang === 'tr' ? 'tr' : 'en';
     const density = normalizeDensity(req.body?.density ?? project.density ?? 'full');
+    const tone = normalizeTone(req.body?.tone ?? project.tone ?? 'auto');
     const autoMascot = req.body?.autoMascot === true;
     project.uiLang = lang;
     project.density = density;
+    project.tone = tone;
     project.autoMascot = autoMascot;
     if (req.body?.title && String(req.body.title).trim()) {
       project.title = String(req.body.title).trim();
@@ -2493,6 +2496,7 @@ app.post('/api/v2/basetracks/:id/script', async (req, res) => {
         availableLogos: logos,
         lang,
         density,
+        tone,
         autoMascot,
         onLog: (text) => broadcast({ type: 'log', text }),
       });
@@ -2524,9 +2528,11 @@ app.post('/api/v2/basetracks/:id/auto-direct', async (req, res) => {
     const incomingScript = typeof req.body?.script === 'string' ? req.body.script.trim() : null;
     const lang = req.body?.lang === 'tr' ? 'tr' : 'en';
     const density = normalizeDensity(req.body?.density ?? project.density ?? 'full');
+    const tone = normalizeTone(req.body?.tone ?? project.tone ?? 'auto');
     const autoMascot = req.body?.autoMascot === true;
     project.uiLang = lang;
     project.density = density;
+    project.tone = tone;
     project.autoMascot = autoMascot;
 
     const absVoicePath = project.voicePath ? path.resolve(PROJECT_ROOT, project.voicePath) : '';
@@ -2558,6 +2564,7 @@ app.post('/api/v2/basetracks/:id/auto-direct', async (req, res) => {
       availableLogos: logos,
       lang,
       density,
+      tone,
       autoMascot,
       onLog: (text) => broadcast({ type: 'log', text }),
     });
