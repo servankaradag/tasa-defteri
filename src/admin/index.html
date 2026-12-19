@@ -4584,7 +4584,25 @@
       'video', 'play', 'mic', 'film', 'sparkles', 'eye', 'heart', 'message', 'share', 'bell',
       'check', 'x', 'alert', 'flame', 'lock', 'unlock', 'rocket', 'compass', 'calendar', 'user',
       'arrow_up', 'arrow_down', 'shield', 'search', 'file_text', 'star',
+      'home', 'hourglass', 'feather', 'infinity', 'anchor', 'sun', 'moon', 'footprints', 'coffee', 'book',
+      'map_pin', 'music', 'key', 'handshake', 'leaf',
     ];
+
+    function buildFooterVisualOptionsHtml(selectedVal = 'auto') {
+      const norm = ['auto', 'voice_wave', 'emblem_divider', 'micro_sketch', 'beat_dots', 'none'].includes(
+        String(selectedVal || '').trim().toLowerCase()
+      )
+        ? String(selectedVal).trim().toLowerCase()
+        : 'auto';
+      return `
+        <option value="auto" ${norm === 'auto' ? 'selected' : ''}>${L('Auto', 'Otomatik')}</option>
+        <option value="voice_wave" ${norm === 'voice_wave' ? 'selected' : ''}>${L('Voice Wave', 'Ses Dalgası')}</option>
+        <option value="emblem_divider" ${norm === 'emblem_divider' ? 'selected' : ''}>${L('Emblem Divider', 'İkon Ayırıcı')}</option>
+        <option value="micro_sketch" ${norm === 'micro_sketch' ? 'selected' : ''}>${L('Micro Sketch', 'Mikro Çizim')}</option>
+        <option value="beat_dots" ${norm === 'beat_dots' ? 'selected' : ''}>${L('Beat Dots', 'Ritim Noktaları')}</option>
+        <option value="none" ${norm === 'none' ? 'selected' : ''}>${L('None', 'Yok')}</option>
+      `;
+    }
 
     function buildLucideIconOptionsHtml(selectedVal = 'sparkles', includeEmpty = false) {
       const norm = String(selectedVal || '').trim().toLowerCase();
@@ -5126,9 +5144,15 @@
               <select id="cfHcRough" class="form-select">${buildRoughOptionsHtml('circle')}</select>
             </div>
           </div>
-          <div class="field" style="margin-bottom:0;">
-            <label for="cfHcExcerpt">Alt Alıntı (Opsiyonel)</label>
-            <input id="cfHcExcerpt" type="text" value="" placeholder="Opsiyonel kısa açıklama..." />
+          <div class="cf-form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfHcExcerpt">Alt Alıntı (Opsiyonel)</label>
+              <input id="cfHcExcerpt" type="text" value="" placeholder="Opsiyonel kısa açıklama..." />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfHcFooter">${L('Footer Visual', 'Alt Görsel')}</label>
+              <select id="cfHcFooter" class="form-select">${buildFooterVisualOptionsHtml('auto')}</select>
+            </div>
           </div>
         `;
         return;
@@ -5372,6 +5396,10 @@
               <input id="cfCzTop" type="text" value="" placeholder="Silik üst satır..." />
             </div>
             <div class="field" style="margin-bottom:0;">
+              <label for="cfCzFooter">${L('Footer Visual', 'Alt Görsel')}</label>
+              <select id="cfCzFooter" class="form-select">${buildFooterVisualOptionsHtml('auto')}</select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
               <label for="cfCzBottom">Alt Bağlam Satırı (Ops.)</label>
               <input id="cfCzBottom" type="text" value="" placeholder="Silik alt satır..." />
             </div>
@@ -5470,7 +5498,7 @@
             <label for="cfKbText">${L('Punchy Line (max 14 words)', 'Vurucu Cümle (maks 14 kelime)')}</label>
             <textarea id="cfKbText" rows="2">Every single frame renders cleanly with zero black gaps.</textarea>
           </div>
-          <div class="cf-form-grid">
+          <div class="cf-form-grid-3">
             <div class="field" style="margin-bottom:0;">
               <label for="cfKbHighlight">${L('Highlight Word / Phrase', 'Vurgulanacak Kelime / İfade')}</label>
               <input id="cfKbHighlight" type="text" value="zero black gaps" />
@@ -5478,6 +5506,10 @@
             <div class="field" style="margin-bottom:0;">
               <label for="cfKbTheme">${L('Editorial Theme', 'Editoryal Tema')}</label>
               <select id="cfKbTheme" class="form-select">${buildThemeOptionsHtml('dark_slate')}</select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfKbFooter">${L('Footer Visual', 'Alt Görsel')}</label>
+              <select id="cfKbFooter" class="form-select">${buildFooterVisualOptionsHtml('auto')}</select>
             </div>
           </div>
         `;
@@ -5504,7 +5536,7 @@
             <label for="cfQcQuote">${L('Quote (max 12 words)', 'Alıntı (maks 12 kelime)')}</label>
             <textarea id="cfQcQuote" rows="2">Good visuals summarize the point instead of reading subtitles.</textarea>
           </div>
-          <div class="cf-form-grid">
+          <div class="cf-form-grid-3">
             <div class="field" style="margin-bottom:0;">
               <label for="cfQcHighlight">${L('Highlight Phrase', 'Vurgulanacak İfade')}</label>
               <input id="cfQcHighlight" type="text" value="summarize the point" />
@@ -5512,6 +5544,10 @@
             <div class="field" style="margin-bottom:0;">
               <label for="cfQcTheme">${L('Editorial Theme', 'Editoryal Tema')}</label>
               <select id="cfQcTheme" class="form-select">${buildThemeOptionsHtml('newsprint')}</select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfQcFooter">${L('Footer Visual', 'Alt Görsel')}</label>
+              <select id="cfQcFooter" class="form-select">${buildFooterVisualOptionsHtml('auto')}</select>
             </div>
           </div>
         `;
@@ -6037,6 +6073,7 @@ Fund Next Build | dollar | fund</textarea>
           highlightText: document.getElementById('cfHcHighlight')?.value.trim() || '',
           excerpt: document.getElementById('cfHcExcerpt')?.value.trim() || '',
           theme: document.getElementById('cfHcTheme')?.value || 'dark_slate',
+          footerVisual: document.getElementById('cfHcFooter')?.value || 'auto',
           roughEmphasis: buildRoughProp(roughChoice) || undefined,
         };
       }
@@ -6138,6 +6175,7 @@ Fund Next Build | dollar | fund</textarea>
           contextTop: document.getElementById('cfCzTop')?.value.trim() || '',
           contextBottom: document.getElementById('cfCzBottom')?.value.trim() || '',
           theme: document.getElementById('cfCzTheme')?.value || 'dark_slate',
+          footerVisual: document.getElementById('cfCzFooter')?.value || 'auto',
         };
       }
 
@@ -6173,6 +6211,7 @@ Fund Next Build | dollar | fund</textarea>
           mood: document.getElementById('cfKbMood')?.value || 'accent',
           icon: document.getElementById('cfKbIcon')?.value || '',
           theme: document.getElementById('cfKbTheme')?.value || 'dark_slate',
+          footerVisual: document.getElementById('cfKbFooter')?.value || 'auto',
         };
       }
 
@@ -6185,6 +6224,7 @@ Fund Next Build | dollar | fund</textarea>
           attribution: document.getElementById('cfQcAttr')?.value.trim() || '',
           icon: document.getElementById('cfQcIcon')?.value || '',
           theme: document.getElementById('cfQcTheme')?.value || 'newsprint',
+          footerVisual: document.getElementById('cfQcFooter')?.value || 'auto',
         };
       }
 
@@ -7953,6 +7993,10 @@ Fund Next Build | dollar | fund</textarea>
                 <input type="text" data-bt-field="highlightText" value="${escapeHtml(p.highlightText || '')}" placeholder="Vurgulanacak kısım..." />
               </div>
             </div>
+            <div class="bt-mini-grid-2">
+              <div><label>${L('Footer Visual', 'Alt Görsel')}</label><select class="form-select" data-bt-field="footerVisual">${buildFooterVisualOptionsHtml(p.footerVisual || 'auto')}</select></div>
+              <div><label>${L('Icon', 'İkon')}</label><select class="form-select" data-bt-field="icon">${buildLucideIconOptionsHtml(p.icon || '', true)}</select></div>
+            </div>
             ${renderBtSharedArtBarHtml(p)}
           </div>
         `;
@@ -8101,7 +8145,10 @@ Fund Next Build | dollar | fund</textarea>
               <div><label>Kırmızı Ok Notu</label><input type="text" data-bt-field="calloutNote" value="${escapeHtml(p.calloutNote || '')}" /></div>
               <div><label>Tema</label><select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select></div>
             </div>
-            <div><label>Odak Alıntı (Maks 10-12 kelime)</label><input type="text" data-bt-field="highlightQuote" value="${escapeHtml(p.highlightQuote || '')}" /></div>
+            <div class="bt-mini-grid-2">
+              <div><label>Odak Alıntı (Maks 10-12 kelime)</label><input type="text" data-bt-field="highlightQuote" value="${escapeHtml(p.highlightQuote || '')}" /></div>
+              <div><label>${L('Footer Visual', 'Alt Görsel')}</label><select class="form-select" data-bt-field="footerVisual">${buildFooterVisualOptionsHtml(p.footerVisual || 'auto')}</select></div>
+            </div>
             ${renderBtSharedArtBarHtml(p)}
           </div>
         `;
@@ -8180,9 +8227,10 @@ Fund Next Build | dollar | fund</textarea>
                 <select class="form-select" data-bt-field="icon">${buildLucideIconOptionsHtml(p.icon || '', true)}</select>
               </div>
             </div>
-            <div class="bt-mini-grid-2">
+            <div class="bt-mini-grid-3">
               <div><label>${L('Text', 'Metin')}</label><input type="text" data-bt-field="text" value="${escapeHtml(p.text || (Array.isArray(p.lines) ? p.lines.join(' ') : ''))}" /></div>
               <div><label>${L('Highlight Word', 'Vurgu Kelimesi')}</label><input type="text" data-bt-field="highlightWord" value="${escapeHtml(p.highlightWord || '')}" /></div>
+              <div><label>${L('Footer Visual', 'Alt Görsel')}</label><select class="form-select" data-bt-field="footerVisual">${buildFooterVisualOptionsHtml(p.footerVisual || 'auto')}</select></div>
             </div>
             ${renderBtSharedArtBarHtml(p)}
           </div>
@@ -8200,9 +8248,10 @@ Fund Next Build | dollar | fund</textarea>
                 <select class="form-select" data-bt-field="icon">${buildLucideIconOptionsHtml(p.icon || '', true)}</select>
               </div>
             </div>
-            <div class="bt-mini-grid-2">
+            <div class="bt-mini-grid-3">
               <div><label>${L('Quote', 'Alıntı')}</label><input type="text" data-bt-field="quote" value="${escapeHtml(p.quote || p.text || '')}" /></div>
               <div><label>${L('Highlight Word', 'Vurgu Kelimesi')}</label><input type="text" data-bt-field="highlightWord" value="${escapeHtml(p.highlightWord || '')}" /></div>
+              <div><label>${L('Footer Visual', 'Alt Görsel')}</label><select class="form-select" data-bt-field="footerVisual">${buildFooterVisualOptionsHtml(p.footerVisual || 'auto')}</select></div>
             </div>
             ${renderBtSharedArtBarHtml(p)}
           </div>
@@ -8219,6 +8268,9 @@ Fund Next Build | dollar | fund</textarea>
                 <label>${L('Language', 'Dil')}</label>
                 <select class="form-select" data-bt-field="language">
                   <option value="js" ${(p.language || 'js') === 'js' ? 'selected' : ''}>js</option>
+                  <option value="ts" ${p.language === 'ts' ? 'selected' : ''}>ts</option>
+                  <option value="py" ${p.language === 'py' ? 'selected' : ''}>py</option>
+                  <option value="css" ${p.language === 'css' ? 'selected' : ''}>css</option>
                   <option value="bash" ${p.language === 'bash' ? 'selected' : ''}>bash</option>
                   <option value="json" ${p.language === 'json' ? 'selected' : ''}>json</option>
                   <option value="text" ${p.language === 'text' ? 'selected' : ''}>text</option>

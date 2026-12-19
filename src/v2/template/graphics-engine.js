@@ -1239,11 +1239,58 @@ function drawCrossedOutGarageIcon(cx, cy, scale = 1, slashProgress = 1, pulse = 
 // TEMPLATES
 // ============================================================================
 
+const DANGLING_END_WORDS = new Set([
+  'to', 'my', 'your', 'our', 'his', 'her', 'their', 'its', 'the', 'a', 'an', 'of', 'in', 'on', 'at', 'for',
+  'with', 'into', 'onto', 'from', 'by', 'as', 'almost', 'about', 'and', 'or', 'but', 'so', 'that', 'this',
+  'which', 'who', 'is', 'are', 'was', 'were', 'be', 'still', 'just', 'very',
+  've', 'veya', 'ama', 'fakat', 'ile', 'için', 'gibi', 'bir', 'bu', 'şu', 'o', 'de', 'da', 'ki', 'kadar',
+]);
+
+function isTurkishProps(props = {}) {
+  const explicit = String(props?.lang || props?._lang || '').trim().toLowerCase();
+  if (explicit === 'tr') return true;
+  if (explicit === 'en') return false;
+  const sample = `${props.title || ''} ${props.headline || ''} ${props.text || ''} ${props.quote || ''} ${props.claim || ''} ${props.question || ''} ${props.highlightQuote || ''}`;
+  return /[çğıöşüÇĞİÖŞÜ]/.test(sample);
+}
+
+const TR_BADGE_MAP = {
+  'KEY TAKEAWAY': 'ÖZET NOT',
+  'KEY EXCERPT': 'ÖNE ÇIKAN',
+  'DECISION POINT': 'KARAR ANI',
+  CHOSEN: 'SEÇİLEN',
+  RISKY: 'RİSKLİ',
+  'DEAD END': 'ÇIKMAZ',
+  VERIFIED: 'DOĞRULANDI',
+  UNVERIFIED: 'DOĞRULANMADI',
+  FALSE: 'YANLIŞ',
+  PARTIAL: 'KISMİ',
+  HOLDS: 'DOĞRU',
+  SHAKY: 'ZAYIF',
+  MISSING: 'EKSİK',
+  BEFORE: 'ÖNCE',
+  AFTER: 'SONRA',
+  'BEFORE · BASELINE': 'ÖNCE · BAŞLANGIÇ',
+  'AFTER · TRANSFORMATION': 'SONRA · DÖNÜŞÜM',
+  'THE CORE': 'ASIL GERÇEK',
+  'CLAIM AUTOPSY': 'İDDİA OTOPSİSİ',
+  'BENEATH THE SURFACE': 'YÜZEYİN ALTINDA',
+};
+
+function localizeLabel(text, props = {}) {
+  const clean = cleanDisplayText(text);
+  if (!clean) return '';
+  if (!isTurkishProps(props)) return clean;
+  const key = clean.toUpperCase();
+  return TR_BADGE_MAP[key] || clean;
+}
+
 function cleanDisplayText(text) {
   return String(text || '')
+    .replace(/\u00A0/g, ' ')
     .replace(/\r\n/g, ' ')
     .replace(/\s+/g, ' ')
-    .replace(/\s+([.,!?;:])/g, '$1')
+    .replace(/\s+([.,!?;:…])/g, '$1')
     .replace(/([(\[“‘])\s+/g, '$1')
     .replace(/\s+([)\]”’])/g, '$1')
     .trim();
@@ -1261,11 +1308,17 @@ function clipTextAtWord(text, maxChars = 64) {
     kept.push(w);
     len += add;
   }
-  return kept.join(' ').replace(/[,;:\-–—]+$/g, '').trim();
+  while (
+    kept.length > 2 &&
+    DANGLING_END_WORDS.has(kept[kept.length - 1].toLowerCase().replace(/[.,!?;:…\-–—]+$/g, ''))
+  ) {
+    kept.pop();
+  }
+  return cleanDisplayText(kept.join(' ').replace(/[,;:\-–—]+$/g, ''));
 }
 
 /**
- * Helper: wraps text strictly at word boundaries (never mid-word) after normalizing punctuation spacing.
+ * Helper: wraps text strictly at word boundaries (never mid-word, punctuation stays attached to preceding word).
  */
 function wrapTextLines(text, maxWidth) {
   const words = cleanDisplayText(text).split(' ').filter(Boolean);
@@ -1273,16 +1326,277 @@ function wrapTextLines(text, maxWidth) {
   const lines = [];
   let current = words[0];
   for (let i = 1; i < words.length; i++) {
-    const next = `${current} ${words[i]}`;
-    if (ctx.measureText(next).width <= maxWidth) {
+    const tok = words[i];
+    const isStandalonePunct = /^[.,!?;:…]+$/.test(tok);
+    const next = isStandalonePunct ? `${current}${tok}` : `${current} ${tok}`;
+    if (ctx.measureText(next).width <= maxWidth || isStandalonePunct) {
       current = next;
     } else {
       lines.push(current);
-      current = words[i];
+      current = tok;
     }
   }
   lines.push(current);
   return lines;
+}
+
+const FOOTER_VISUAL_MODES = ['voice_wave', 'emblem_divider', 'micro_sketch', 'beat_dots'];
+const MICRO_SKETCH_KINDS = ['time', 'ripple', 'journey', 'orbit'];
+
+function resolveFooterVisualMode(props = {}) {
+  const raw = String(props?.footerVisual || 'auto').trim().toLowerCase();
+  if (raw === 'none') return 'none';
+  if (FOOTER_VISUAL_MODES.includes(raw)) return raw;
+  const idx = Number.isInteger(Number(props?._sceneIndex)) ? Math.abs(Number(props._sceneIndex)) : _activeSceneSeed;
+  return FOOTER_VISUAL_MODES[idx % FOOTER_VISUAL_MODES.length];
+}
+
+/**
+ * Universal animated lower-third filler for text-centric cards
+ * (kinetic_beat, quote_card, headline_card, callout_zoom).
+ * - Purely deterministic function of (t, seed, _sceneWords).
+ * - Strict collision guard: auto-scales or skips when vertical space below contentBottomY < 150px.
+ * - ProRes 4444 alpha safe: watermark is skipped in transparent/chroma modes.
+ */
+function drawCardFooter(ctx2d, roughCanvas, opts = {}) {
+  const {
+    props = {},
+    th = THEMES.dark_slate,
+    currentMs = 0,
+    durationMs = 4000,
+    contentBottomY = 700,
+    zoneLeft = 220,
+    zoneRight = WIDTH - 220,
+    zoneBottom = HEIGHT - 58,
+    insideCard = false,
+  } = opts;
+
+  const mode = resolveFooterVisualMode(props);
+  if (mode === 'none') return;
+
+  const availH = zoneBottom - contentBottomY;
+  if (availH < 84) return;
+
+  const compactScale = availH < 150 ? Math.max(0.62, availH / 150) : 1.0;
+  const tSec = currentMs / 1000;
+  const durSec = Math.max(0.4, durationMs / 1000);
+  const isChroma = Boolean(props.chromaGreen || props.backgroundMode === 'chroma_green');
+  const isTransparent = !isChroma && Boolean(props.transparent || props.backgroundMode === 'capcut_overlay');
+
+  const cx = (zoneLeft + zoneRight) / 2;
+  const cy = contentBottomY + availH * 0.54;
+  const availW = Math.max(260, zoneRight - zoneLeft);
+  const intro = enterBlock(tSec, 0.22, 0.44, 14);
+  if (intro.alpha <= 0.01) return;
+
+  const inkMuted = insideCard
+    ? 'rgba(20, 21, 24, 0.28)'
+    : th.isLight
+      ? 'rgba(20, 21, 24, 0.26)'
+      : 'rgba(242, 239, 233, 0.24)';
+  const inkAccent = insideCard ? '#C47D12' : th.accent;
+  const words = Array.isArray(props._sceneWords) ? props._sceneWords : [];
+
+  ctx2d.save();
+  ctx2d.globalAlpha *= intro.alpha;
+
+  if (mode === 'beat_dots' && !isTransparent && !isChroma && !insideCard) {
+    const wmIcon = sanitizeIconName(props.icon || 'feather', 'feather');
+    const wmDriftY = Math.sin(tSec * 0.7 + (_activeSceneSeed % 17)) * 8;
+    const wmSize = 230;
+    ctx2d.save();
+    ctx2d.globalAlpha = 0.045 * intro.alpha;
+    drawIcon(ctx2d, wmIcon, WIDTH - 320, HEIGHT - 280 + wmDriftY, wmSize, th.isLight ? '#181A1F' : '#F2EFE9', 1.4);
+    ctx2d.restore();
+  }
+
+  ctx2d.translate(cx, cy + intro.y * 0.5);
+  ctx2d.scale(compactScale, compactScale);
+
+  if (mode === 'voice_wave') {
+    const barCount = 26;
+    const waveW = Math.min(540, availW * 0.72);
+    const step = waveW / (barCount - 1);
+    const startX = -waveW / 2;
+
+    let speechEnergy = 0.62 + 0.26 * Math.sin(tSec * 2.6 + (_activeSceneSeed % 11));
+    if (words.length > 0) {
+      let minDist = Infinity;
+      for (let i = 0; i < words.length; i++) {
+        const wt = Number(words[i]?.t);
+        if (!Number.isFinite(wt)) continue;
+        const d = Math.abs(tSec - wt);
+        if (d < minDist) minDist = d;
+      }
+      speechEnergy = minDist < 0.24 ? 1.0 : lerp(1.0, 0.26, clamp01((minDist - 0.24) / 0.42));
+    }
+
+    for (let i = 0; i < barCount; i++) {
+      const norm = i / (barCount - 1);
+      const env = Math.sin(norm * Math.PI);
+      const wave =
+        0.5 +
+        0.35 * Math.sin(tSec * 5.2 + i * 0.65 + (_activeSceneSeed % 7)) +
+        0.15 * Math.cos(tSec * 8.1 - i * 1.1);
+      const h = Math.max(6, (8 + 44 * env * wave) * speechEnergy);
+      const bx = startX + i * step;
+      const isCenter = Math.abs(norm - 0.5) < 0.22;
+      ctx2d.fillStyle = isCenter ? inkAccent : inkMuted;
+      ctx2d.globalAlpha = intro.alpha * (isCenter ? 0.85 : 0.58);
+      drawRoundedRect(bx - 2.5, -h / 2, 5, h, 3);
+      ctx2d.fill();
+    }
+  } else if (mode === 'emblem_divider') {
+    const halfSpan = Math.min(300, availW * 0.36);
+    const gap = 46;
+    const drawP = drawStroke(tSec, 0.24, 0.52);
+    if (roughCanvas && drawP > 0.01) {
+      const leftL = roughCanvas.generator.line(-gap, 0, -halfSpan, 0, {
+        stroke: inkMuted,
+        strokeWidth: 2.2,
+        roughness: 1.05,
+        seed: _activeSceneSeed + 3101,
+      });
+      const rightL = roughCanvas.generator.line(gap, 0, halfSpan, 0, {
+        stroke: inkMuted,
+        strokeWidth: 2.2,
+        roughness: 1.05,
+        seed: _activeSceneSeed + 3107,
+      });
+      drawOnDrawable(ctx2d, roughCanvas, leftL, drawP, { stroke: inkMuted, strokeWidth: 2.2 });
+      drawOnDrawable(ctx2d, roughCanvas, rightL, drawP, { stroke: inkMuted, strokeWidth: 2.2 });
+    }
+    const pulse = 1.0 + 0.045 * Math.sin(tSec * 2.5 + (_activeSceneSeed % 9));
+    const iconName = sanitizeIconName(props.icon || 'feather', 'sparkles');
+    ctx2d.save();
+    ctx2d.scale(pulse, pulse);
+    drawRoundedRect(-28, -28, 56, 56, 16);
+    ctx2d.fillStyle = insideCard ? 'rgba(229, 169, 60, 0.14)' : th.badgeFill;
+    ctx2d.fill();
+    ctx2d.strokeStyle = inkAccent;
+    ctx2d.lineWidth = 1.6;
+    ctx2d.stroke();
+    drawIcon(ctx2d, iconName, -15, -15, 30, inkAccent, 2.1);
+    ctx2d.restore();
+  } else if (mode === 'micro_sketch') {
+    const rawKind = String(props.sketchKind || '').trim().toLowerCase();
+    const sketchKind = MICRO_SKETCH_KINDS.includes(rawKind)
+      ? rawKind
+      : MICRO_SKETCH_KINDS[_activeSceneSeed % MICRO_SKETCH_KINDS.length];
+    const drawP = drawStroke(tSec, 0.24, 0.65);
+
+    if (sketchKind === 'ripple') {
+      for (let r = 0; r < 3; r++) {
+        const phase = (tSec * 0.42 + r / 3) % 1;
+        const rad = 14 + phase * 48;
+        ctx2d.save();
+        ctx2d.globalAlpha = intro.alpha * (1 - phase) * 0.72;
+        ctx2d.strokeStyle = r === 0 ? inkAccent : inkMuted;
+        ctx2d.lineWidth = 2.2;
+        ctx2d.beginPath();
+        ctx2d.ellipse(0, 0, rad * 1.65, rad * 0.78, 0, 0, Math.PI * 2);
+        ctx2d.stroke();
+        ctx2d.restore();
+      }
+      ctx2d.fillStyle = inkAccent;
+      ctx2d.beginPath();
+      ctx2d.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx2d.fill();
+    } else if (sketchKind === 'journey') {
+      const span = Math.min(260, availW * 0.34);
+      if (roughCanvas && drawP > 0.01) {
+        const arc = roughCanvas.generator.curve(
+          [
+            [-span, 14],
+            [-span * 0.35, -22],
+            [span * 0.35, 18],
+            [span, -12],
+          ],
+          { stroke: inkAccent, strokeWidth: 2.6, roughness: 1.15, seed: _activeSceneSeed + 3201 }
+        );
+        drawOnDrawable(ctx2d, roughCanvas, arc, drawP, { stroke: inkAccent, strokeWidth: 2.6 });
+      }
+      ctx2d.fillStyle = inkMuted;
+      ctx2d.beginPath();
+      ctx2d.arc(-span, 14, 5.5, 0, Math.PI * 2);
+      ctx2d.fill();
+      if (drawP > 0.85) {
+        ctx2d.fillStyle = inkAccent;
+        ctx2d.beginPath();
+        ctx2d.arc(span, -12, 6.5, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+    } else if (sketchKind === 'orbit') {
+      ctx2d.strokeStyle = inkMuted;
+      ctx2d.lineWidth = 1.6;
+      ctx2d.beginPath();
+      ctx2d.ellipse(0, 0, 118, 28, -0.08, 0, Math.PI * 2);
+      ctx2d.stroke();
+      for (let d = 0; d < 3; d++) {
+        const ang = tSec * 1.15 + (d * Math.PI * 2) / 3;
+        const dx = Math.cos(ang) * 118;
+        const dy = Math.sin(ang) * 28;
+        ctx2d.fillStyle = d === 0 ? inkAccent : inkMuted;
+        ctx2d.beginPath();
+        ctx2d.arc(dx, dy, d === 0 ? 6 : 4, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+    } else {
+      const rad = 34;
+      if (roughCanvas) {
+        const dial = roughCanvas.generator.circle(0, 0, rad * 2, {
+          stroke: inkMuted,
+          strokeWidth: 2,
+          roughness: 1.0,
+          seed: _activeSceneSeed + 3251,
+        });
+        drawOnDrawable(ctx2d, roughCanvas, dial, drawP, { stroke: inkMuted, strokeWidth: 2 });
+      }
+      const ang1 = -Math.PI / 2 + tSec * 0.55;
+      const ang2 = -Math.PI / 2 + tSec * 0.12;
+      ctx2d.strokeStyle = inkAccent;
+      ctx2d.lineWidth = 2.6;
+      ctx2d.lineCap = 'round';
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, 0);
+      ctx2d.lineTo(Math.cos(ang1) * (rad * 0.68), Math.sin(ang1) * (rad * 0.68));
+      ctx2d.stroke();
+      ctx2d.strokeStyle = inkMuted;
+      ctx2d.lineWidth = 2.2;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, 0);
+      ctx2d.lineTo(Math.cos(ang2) * (rad * 0.45), Math.sin(ang2) * (rad * 0.45));
+      ctx2d.stroke();
+      ctx2d.fillStyle = inkAccent;
+      ctx2d.beginPath();
+      ctx2d.arc(0, 0, 3.5, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
+  } else if (mode === 'beat_dots') {
+    const dotCount = 5;
+    const gap = 28;
+    const totalW = (dotCount - 1) * gap;
+    const activeIdx =
+      Number.isInteger(Number(props._sceneIndex)) && Number(props._totalScenes) > 1
+        ? Math.min(dotCount - 1, Math.floor((Number(props._sceneIndex) / Math.max(1, Number(props._totalScenes))) * dotCount))
+        : Math.min(dotCount - 1, Math.floor((tSec / durSec) * dotCount));
+    for (let i = 0; i < dotCount; i++) {
+      const dx = -totalW / 2 + i * gap;
+      const isAct = i === activeIdx;
+      ctx2d.beginPath();
+      ctx2d.arc(dx, 0, isAct ? 6.5 : 4.5, 0, Math.PI * 2);
+      if (isAct) {
+        ctx2d.fillStyle = inkAccent;
+        ctx2d.fill();
+      } else {
+        ctx2d.strokeStyle = inkMuted;
+        ctx2d.lineWidth = 2;
+        ctx2d.stroke();
+      }
+    }
+  }
+
+  ctx2d.restore();
 }
 
 /**
@@ -2297,10 +2611,10 @@ function drawHeadlineCard(props, currentMs, durationMs) {
   ctx.fillRect(cardX + 64, cardY + 62, cardW - 128, 2);
 
   // Masthead row: deduplicated source + optional date + optional badge (NEVER prints same text 3x!)
-  const sourceLabel = smartUpper(cleanDisplayText(props.source || 'EDITORIAL NOTE'));
+  const sourceLabel = props.source === '' ? '' : smartUpper(localizeLabel(props.source || (isTurkishProps(props) ? 'NOT' : 'EDITORIAL NOTE'), props));
   const rawDate = props.date ? smartUpper(cleanDisplayText(props.date)) : '';
   const dateLabel = rawDate && rawDate !== sourceLabel ? rawDate : '';
-  const rawBadge = props.badge ? smartUpper(cleanDisplayText(props.badge)) : '';
+  const rawBadge = props.badge ? smartUpper(localizeLabel(props.badge, props)) : '';
   const badgeTxt = rawBadge && rawBadge !== sourceLabel && rawBadge !== dateLabel ? rawBadge : '';
 
   ctx.textBaseline = 'middle';
@@ -2370,8 +2684,8 @@ function drawHeadlineCard(props, currentMs, durationMs) {
   }
 
   // Headline + Animated Yellow Highlighter Marker Stroke
-  const headline = String(props.headline || props.title || '').trim();
-  const highlightTarget = String(props.highlightText || '').trim();
+  const headline = cleanDisplayText(props.headline || props.title || '');
+  const highlightTarget = cleanDisplayText(props.highlightText || '');
   const maxTextW = cardW - 128;
 
   if (headline) {
@@ -2496,7 +2810,7 @@ function drawHeadlineCard(props, currentMs, durationMs) {
   }
 
   // Optional excerpt / body copy
-  const excerpt = String(props.excerpt || props.body || '').trim();
+  const excerpt = cleanDisplayText(props.excerpt || props.body || '');
   if (excerpt) {
     ctx.font = "500 28px 'Plus Jakarta Sans', sans-serif";
     ctx.fillStyle = '#374151';
@@ -2506,7 +2820,21 @@ function drawHeadlineCard(props, currentMs, durationMs) {
     bodyLines.forEach((line, idx) => {
       ctx.fillText(line, cardX + 64, cursorY + idx * 42);
     });
+    cursorY += bodyLines.length * 42 + 12;
   }
+
+  // Animated lower-third footer inside the paper card when generous empty space exists
+  drawCardFooter(ctx, rc, {
+    props,
+    th: getThemePalette(props),
+    currentMs,
+    durationMs,
+    contentBottomY: cursorY,
+    zoneLeft: cardX + 80,
+    zoneRight: cardX + cardW - 80,
+    zoneBottom: cardY + cardH - 28,
+    insideCard: true,
+  });
 
   ctx.restore(); // end paper clip
 
@@ -3890,7 +4218,7 @@ function drawCalloutZoom(props, currentMs, durationMs) {
   ctx.fillStyle = COLORS.danger;
   ctx.fill();
 
-  const sourceLbl = smartUpper(cleanDisplayText(props.sourceLabel || 'KEY EXCERPT'));
+  const sourceLbl = smartUpper(localizeLabel(props.sourceLabel || 'KEY EXCERPT', props));
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = COLORS.danger;
@@ -3975,6 +4303,20 @@ function drawCalloutZoom(props, currentMs, durationMs) {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText(noteText, 0, 1);
     ctx.restore();
+  }
+
+  if (!dedupedNote) {
+    drawCardFooter(ctx, rc, {
+      props,
+      th,
+      currentMs,
+      durationMs,
+      contentBottomY: stripY + stripH + 18,
+      zoneLeft: stripX + 120,
+      zoneRight: stripX + stripW - 120,
+      zoneBottom: HEIGHT - 54,
+      insideCard: false,
+    });
   }
 
   ctx.restore();
@@ -4225,26 +4567,27 @@ function drawKineticBeat(props, currentMs, durationMs) {
   const moodColor = mood === 'warning' ? th.danger : th.accent;
 
   const rawLines = Array.isArray(props.lines) && props.lines.length > 0
-    ? props.lines.map((s) => String(s || '').trim()).filter(Boolean)
+    ? props.lines.map((s) => cleanDisplayText(s)).filter(Boolean)
     : [];
-  const fullText = rawLines.length > 0 ? rawLines.join(' ') : String(props.text || 'Every detail matters.').trim();
-  const highlightWord = String(props.highlightWord || '').trim();
+  const fullText = cleanDisplayText(rawLines.length > 0 ? rawLines.join(' ') : String(props.text || 'Every detail matters.'));
+  const highlightWord = cleanDisplayText(props.highlightWord || '');
 
   const safeMaxW = 1440;
-  let fontSize = fullText.length > 72 ? 64 : fullText.length > 44 ? 76 : 92;
+  let fontSize = fullText.length > 100 ? 54 : fullText.length > 72 ? 62 : fullText.length > 44 ? 74 : 90;
   ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
   let displayLines = rawLines.length >= 2 && rawLines.every((l) => ctx.measureText(l).width <= safeMaxW)
     ? rawLines.slice(0, 4)
-    : wrapTextLines(fullText, safeMaxW).slice(0, 4);
-  if (displayLines.length >= 4 && fontSize > 66) {
-    fontSize = 62;
+    : wrapTextLines(fullText, safeMaxW);
+  while (displayLines.length > 4 && fontSize > 42) {
+    fontSize -= 6;
     ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
-    displayLines = wrapTextLines(fullText, safeMaxW).slice(0, 4);
+    displayLines = wrapTextLines(fullText, safeMaxW);
   }
+  displayLines = displayLines.slice(0, 4);
 
   const lineHeight = Math.round(fontSize * 1.28);
   const blockH = displayLines.length * lineHeight;
-  const startY = HEIGHT / 2 - blockH / 2 + lineHeight * 0.5 + (props.kicker ? 26 : 0);
+  const startY = HEIGHT / 2 - blockH / 2 + lineHeight * 0.5 + (props.kicker ? 14 : -18);
 
   ctx.save();
   if (props.transparent || props.backgroundMode === 'capcut_overlay') {
@@ -4261,7 +4604,7 @@ function drawKineticBeat(props, currentMs, durationMs) {
   }
 
   if (props.kicker) {
-    drawEditorialKicker(props.kicker, th, introAlpha, Math.max(130, startY - lineHeight * 0.88 - 54), props.icon || '');
+    drawEditorialKicker(localizeLabel(props.kicker, props), th, introAlpha, Math.max(130, startY - lineHeight * 0.88 - 54), props.icon || '');
   }
 
   const hlLower = highlightWord.toLowerCase();
@@ -4344,11 +4687,24 @@ function drawKineticBeat(props, currentMs, durationMs) {
     }
   }
 
+  const ruleY = Math.min(820, startY + blockH - lineHeight * 0.1 + 32);
   const ruleP = easeOutCubic(clamp01((currentMs - 260) / 480));
   const ruleW = 160 * ruleP;
-  drawRoundedRect(WIDTH / 2 - ruleW / 2, Math.min(930, startY + blockH - lineHeight * 0.1 + 36), ruleW, 5, 3);
+  drawRoundedRect(WIDTH / 2 - ruleW / 2, ruleY, ruleW, 5, 3);
   ctx.fillStyle = moodColor;
   ctx.fill();
+
+  drawCardFooter(ctx, rc, {
+    props,
+    th,
+    currentMs,
+    durationMs,
+    contentBottomY: ruleY + 22,
+    zoneLeft: 260,
+    zoneRight: WIDTH - 260,
+    zoneBottom: HEIGHT - 58,
+    insideCard: false,
+  });
 
   ctx.restore();
 }
@@ -4392,11 +4748,33 @@ function drawCodeWindow(props, currentMs, durationMs) {
   const popScale = 0.94 + 0.06 * easeOutBack(introT, 1.25);
 
   const filename = String(props.filename || 'index.js').trim();
-  const language = ['js', 'bash', 'json', 'text'].includes(String(props.language || '').toLowerCase())
-    ? String(props.language).toLowerCase()
-    : 'js';
+  const extMatch = filename.toLowerCase().match(/\.([a-z0-9]+)$/);
+  const extMap = {
+    py: 'py',
+    css: 'css',
+    scss: 'css',
+    js: 'js',
+    mjs: 'js',
+    cjs: 'js',
+    jsx: 'js',
+    ts: 'ts',
+    tsx: 'ts',
+    json: 'json',
+    sh: 'bash',
+    bash: 'bash',
+    ps1: 'bash',
+    html: 'html',
+    sql: 'sql',
+    txt: 'text',
+    log: 'text',
+  };
+  const inferredFromExt = extMatch && extMap[extMatch[1]] ? extMap[extMatch[1]] : null;
+  const rawLang = String(props.language || '').trim().toLowerCase();
+  const language = inferredFromExt || (['js', 'ts', 'py', 'css', 'bash', 'json', 'html', 'sql', 'text'].includes(rawLang) ? rawLang : 'js');
+  const sanitizeCodeStr = (s) =>
+    String(s ?? '').replace(/\b(background(?:-color)?|color|border(?:-color)?|fill|stroke)\s*:\s*#\s*(;|$)/gi, '$1: #121316$2');
   const rawLines = Array.isArray(props.codeLines) && props.codeLines.length > 0
-    ? props.codeLines.map((l) => String(l ?? ''))
+    ? props.codeLines.map((l) => sanitizeCodeStr(l))
     : ['// Editorial code preview', 'const status = "ready";'];
   const codeLines = rawLines.slice(0, 8);
   const hlLine = Number.isInteger(Number(props.highlightLine)) && Number(props.highlightLine) >= 1
@@ -4895,25 +5273,26 @@ function drawQuoteCard(props, currentMs, durationMs) {
   const th = getThemePalette(props);
   const intro = enterBlock(currentMs / 1000, 0, 0.38, 22);
   const quote = cleanDisplayText(props.quote || props.text || 'Clarity beats complexity.');
-  const kicker = cleanDisplayText(props.kicker || '');
+  const rawKicker = cleanDisplayText(props.kicker || '');
+  const kicker = rawKicker ? localizeLabel(rawKicker, props) : '';
   const attribution = cleanDisplayText(props.attribution || '');
   const highlightWord = cleanDisplayText(props.highlightWord || '');
 
   const cardW = 1380;
   const maxTextW = cardW - 200;
-  let fontSize = quote.length > 76 ? 52 : quote.length > 48 ? 62 : 74;
+  let fontSize = quote.length > 105 ? 44 : quote.length > 76 ? 50 : quote.length > 48 ? 60 : 72;
   ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
   let lines = wrapTextLines(quote, maxTextW);
-  if (lines.length > 3 && fontSize > 46) {
-    fontSize = 46;
+  while (lines.length > 4 && fontSize > 38) {
+    fontSize -= 4;
     ctx.font = `800 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
     lines = wrapTextLines(quote, maxTextW);
   }
   lines = lines.slice(0, 4);
   const lineH = Math.round(fontSize * 1.3);
-  const cardH = Math.max(460, Math.min(700, 260 + lines.length * lineH));
+  const cardH = Math.max(460, Math.min(680, 250 + lines.length * lineH));
   const cardX = (WIDTH - cardW) / 2;
-  const cardY = (HEIGHT - cardH) / 2 + intro.y;
+  const cardY = Math.max(96, (HEIGHT - cardH) / 2 - 44) + intro.y;
 
   ctx.save();
   ctx.globalAlpha = intro.alpha;
@@ -4992,6 +5371,19 @@ function drawQuoteCard(props, currentMs, durationMs) {
   }
 
   ctx.restore();
+
+  // Animated lower-third footer cleanly below the quote card
+  drawCardFooter(ctx, rc, {
+    props,
+    th,
+    currentMs,
+    durationMs,
+    contentBottomY: cardY + cardH + 14,
+    zoneLeft: cardX + 120,
+    zoneRight: cardX + cardW - 120,
+    zoneBottom: HEIGHT - 54,
+    insideCard: false,
+  });
 }
 
 /**
@@ -5208,7 +5600,7 @@ function drawClaimAutopsy(props, currentMs, durationMs) {
   const durSec = Math.max(0.4, durationMs / 1000);
   const isTransparent = Boolean(props.transparent || props.backgroundMode === 'capcut_overlay');
 
-  const kicker = cleanDisplayText(props.kicker || '');
+  const kicker = localizeLabel(props.kicker || '', props);
   const claim = cleanDisplayText(clipTextAtWord(props.claim || 'Every viral claim falls apart under inspection.', 120));
   const rawParts =
     Array.isArray(props.parts) && props.parts.length >= 2
@@ -5217,7 +5609,7 @@ function drawClaimAutopsy(props, currentMs, durationMs) {
           { text: 'Headline promise', verdict: 'shaky', note: 'Missing context' },
           { text: 'Verified numbers', verdict: 'missing', note: 'Zero source data' },
         ];
-  const finalStamp = cleanDisplayText(props.finalStamp || 'UNVERIFIED').toUpperCase();
+  const finalStamp = smartUpper(localizeLabel(props.finalStamp || 'UNVERIFIED', props));
 
   const partBeats = rawParts.map((pt, idx) =>
     resolveBeatTime(props, pt?.at, 0.16 + idx * (0.48 / Math.max(2, rawParts.length)), durSec)
@@ -5294,11 +5686,12 @@ function drawClaimAutopsy(props, currentMs, durationMs) {
   const rowX = 165;
   const rowW = WIDTH - 330;
 
+  const isTr = isTurkishProps(props);
   const VERDICT_META = {
-    holds: { color: '#2EAD6B', bg: 'rgba(46, 173, 107, 0.12)', tag: 'HOLDS' },
-    shaky: { color: '#E5A93C', bg: 'rgba(229, 169, 60, 0.14)', tag: 'SHAKY' },
-    false: { color: '#D93829', bg: 'rgba(217, 56, 41, 0.14)', tag: 'FALSE' },
-    missing: { color: '#9A9DA6', bg: 'rgba(154, 157, 166, 0.13)', tag: 'MISSING' },
+    holds: { color: '#2EAD6B', bg: 'rgba(46, 173, 107, 0.12)', tag: isTr ? 'DOĞRU' : 'HOLDS' },
+    shaky: { color: '#E5A93C', bg: 'rgba(229, 169, 60, 0.14)', tag: isTr ? 'ZAYIF' : 'SHAKY' },
+    false: { color: '#D93829', bg: 'rgba(217, 56, 41, 0.14)', tag: isTr ? 'YANLIŞ' : 'FALSE' },
+    missing: { color: '#9A9DA6', bg: 'rgba(154, 157, 166, 0.13)', tag: isTr ? 'EKSİK' : 'MISSING' },
   };
 
   rawParts.forEach((part, idx) => {
@@ -5447,11 +5840,11 @@ function drawClaimAutopsy(props, currentMs, durationMs) {
     ctx.restore();
   });
 
-  const stampColor = /UNVERIFIED|FALSE|FAKE|DEBUNK|WRONG|REJECT/i.test(finalStamp)
+  const stampColor = /UNVERIFIED|DOĞRULANMADI|FALSE|YANLIŞ|FAKE|DEBUNK|WRONG|REJECT/i.test(finalStamp)
     ? '#D93829'
-    : /\b(VERIFIED|TRUE|CONFIRMED|HOLDS)\b/i.test(finalStamp)
+    : /\b(VERIFIED|DOĞRULANDI|TRUE|CONFIRMED|HOLDS)\b/i.test(finalStamp)
       ? '#2EAD6B'
-      : /PARTIAL|SHAKY|MIXED/i.test(finalStamp)
+      : /PARTIAL|KISMİ|SHAKY|MIXED/i.test(finalStamp)
         ? '#E5A93C'
         : '#D93829';
   drawRoughStamp(finalStamp, 1525, 938, (-7 * Math.PI) / 180, stampColor, tSec, stampBeat, _activeSceneSeed + 401);
@@ -5484,9 +5877,9 @@ function drawDocumentForensics(props, currentMs, durationMs) {
     resolveBeatTime(props, m?.at, 0.20 + idx * (0.50 / Math.max(1, rawMarks.length)), durSec)
   );
 
-  const docX = 165;
+  const docX = 215;
   const docY = 128;
-  const docW = 1040;
+  const docW = 1000;
   const docH = 824;
   const headerH = 136;
   const lineStartY = docY + headerH + 86;
@@ -5500,7 +5893,7 @@ function drawDocumentForensics(props, currentMs, durationMs) {
       const zp = resolveEase('power2.inOut')(clamp01((tSec - bT) / 0.52));
       const targetIdx = Math.max(0, Math.min(lines.length - 1, Number(rawMarks[i]?.lineIndex) || 0));
       const targetLineY = lineStartY + targetIdx * lineSpacing;
-      focusZoom = lerp(focusZoom, 1.18, zp);
+      focusZoom = lerp(focusZoom, 1.14, zp);
       focusY = lerp(focusY, targetLineY, zp);
     }
   }
@@ -5508,9 +5901,12 @@ function drawDocumentForensics(props, currentMs, durationMs) {
   const pageIn = enterBlock(tSec, 0.02, 0.40, 26);
 
   ctx.save();
-  const zoomAnchorX = 1060;
-  const zoomAnchorY = Math.max(320, Math.min(760, focusY));
-  ctx.translate(zoomAnchorX, zoomAnchorY);
+  // Clamp zoom anchor so tilted left page edge NEVER clips < 90px and right note box stays inside 1830px!
+  const zoomAnchorX = 760;
+  const zoomAnchorY = Math.max(340, Math.min(720, focusY));
+  const safeLeftAfterZoom = zoomAnchorX + (docX - 24 - zoomAnchorX) * focusZoom;
+  const panGuardX = safeLeftAfterZoom < 105 ? 105 - safeLeftAfterZoom : 0;
+  ctx.translate(zoomAnchorX + panGuardX, zoomAnchorY);
   ctx.scale(focusZoom, focusZoom);
   ctx.translate(-zoomAnchorX, -zoomAnchorY);
 
@@ -6287,7 +6683,7 @@ function drawForkPath(props, currentMs, durationMs) {
   ctx.font = `800 16px 'Plus Jakarta Sans', sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText('DECISION POINT', qX + 78, qY + trunkIn.y * 0.5 + 48);
+  ctx.fillText(localizeLabel('DECISION POINT', props), qX + 78, qY + trunkIn.y * 0.5 + 48);
 
   const qFs = fitFontSize(question, qW - 60, 34, 24, 800);
   ctx.font = `800 ${qFs}px 'Plus Jakarta Sans', sans-serif`;
@@ -6434,7 +6830,8 @@ function drawForkPath(props, currentMs, durationMs) {
     const textX = icX + icSize + 26;
     const lblText = cleanDisplayText(clipTextAtWord(br?.label || `Option ${idx + 1}`, 44));
     const noteText = cleanDisplayText(clipTextAtWord(br?.note || '', 50));
-    const badgeTxt = isChosen ? 'CHOSEN' : isDead ? 'DEAD END' : 'RISKY';
+    const isTr = isTurkishProps(props);
+    const badgeTxt = isChosen ? (isTr ? 'SEÇİLEN' : 'CHOSEN') : isDead ? (isTr ? 'ÇIKMAZ' : 'DEAD END') : (isTr ? 'RİSKLİ' : 'RISKY');
 
     ctx.font = `800 15px 'Plus Jakarta Sans', sans-serif`;
     const bw = ctx.measureText(badgeTxt).width + 26;
@@ -7244,7 +7641,7 @@ function drawLayerPeel(props, currentMs, durationMs) {
     ctx.fillStyle = '#F05545';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('THE CORE', 0, -cardH / 2 + 51);
+    ctx.fillText(localizeLabel('THE CORE', props), 0, -cardH / 2 + 51);
 
     drawRoundedRect(-40, -90, 80, 80, 20);
     ctx.fillStyle = 'rgba(229, 169, 60, 0.16)';
@@ -7645,7 +8042,7 @@ function drawBeforeAfterWipe(props, currentMs, durationMs) {
   const cutBotX = cutTopX - tiltDx;
 
   const drawWorldPanel = (sideObj, isAfter) => {
-    const lbl = cleanDisplayText(clipTextAtWord(sideObj.label || (isAfter ? 'AFTER' : 'BEFORE'), 34)).toUpperCase();
+    const lbl = smartUpper(localizeLabel(clipTextAtWord(sideObj.label || (isAfter ? 'AFTER' : 'BEFORE'), 34), props));
     const detail = cleanDisplayText(clipTextAtWord(sideObj.detail || '', 58));
     const iconName = sanitizeIconName(sideObj.icon || (isAfter ? 'rocket' : 'clock'), isAfter ? 'rocket' : 'clock');
     const pts = Array.isArray(sideObj.points)
@@ -7682,7 +8079,7 @@ function drawBeforeAfterWipe(props, currentMs, durationMs) {
     }
 
     // Top status pill
-    const pillTxt = isAfter ? 'AFTER · TRANSFORMATION' : 'BEFORE · BASELINE';
+    const pillTxt = localizeLabel(isAfter ? 'AFTER · TRANSFORMATION' : 'BEFORE · BASELINE', props);
     ctx.font = `800 17px 'Plus Jakarta Sans', sans-serif`;
     const pw = ctx.measureText(pillTxt).width + 38;
     const py = stageY + 52;

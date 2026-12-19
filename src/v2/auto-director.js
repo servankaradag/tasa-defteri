@@ -293,8 +293,33 @@ const STOPWORDS = new Set([
 
 const TRAILING_DANGLE_WORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'but', 'to', 'of', 'in', 'on', 'at', 'for', 'with', 'from', 'by',
-  'that', 'this', 'which', 'who', 'is', 'are', 'was', 'were', 'be', 'as', 'into', 'about', 've', 'veya', 'ile', 'için',
+  'my', 'your', 'our', 'his', 'her', 'their', 'its', 'into', 'onto', 'almost', 'still', 'just', 'very',
+  'next', 'that', 'this', 'which', 'who', 'is', 'are', 'was', 'were', 'be', 'as', 'about',
+  've', 'veya', 'ama', 'fakat', 'ile', 'için', 'gibi', 'bir', 'bu', 'şu', 'o', 'de', 'da', 'ki', 'kadar',
 ]);
+
+const ALLOWED_FOOTER_VISUALS = new Set(['auto', 'voice_wave', 'emblem_divider', 'micro_sketch', 'beat_dots', 'none']);
+
+const CORPORATE_BANNED_ON_EMOTIONAL = new Set([
+  'analiz', 'analysis', 'key takeaway', 'zaman farkı', 'editorial note', 'data breakdown',
+  'key beat', 'key insight', 'key point', 'note · log', 'log', 'report', 'rapor', 'özet', 'veri',
+]);
+
+function isEmotionalOrPersonalTone(text = '') {
+  const s = String(text || '').toLocaleLowerCase('tr-TR');
+  return /\b(sevmek|sevgi|aşk|kalp|anı|anılar|hatıra|gözlerin|evim|yıllar|büyümek|özlem|hayatım|birlikte|tanımak|tanımakmış|seçtim|sensiz|seninle|hüzün|mutluluk|umut|love|heart|memory|memories|growing up|together|home|forever|miss you|promise|feel|feeling|soul|tender|goodbye)\b/i.test(s);
+}
+
+function capitalizeSentenceStart(text = '') {
+  const s = normalizeEditorialText(text);
+  if (!s) return '';
+  // Preserve code/CLI/URL/domain identifiers at start
+  if (/^(https?:\/\/|www\.|npm\b|node\b|ffmpeg\b|[a-z0-9_-]+\.[a-z]{2,4}\b)/i.test(s)) return s;
+  if (/^[a-zçğıöşü]/.test(s)) {
+    return s.charAt(0).toLocaleUpperCase(/[çğıöşü]/.test(s) ? 'tr-TR' : 'en-US') + s.slice(1);
+  }
+  return s;
+}
 
 export function normalizeDensity(raw) {
   const v = String(raw || '').trim().toLowerCase();
@@ -307,9 +332,10 @@ export function normalizeDensity(raw) {
  */
 export function normalizeEditorialText(text) {
   return String(text || '')
+    .replace(/\u00A0/g, ' ')
     .replace(/\r\n/g, ' ')
     .replace(/\s+/g, ' ')
-    .replace(/\s+([.,!?;:])/g, '$1')
+    .replace(/\s+([.,!?;:…])/g, '$1')
     .replace(/([(\[“‘])\s+/g, '$1')
     .replace(/\s+([)\]”’])/g, '$1')
     .trim();
@@ -538,10 +564,20 @@ function isGoalTone(text) {
 
 function sanitizeContextualDate(rawDate, excerpt = '', fullScript = '') {
   const val = normalizeEditorialText(rawDate);
-  const scriptYears = new Set(extractYearsFromSentence(fullScript || excerpt).map(String));
-  if (/^(19|20)\d{2}$/.test(val)) {
-    if (scriptYears.has(val)) return val;
-    return pickExplicitDateOrDay(excerpt);
+  if (!val) return '';
+  const sourceText = `${excerpt || ''} ${fullScript || ''}`.toLocaleLowerCase('tr-TR');
+  const scriptYears = new Set(extractYearsFromSentence(sourceText).map(String));
+
+  // Catch any fabricated year or Month + Year (e.g., "MARCH 2026", "2024", "OCAK 2026") not spoken in script!
+  const yearMatches = val.match(/\b(19|20)\d{2}\b/g) || [];
+  for (const y of yearMatches) {
+    if (!scriptYears.has(y)) return '';
+  }
+  const monthRx = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december|ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)\b/gi;
+  const monthMatches = val.match(monthRx) || [];
+  if (monthMatches.length > 0) {
+    const anySpoken = monthMatches.some((m) => sourceText.includes(m.toLowerCase()));
+    if (!anySpoken) return '';
   }
   return val;
 }
@@ -951,26 +987,30 @@ function buildCalloutZoomForSentence(text, { sourceLabel = '', calloutNote = '' 
 
 function buildGroundedQuoteCard(text) {
   const clean = normalizeEditorialText(text);
-  const quote = truncateAtWordBoundary(clean, 86, { maxWords: 12 });
+  const emotional = isEmotionalOrPersonalTone(clean);
+  const quote = capitalizeSentenceStart(truncateAtWordBoundary(clean, 138, { maxWords: 18 }));
   return {
-    kicker: pickCategoryTag(clean),
+    kicker: emotional ? '' : pickCategoryTag(clean),
     quote,
     highlightWord: pickHighlightPhrase(quote),
     attribution: pickExplicitDateOrDay(clean),
-    icon: isDangerTone(clean) ? 'alert' : 'sparkles',
+    icon: emotional ? 'feather' : isDangerTone(clean) ? 'alert' : 'sparkles',
+    footerVisual: 'auto',
   };
 }
 
 function buildGroundedKineticBeat(text) {
   const clean = normalizeEditorialText(text);
-  const clipped = truncateAtWordBoundary(clean, 84, { maxWords: 12 });
+  const emotional = isEmotionalOrPersonalTone(clean);
+  const clipped = capitalizeSentenceStart(truncateAtWordBoundary(clean, 138, { maxWords: 18 }));
   const mood = isDangerTone(clean) ? 'warning' : isGoalTone(clean) ? 'accent' : 'neutral';
   return {
-    kicker: pickCategoryTag(clean),
+    kicker: emotional ? '' : pickCategoryTag(clean),
     text: clipped,
     highlightWord: pickHighlightPhrase(clipped),
     mood,
-    icon: mood === 'warning' ? 'alert' : mood === 'accent' ? 'sparkles' : '',
+    icon: emotional ? 'heart' : mood === 'warning' ? 'alert' : mood === 'accent' ? 'sparkles' : '',
+    footerVisual: 'auto',
   };
 }
 
@@ -2298,17 +2338,20 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
     }
   } else if (template === 'headline_card') {
     const fb = buildHeadlineCardForSentence(cleanExcerpt);
-    props.source = truncateAtWordBoundary(props.source || fb.source, 28, { maxWords: 3 }) || 'EDITORIAL NOTE';
+    const emotional = isEmotionalOrPersonalTone(cleanExcerpt);
+    const rawSrc = truncateAtWordBoundary(props.source ?? fb.source, 28, { maxWords: 3 });
+    props.source = emotional && CORPORATE_BANNED_ON_EMOTIONAL.has(rawSrc.toLocaleLowerCase('tr-TR')) ? '' : rawSrc || (emotional ? '' : 'EDITORIAL NOTE');
     props.date = sanitizeContextualDate(props.date ?? fb.date, cleanExcerpt, fullScript);
-    props.badge = truncateAtWordBoundary(props.badge || fb.badge, 20, { maxWords: 2 });
+    const rawBadge = truncateAtWordBoundary(props.badge ?? fb.badge, 20, { maxWords: 2 });
+    props.badge = emotional && CORPORATE_BANNED_ON_EMOTIONAL.has(rawBadge.toLocaleLowerCase('tr-TR')) ? '' : rawBadge;
     // Prevent triple-repeated identical metadata across source / date / badge!
     const srcKey = props.source.toUpperCase();
     if (props.date && props.date.toUpperCase() === srcKey) props.date = '';
     if (props.badge && (props.badge.toUpperCase() === srcKey || (props.date && props.badge.toUpperCase() === props.date.toUpperCase()))) {
       props.badge = '';
     }
-    props.headline = truncateAtWordBoundary(props.headline || fb.headline, 78, { maxWords: 11 });
-    props.highlightText = truncateAtWordBoundary(props.highlightText || pickHighlightPhrase(props.headline), 34, { maxWords: 4 });
+    props.headline = capitalizeSentenceStart(truncateAtWordBoundary(props.headline || fb.headline, 110, { maxWords: 16 }));
+    props.highlightText = truncateAtWordBoundary(props.highlightText || pickHighlightPhrase(props.headline), 38, { maxWords: 4 });
   } else if (template === 'bar_chart') {
     const rawList = Array.isArray(props.items) && props.items.length > 0 ? props.items : Array.isArray(props.bars) ? props.bars : [];
     const fallbackNames = ['CURRENT', 'GOAL', 'PHASE 3', 'PHASE 4', 'ITEM 5', 'ITEM 6'];
@@ -2479,18 +2522,27 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
     }
   } else if (template === 'callout_zoom') {
     const fb = buildCalloutZoomForSentence(cleanExcerpt);
-    props.sourceLabel = truncateAtWordBoundary(props.sourceLabel || fb.sourceLabel, 28, { maxWords: 3 });
-    props.highlightQuote = truncateAtWordBoundary(props.highlightQuote || fb.highlightQuote, 90, { maxWords: 12 });
+    const emotional = isEmotionalOrPersonalTone(cleanExcerpt);
+    const rawSrc = truncateAtWordBoundary(props.sourceLabel || fb.sourceLabel, 28, { maxWords: 3 });
+    props.sourceLabel = emotional && CORPORATE_BANNED_ON_EMOTIONAL.has(rawSrc.toLocaleLowerCase('tr-TR')) ? '' : rawSrc;
+    props.highlightQuote = capitalizeSentenceStart(truncateAtWordBoundary(props.highlightQuote || fb.highlightQuote, 130, { maxWords: 18 }));
     const rawNote = props.calloutNote ? sanitizeContextualDate(props.calloutNote, cleanExcerpt, fullScript) : '';
-    props.calloutNote = rawNote && rawNote.toUpperCase() !== props.sourceLabel.toUpperCase() ? truncateAtWordBoundary(rawNote, 26, { maxWords: 3 }) : '';
+    props.calloutNote =
+      rawNote &&
+      rawNote.toUpperCase() !== props.sourceLabel.toUpperCase() &&
+      !(emotional && CORPORATE_BANNED_ON_EMOTIONAL.has(rawNote.toLocaleLowerCase('tr-TR')))
+        ? truncateAtWordBoundary(rawNote, 26, { maxWords: 3 })
+        : '';
   } else if (template === 'quote_card') {
     const fb = buildGroundedQuoteCard(cleanExcerpt);
-    props.kicker = truncateAtWordBoundary(props.kicker || fb.kicker, 26, { maxWords: 3 });
-    props.quote = truncateAtWordBoundary(props.quote || fb.quote, 92, { maxWords: 12 });
-    props.highlightWord = truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.quote), 34, { maxWords: 4 });
+    const emotional = isEmotionalOrPersonalTone(cleanExcerpt);
+    const rawKicker = truncateAtWordBoundary(props.kicker ?? fb.kicker, 26, { maxWords: 3 });
+    props.kicker = emotional && CORPORATE_BANNED_ON_EMOTIONAL.has(rawKicker.toLocaleLowerCase('tr-TR')) ? '' : rawKicker;
+    props.quote = capitalizeSentenceStart(truncateAtWordBoundary(props.quote || fb.quote, 140, { maxWords: 18 }));
+    props.highlightWord = truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.quote), 38, { maxWords: 4 });
     const attr = truncateAtWordBoundary(props.attribution || '', 28, { maxWords: 3 });
     props.attribution = attr && attr.toUpperCase() !== props.kicker.toUpperCase() ? attr : '';
-    props.icon = props.icon ? sanitizeIconName(props.icon, 'sparkles') : '';
+    props.icon = props.icon ? sanitizeIconName(props.icon, emotional ? 'feather' : 'sparkles') : emotional ? 'feather' : '';
   } else if (template === 'spectrum_gauge') {
     props.title = truncateAtWordBoundary(props.title || 'RISK LEVEL', 36, { maxWords: 4 });
     props.leftLabel = truncateAtWordBoundary(props.leftLabel || 'LOW', 14, { maxWords: 2 });
@@ -2506,18 +2558,22 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
           : 'low';
   } else if (template === 'kinetic_beat') {
     const fb = buildGroundedKineticBeat(cleanExcerpt);
-    props.kicker = truncateAtWordBoundary(props.kicker || fb.kicker, 26, { maxWords: 3 });
+    const emotional = isEmotionalOrPersonalTone(cleanExcerpt);
+    const rawKicker = truncateAtWordBoundary(props.kicker ?? fb.kicker, 26, { maxWords: 3 });
+    props.kicker = emotional && CORPORATE_BANNED_ON_EMOTIONAL.has(rawKicker.toLocaleLowerCase('tr-TR')) ? '' : rawKicker;
     if (Array.isArray(props.lines) && props.lines.length > 0) {
       props.lines = props.lines.map((l) => normalizeEditorialText(l)).filter(Boolean).slice(0, 4);
     }
     const rawTxt = normalizeEditorialText(props.text || (Array.isArray(props.lines) ? props.lines.join(' ') : '') || fb.text);
-    props.text = truncateAtWordBoundary(rawTxt, 92, { maxWords: 12 });
-    props.highlightWord = truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.text), 34, { maxWords: 4 });
+    props.text = capitalizeSentenceStart(truncateAtWordBoundary(rawTxt, 140, { maxWords: 18 }));
+    props.highlightWord = truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.text), 38, { maxWords: 4 });
     props.mood = ['neutral', 'accent', 'warning'].includes(String(props.mood || '').toLowerCase()) ? String(props.mood).toLowerCase() : fb.mood;
-    props.icon = props.icon ? sanitizeIconName(props.icon, 'sparkles') : '';
+    props.icon = props.icon ? sanitizeIconName(props.icon, emotional ? 'heart' : 'sparkles') : emotional ? 'feather' : '';
   } else if (template === 'code_window') {
+    const fixBrokenHex = (s) =>
+      String(s ?? '').replace(/\b(background(?:-color)?|color|border(?:-color)?|fill|stroke)\s*:\s*#\s*(;|$)/gi, '$1: #121316$2');
     const rawCode = Array.isArray(props.codeLines)
-      ? props.codeLines.map((l) => String(l ?? '').trimEnd().slice(0, 74)).filter((l) => l.trim().length > 0)
+      ? props.codeLines.map((l) => fixBrokenHex(l).trimEnd().slice(0, 74)).filter((l) => l.trim().length > 0)
       : [];
     const hasFakeStep = rawCode.some((l) => /^\s*const\s+step\d+\s*=/i.test(l));
     if (rawCode.length < 2 || hasFakeStep) {
@@ -2531,7 +2587,11 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
       }
     } else {
       props.filename = truncateAtWordBoundary(props.filename || 'index.js', 36, { maxWords: 3 });
-      props.language = ['js', 'bash', 'json', 'text'].includes(String(props.language || '').toLowerCase()) ? String(props.language).toLowerCase() : 'js';
+      const extM = props.filename.toLowerCase().match(/\.([a-z0-9]+)$/);
+      const extLang = { py: 'py', css: 'css', scss: 'css', js: 'js', mjs: 'js', ts: 'ts', tsx: 'ts', json: 'json', sh: 'bash', bash: 'bash', html: 'html', sql: 'sql', txt: 'text', log: 'text' };
+      const inferredLang = extM && extLang[extM[1]] ? extLang[extM[1]] : null;
+      const rawLang = String(props.language || '').toLowerCase();
+      props.language = inferredLang || (['js', 'ts', 'py', 'css', 'bash', 'json', 'html', 'sql', 'text'].includes(rawLang) ? rawLang : 'js');
       props.codeLines = rawCode.slice(0, 8);
       const hl = Number(props.highlightLine);
       props.highlightLine = Number.isInteger(hl) && hl >= 1 && hl <= props.codeLines.length ? hl : 1;
@@ -2855,6 +2915,9 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
   if (props.accentStyle && !ALLOWED_ACCENT_STYLES.has(props.accentStyle)) delete props.accentStyle;
   if (props.layout && !ALLOWED_LAYOUTS.has(props.layout)) props.layout = 'centered';
   if (props.cameraMove && !ALLOWED_CAMERA_MOVES.has(props.cameraMove)) delete props.cameraMove;
+  if (props.footerVisual && !ALLOWED_FOOTER_VISUALS.has(String(props.footerVisual).toLowerCase())) {
+    props.footerVisual = 'auto';
+  }
   const cleanMascot = sanitizeMascotProp(props.mascot);
   if (cleanMascot) props.mascot = cleanMascot;
   else delete props.mascot;
@@ -3363,7 +3426,7 @@ Previous chunk's last 3 templates (DO NOT repeat these at the start of this chun
 STAGE-2 CANDIDATE TEMPLATE CATALOG (follow each scene's assignedFamily & allowedTemplates strictly; respect NOT WHEN):
 ${catalogLines}
 
-ALLOWED 46 LUCIDE ICON KEYS (NEVER use "car" or "car_alert"):
+ALLOWED 61 LUCIDE ICON KEYS (NEVER use "car" or "car_alert"):
 ${JSON.stringify(ICON_NAMES)}
 AVAILABLE LOGOS: ${JSON.stringify(availableLogos)}
 
@@ -3371,10 +3434,10 @@ STRICT RULES:
 1. EXACT sceneIndex LOCK: Return ONE object for EVERY sceneIndex in SCENES below. Copy "sceneIndex" and "id" EXACTLY. NEVER shift or swap content between scenes!
 2. STAGE-2 FAMILY SELECTION: For each scene, pick the BEST template from its "allowedTemplates" array respecting "USE WHEN" and "NOT WHEN". If none of the structured templates fit without fabricating data, pick "kinetic_beat" or "quote_card".
 3. OPTIONAL WORD-LOCKED CUES ("at" / "wipeAt"): For claim_autopsy.parts, document_forensics.marks, chat_thread.messages, causal_chain.events, fork_path.branches, evidence_board.nodes/links, system_map.flows, layer_peel.layers, loop_cycle.nodes, and before_after_wipe.wipeAt, set "at" (or "wipeAt") to a single exact keyword spoken in that scene's text so animation fires 80ms before that spoken word.
-4. VISUAL HEADLINE RULE (NO SUBTITLE SLIDES): NEVER copy a 20+ word sentence verbatim onto a card. Distill into crisp 2-7 word labels (only kinetic_beat / quote_card / callout_zoom / claim_autopsy.claim may be 6-12 words). NEVER cut mid-word with "...".
+4. VISUAL HEADLINE & TONE RULE: Distill dense lines into crisp labels; kinetic_beat / quote_card may carry complete natural sentences up to 18 words (NEVER end on a dangling preposition like "to", "my", "of", "the", NEVER cut mid-word with "..."). When the script is personal/emotional/reflective (especially Turkish stories), NEVER emit corporate/report labels like "KEY TAKEAWAY", "ANALİZ", "ZAMAN FARKI", or fabricated dates like "MARCH 2026" — leave kicker/date empty or warm & human.
 5. STRICT COOLDOWN = 3: Never repeat any template within 3 scenes (including across the boundary with previousChunkLast3Templates).
-6. STRICT GROUNDING: Never invent numbers, fake "const step1 =" code, or unrelated metrics.
-7. DISTINCT METADATA: Never repeat the same string across source / badge / date / kicker. Never invent "2024" unless spoken (current year is ${curYear}).
+6. STRICT GROUNDING: Never invent numbers, fake "const step1 =" code, unspoken dates, or unrelated metrics. For code_window, match language to filename extension (.py->py, .css->css, .js->js) and write valid syntax.
+7. DISTINCT METADATA: Never repeat the same string across source / badge / date / kicker. Never invent "2024" or any month/year unless spoken (current year is ${curYear}).
 8. VISUAL DENSITY: ${densityInstruction}
 9. ${mascotInstruction}
 10. ${reasonLangInstruction}
