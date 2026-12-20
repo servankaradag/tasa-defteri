@@ -122,7 +122,7 @@ function hashSegment(seg, width, height, fps) {
     .createHash('sha256')
     .update(
       JSON.stringify({
-        engineRev: 'v3.6.2-visual-polish',
+        engineRev: 'v3.6.3-clean-audio',
         template: seg.template,
         props: seg.props,
         transparent: isTransparentSegment(seg),
@@ -1073,12 +1073,14 @@ async function muxVoiceAndSfx({ videoPath, voicePath, outputPath, cues = [], dur
 export async function renderBaseTrackVideo({
   project,
   fps = 30,
-  includeSfx = true,
+  enableSfx = undefined,
+  includeSfx = undefined,
   showProgressStrip = false,
   outputName = '',
   outputDir = BASE_TRACKS_OUT_DIR,
   onProgress = () => {},
 } = {}) {
+  const sfxEnabled = enableSfx === true || (enableSfx === undefined && includeSfx === true);
   if (!project || !project.voicePath) {
     throw new Error('Ana video uretimi icin ses dosyasi (voicePath) gerekli.');
   }
@@ -1445,9 +1447,9 @@ export async function renderBaseTrackVideo({
       );
     }
 
-    // Collect timeline-aligned beat SFX across all non-placeholder graphic scenes
+    // Collect timeline-aligned beat SFX ONLY when explicitly enabled (enableSfx === true; default false = clean audio)
     const timelineCues = [];
-    if (includeSfx) {
+    if (sfxEnabled) {
       for (const sc of frameScenes) {
         if (sc.template === 'broll_placeholder') continue;
         const localCues = buildTemplateSfxCues(sc.template, sc.props, sc.exactDurSec);
@@ -1461,7 +1463,9 @@ export async function renderBaseTrackVideo({
     }
 
     console.log(
-      `[Ana Video] Ses (-14 LUFS) + ${timelineCues.length} SFX miksleniyor...`
+      sfxEnabled
+        ? `[Ana Video] Ses (-14 LUFS) + ${timelineCues.length} SFX miksleniyor...`
+        : `[Ana Video] Temiz konusma sesi (-14 LUFS, 0 SFX) birlestiriliyor...`
     );
     const sfxCount = await muxVoiceAndSfx({
       videoPath: silentVideoPath,
@@ -1484,7 +1488,8 @@ export async function renderBaseTrackVideo({
       totalFrames,
       sceneCount: frameScenes.length,
       graphicCount,
-      includeSfx: Boolean(includeSfx && sfxCount > 0),
+      enableSfx: Boolean(sfxEnabled && sfxCount > 0),
+      includeSfx: Boolean(sfxEnabled && sfxCount > 0),
       sfxCount,
       size: st.size,
       fileUrl: `/output/base_tracks/${encodeURIComponent(fileName)}`,

@@ -3226,6 +3226,10 @@
                     <input id="btAutoMascotCheck" type="checkbox" />
                     <span>Otomatik Maskot</span>
                   </label>
+                  <label class="bt-automascot-wrap" for="btEnableSfxCheck">
+                    <input id="btEnableSfxCheck" type="checkbox" />
+                    <span>Geçiş SFX</span>
+                  </label>
                 </div>
                 <button id="btSyncScriptBtn" class="btn" type="button" style="padding: 7px 13px; font-size: 12.5px;">
                   ✨ AI Yönetmen ile Otomatik Planla
@@ -3315,8 +3319,8 @@
                 </div>
                 <div style="display:flex;flex-direction:column;gap:6px;padding-bottom:4px;">
                   <label class="checkbox-label">
-                    <input id="btIncludeSfxCheck" type="checkbox" checked />
-                    <span><strong>SFX Göm</strong> (Grafik vuruşları)</span>
+                    <input id="btIncludeSfxCheck" type="checkbox" />
+                    <span><strong>Geçiş SFX</strong> (Grafik vuruşları)</span>
                   </label>
                   <label class="checkbox-label" title="Bottom 4px amber progress bar across full Base Track">
                     <input id="btShowProgressStripCheck" type="checkbox" />
@@ -3753,6 +3757,8 @@
       ['Single World: Newsprint (Light)', 'Tek Dünya: Gazete Kâğıdı (Açık)'],
       ['Single World: Dark Slate', 'Tek Dünya: Koyu Antrasit'],
       ['Auto-Mascot', 'Otomatik Maskot'],
+      ['Transition SFX', 'Geçiş SFX'],
+      ['Clean Audio', 'Temiz Ses'],
       ['Custom Scene', 'Özel İllüstrasyon'],
       ['Scene Preset', 'İllüstrasyon Sahnesi'],
       ['Badge Text', 'Rozet Metni'],
@@ -7336,6 +7342,7 @@ Fund Next Build | dollar | fund</textarea>
       illustrativeMixSelect: document.getElementById('btIllustrativeMixSelect'),
       themePolicySelect: document.getElementById('btThemePolicySelect'),
       autoMascotCheck: document.getElementById('btAutoMascotCheck'),
+      enableSfxCheck: document.getElementById('btEnableSfxCheck'),
       syncScriptBtn: document.getElementById('btSyncScriptBtn'),
       dropzone: document.getElementById('btVoiceDropzone'),
       dropTitle: document.getElementById('btDropTitle'),
@@ -9125,7 +9132,8 @@ Fund Next Build | dollar | fund</textarea>
       }
 
       btSelectedOutputFile = out.fileName;
-      const sfxTxt = out.includeSfx ? ` · ${out.sfxCount || 0} SFX` : L(' · Silent SFX', ' · Sessiz SFX');
+      const hasSfx = Boolean(out.enableSfx ?? out.includeSfx);
+      const sfxTxt = hasSfx ? ` · ${out.sfxCount || 0} SFX` : L(' · Clean Audio', ' · Temiz Ses');
       const perfTxt = out.avgFps
         ? ` · ${out.elapsedSec}s (${out.avgFps} FPS · ${out.workers || 1}W)`
         : out.elapsedSec
@@ -9178,7 +9186,7 @@ Fund Next Build | dollar | fund</textarea>
                   <span>${o.durationSec || '?'}s</span>
                   <span>${o.graphicCount || 0}/${o.sceneCount || 0} ${L('graphics', 'grafik')}</span>
                   <span>${formatBytes(o.size)}</span>
-                  ${o.includeSfx ? '<span class="cf-badge sfx">🔊 SFX</span>' : ''}
+                  ${(o.enableSfx ?? o.includeSfx) ? '<span class="cf-badge sfx">🔊 SFX</span>' : `<span class="cf-badge" style="background:rgba(34,197,94,0.12);color:#86efac;border-color:rgba(34,197,94,0.28);">🎙️ ${L('Clean Audio', 'Temiz Ses')}</span>`}
                 </div>
               </div>
               <div class="cf-clip-actions">
@@ -9472,7 +9480,8 @@ Fund Next Build | dollar | fund</textarea>
           body: JSON.stringify({
             scenes: proj.scenes,
             fps: Number(btEls.fpsSelect.value) === 60 ? 60 : 30,
-            includeSfx: Boolean(btEls.includeSfxCheck.checked),
+            enableSfx: Boolean(btEls.enableSfxCheck?.checked ?? btEls.includeSfxCheck?.checked),
+            includeSfx: Boolean(btEls.enableSfxCheck?.checked ?? btEls.includeSfxCheck?.checked),
             showProgressStrip: Boolean(btEls.showProgressStripCheck?.checked),
             outputName: btEls.outputNameInput.value.trim(),
           }),
@@ -9581,6 +9590,10 @@ Fund Next Build | dollar | fund</textarea>
       if (btEls.autoMascotCheck && savedAutoMascot !== null) {
         btEls.autoMascotCheck.checked = savedAutoMascot === '1';
       }
+      const savedEnableSfx = localStorage.getItem('td_v2_enable_sfx');
+      const initSfx = savedEnableSfx === '1';
+      if (btEls.enableSfxCheck) btEls.enableSfxCheck.checked = initSfx;
+      if (btEls.includeSfxCheck) btEls.includeSfxCheck.checked = initSfx;
     } catch {}
     btEls.densitySelect?.addEventListener('change', () => {
       try {
@@ -9611,6 +9624,16 @@ Fund Next Build | dollar | fund</textarea>
         localStorage.setItem('td_v2_automascot', btEls.autoMascotCheck.checked ? '1' : '0');
       } catch {}
     });
+    const syncBtSfxCheck = (val) => {
+      const checked = Boolean(val);
+      if (btEls.enableSfxCheck) btEls.enableSfxCheck.checked = checked;
+      if (btEls.includeSfxCheck) btEls.includeSfxCheck.checked = checked;
+      try {
+        localStorage.setItem('td_v2_enable_sfx', checked ? '1' : '0');
+      } catch {}
+    };
+    btEls.enableSfxCheck?.addEventListener('change', () => syncBtSfxCheck(btEls.enableSfxCheck.checked));
+    btEls.includeSfxCheck?.addEventListener('change', () => syncBtSfxCheck(btEls.includeSfxCheck.checked));
 
     // Upload & Script bindings
     btEls.syncScriptBtn.addEventListener('click', syncBtScript);

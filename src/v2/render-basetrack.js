@@ -19,10 +19,12 @@ async function main() {
   const spec = JSON.parse(raw);
 
   // Uses optimized Base Track H.264 profile (-crf 20 -maxrate 8M -bufsize 16M -pix_fmt yuv420p -movflags +faststart)
+  const enableSfx = spec.enableSfx === true || (spec.enableSfx === undefined && spec.includeSfx === true);
   const result = await renderBaseTrackVideo({
     project: spec.project,
     fps: spec.fps,
-    includeSfx: spec.includeSfx !== false,
+    enableSfx,
+    includeSfx: enableSfx,
     showProgressStrip: spec.showProgressStrip === true,
     outputName: spec.outputName,
     onProgress: ({ pct, frame, totalFrames, sceneIdx, sceneCount, avgFps, elapsedSec, workers }) => {

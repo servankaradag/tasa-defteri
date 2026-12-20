@@ -1868,7 +1868,8 @@ async function listCapcutClips() {
       format: meta?.format || (fileName.endsWith('.mov') ? 'capcut_overlay' : 'mp4_full'),
       durationSec: meta?.durationSec || 4.5,
       fps: meta?.fps || 30,
-      includeSfx: Boolean(meta?.includeSfx),
+      enableSfx: Boolean(meta?.enableSfx ?? meta?.includeSfx),
+      includeSfx: Boolean(meta?.enableSfx ?? meta?.includeSfx),
       sfxCount: meta?.sfxCount || 0,
       size: st.size,
       fileUrl: `/output/capcut_clips/${encodeURIComponent(fileName)}`,
@@ -2348,7 +2349,8 @@ async function listBaseTrackOutputs() {
       fps: meta?.fps || 30,
       sceneCount: meta?.sceneCount || 0,
       graphicCount: meta?.graphicCount || 0,
-      includeSfx: Boolean(meta?.includeSfx),
+      enableSfx: Boolean(meta?.enableSfx ?? meta?.includeSfx),
+      includeSfx: Boolean(meta?.enableSfx ?? meta?.includeSfx),
       sfxCount: meta?.sfxCount || 0,
       size: st.size,
       fileUrl: `/output/base_tracks/${encodeURIComponent(fileName)}`,
@@ -2687,7 +2689,7 @@ app.post('/api/v2/basetracks/:id/render', async (req, res) => {
     await writeBaseTrackEditGuides(project).catch(() => null);
 
     const safeFps = Number(req.body?.fps) === 60 ? 60 : 30;
-    const includeSfx = req.body?.includeSfx !== false;
+    const enableSfx = req.body?.enableSfx === true || (req.body?.enableSfx === undefined && req.body?.includeSfx === true);
     const showProgressStrip = req.body?.showProgressStrip === true;
     const outputName = String(req.body?.outputName || project.id).trim();
 
@@ -2698,7 +2700,7 @@ app.post('/api/v2/basetracks/:id/render', async (req, res) => {
 
     await fsp.writeFile(
       specPath,
-      JSON.stringify({ project, fps: safeFps, includeSfx, showProgressStrip, outputName, resultPath }, null, 2),
+      JSON.stringify({ project, fps: safeFps, enableSfx, includeSfx: enableSfx, showProgressStrip, outputName, resultPath }, null, 2),
       'utf-8'
     );
 

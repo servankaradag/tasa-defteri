@@ -5926,18 +5926,28 @@ function drawQuoteCard(props, currentMs, durationMs) {
   ctx.fill();
 
   // Subtle decorative quotation mark (Newsreader Display)
+  // V3.6.3: When a kicker label sits top-left, anchor the decorative “ cleanly top-right so it NEVER overlaps kicker text!
   ctx.fillStyle = th.isLight ? 'rgba(196, 129, 18, 0.16)' : 'rgba(229, 169, 60, 0.18)';
-  ctx.font = fontSpec('display', 180, 700);
-  ctx.textAlign = 'left';
+  ctx.font = fontSpec('display', kicker ? 156 : 180, 700);
   ctx.textBaseline = 'top';
-  ctx.fillText('“', cardX + 64, cardY + 28);
+  if (kicker) {
+    ctx.textAlign = 'right';
+    ctx.fillText('“', cardX + cardW - 64, cardY + 22);
+  } else {
+    ctx.textAlign = 'left';
+    ctx.fillText('“', cardX + 64, cardY + 28);
+  }
 
   if (kicker) {
     ctx.font = fontSpec('mono', 20, 600);
     ctx.fillStyle = th.accent;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(smartUpper(kicker), cardX + 104, cardY + 74);
+    const kickerUpper = smartUpper(kicker);
+    ctx.fillText(kickerUpper, cardX + 104, cardY + 72);
+    const kw = Math.min(360, ctx.measureText(kickerUpper).width);
+    ctx.fillStyle = th.isLight ? 'rgba(196, 129, 18, 0.28)' : 'rgba(229, 169, 60, 0.32)';
+    ctx.fillRect(cardX + 104, cardY + 90, kw, 2);
   }
 
   const textStartY = cardY + (kicker ? 148 : 118) + Math.max(0, (cardH - 250 - lines.length * lineH) / 2);
