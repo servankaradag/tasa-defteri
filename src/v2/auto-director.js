@@ -31,6 +31,7 @@ export const ALLOWED_TEMPLATES = new Set([
   'layer_peel',
   'loop_cycle',
   'before_after_wipe',
+  'custom_scene',
 ]);
 
 export const TEMPLATE_FAMILIES = {
@@ -40,6 +41,7 @@ export const TEMPLATE_FAMILIES = {
   evidence_ui: ['code_window', 'browser_card', 'social_toast', 'document_forensics', 'chat_thread', 'evidence_board'],
   claim_contrast: ['claim_autopsy', 'versus_split', 'brand_vs', 'before_after_wipe'],
   systems: ['system_map', 'layer_peel', 'loop_cycle'],
+  illustrative: ['custom_scene'],
   visual_slot: ['broll_placeholder'],
 };
 
@@ -246,7 +248,15 @@ export const TEMPLATE_CATALOG = {
     not_when: 'Do NOT use for one-way linear workflows or single cause-effect events.',
     schema: '{ "kicker": "FEEDBACK LOOP", "title": "2-4 WORDS", "centerLabel": "1-2 WORDS", "nodes": [{ "label": "2-4 words", "icon": "<Lucide icon>", "at": "<optional cue word>" }], "amplifyIndex": 2 }',
   },
-  // 7. visual_slot
+  // 7. illustrative
+  custom_scene: {
+    family: 'illustrative',
+    requiresNumbers: false,
+    use_when: 'Hand-drawn paper-cutout storytelling or editorial visual metaphor (12 parametric scenes: story=[cutout_lantern_roots, cutout_two_cups_table, cutout_distance_bridge, cutout_heart_orbit, cutout_shared_umbrella, cutout_calendar_wind, cutout_home_window], documentary=[sms_phishing_hook, leaking_pipe_money, iceberg_hidden_layers, magnifying_glass_scan, domino_chain_trigger]).',
+    not_when: 'Do NOT repeat the same sceneId back-to-back or use documentary scenes in an intimate personal story unless the topic explicitly matches.',
+    schema: '{ "sceneId": "<one of 12 custom scene IDs>", "caption": "<short 2-6 word caption or empty>", "badgeText": "<short badge e.g. 5.500 GÜN or 15 TL Kargo or empty>", "tagLeft": "<optional short left tag>", "tagRight": "<optional short right tag>", "hatchWipe": "none"|"in"|"out"|"both" }',
+  },
+  // 8. visual_slot
   broll_placeholder: {
     family: 'visual_slot',
     requiresNumbers: false,
@@ -260,11 +270,48 @@ export { ALLOWED_ICON_SET, ICON_NAMES, sanitizeIconName };
 
 export const ALLOWED_DENSITIES = new Set(['balanced', 'high', 'full']);
 export const ALLOWED_TONES = new Set(['auto', 'documentary', 'story', 'investigative']);
+export const ALLOWED_ILLUSTRATIVE_MIX = new Set(['infographic', 'balanced', 'story_heavy']);
+export const ALLOWED_HATCH_WIPES = new Set(['none', 'in', 'out', 'both']);
+export const ALLOWED_MICRO_SKETCHES = new Set([
+  'journey', 'ripple', 'time', 'orbit',
+  'cups_steam', 'bridge_thread', 'umbrella_rain', 'house_warm',
+  'roots_sprout', 'magnifier', 'coins_flow', 'hourglass',
+]);
+export const ALLOWED_CUSTOM_SCENE_IDS = new Set([
+  'cutout_lantern_roots',
+  'cutout_two_cups_table',
+  'cutout_distance_bridge',
+  'cutout_heart_orbit',
+  'cutout_shared_umbrella',
+  'cutout_calendar_wind',
+  'cutout_home_window',
+  'sms_phishing_hook',
+  'leaking_pipe_money',
+  'iceberg_hidden_layers',
+  'magnifying_glass_scan',
+  'domino_chain_trigger',
+]);
+export const STORY_CUSTOM_SCENE_IDS = [
+  'cutout_lantern_roots',
+  'cutout_two_cups_table',
+  'cutout_distance_bridge',
+  'cutout_heart_orbit',
+  'cutout_shared_umbrella',
+  'cutout_calendar_wind',
+  'cutout_home_window',
+];
+export const DOC_CUSTOM_SCENE_IDS = [
+  'sms_phishing_hook',
+  'leaking_pipe_money',
+  'iceberg_hidden_layers',
+  'magnifying_glass_scan',
+  'domino_chain_trigger',
+];
 export const TEMPLATE_COOLDOWN = 3;
 export const GEMINI_CHUNK_SIZE = 14;
 
 const STORY_PREFERRED_TEMPLATES = new Set([
-  'kinetic_beat', 'quote_card', 'headline_card', 'timeline_strip', 'rolling_counter', 'before_after_wipe', 'fork_path',
+  'custom_scene', 'kinetic_beat', 'quote_card', 'headline_card', 'timeline_strip', 'rolling_counter', 'before_after_wipe', 'fork_path',
 ]);
 const STORY_TECHNICAL_TEMPLATES = new Set([
   'code_window', 'system_map', 'document_forensics', 'spectrum_gauge',
@@ -324,6 +371,12 @@ export function normalizeTone(raw) {
   const v = String(raw || '').trim().toLowerCase();
   if (ALLOWED_TONES.has(v)) return v;
   return 'auto';
+}
+
+export function normalizeIllustrativeMix(raw, tone = 'documentary') {
+  const v = String(raw || '').trim().toLowerCase();
+  if (ALLOWED_ILLUSTRATIVE_MIX.has(v)) return v;
+  return tone === 'story' ? 'story_heavy' : 'balanced';
 }
 
 function isEmotionalOrPersonalTone(text = '') {
@@ -946,21 +999,285 @@ function countKeywordHits(textLower, words) {
   return hits;
 }
 
-function pickHighlightPhrase(sentence) {
+const TR_BARE_FINAL_VERBS = new Set([
+  'bitiyor', 'seçmekmiş', 'secmekmis', 'seçtim', 'sectim', 'aitmiş', 'aitmis',
+  'kaldı', 'kaldi', 'oldu', 'oluyor', 'etti', 'ediyor', 'geçti', 'gecti',
+  'yapıyor', 'yapiyor', 'veriyor', 'değil', 'degil', 'vardı', 'vardi', 'yoktu',
+  'başladı', 'basladi', 'gitti', 'geldi', 'bitti', 'kaldık', 'kaldik', 'kaldım',
+  'gördüm', 'bildim', 'anladım', 'öğrendim', 'kalmış', 'olmuş', 'etmiş', 'geçmiş',
+  'vermiş', 'gitmiş', 'gelmiş', 'bakıyor', 'duruyor', 'çıkıyor', 'giriyor', 'dönüyor',
+  'kalıyor', 'sürüyor', 'oturuyoruz', 'dönüyoruz', 'yürüyoruz', 'büyüyoruz', 'yaşıyoruz',
+  'söylüyor', 'istiyor', 'bekliyor', 'yazıyor', 'okuyor', 'kalacağız', 'olacak',
+]);
+
+const TR_VERB_SUFFIX_RX = /(?:m[ae]km[ıiuü]ş|m[ıiuü]ş|y[oö]rum|y[oö]ruz|y[oö]r|d[ıiuü]m|t[ıiuü]m|d[ıiuü]k|t[ıiuü]k|d[ıiuü]|t[ıiuü]|c[ae]k|m[ae]l[ıi])$/i;
+
+function isTrBareConjugatedVerb(word) {
+  const clean = String(word || '')
+    .toLocaleLowerCase('tr-TR')
+    .replace(/^[.,!?;:…"'“”‘’(\[]+|[.,!?;:…"'“”‘’)\]]+$/g, '');
+  if (!clean) return false;
+  if (TR_BARE_FINAL_VERBS.has(clean)) return true;
+  if (clean.length >= 4 && TR_VERB_SUFFIX_RX.test(clean)) return true;
+  return false;
+}
+
+/**
+ * Prevents highlighting a single bare sentence-final Turkish conjugated verb / copula
+ * (e.g. "bitiyor", "seçmekmiş", "aitmiş", "kaldı", "oldu"). Shifts highlight to the
+ * meaningful noun/adverbial phrase immediately preceding the final verb, or returns "".
+ */
+export function sanitizeHighlightWord(highlightWord, sentence = '', lang = 'en') {
+  const cleanSentence = normalizeEditorialText(sentence).replace(/["""'']/g, '').trim();
+  let candidate = normalizeEditorialText(highlightWord).replace(/[.,!?;:…]+$/g, '').trim();
+  const isTr = lang === 'tr' || /[çğıöşüÇĞİÖŞÜ]/.test(cleanSentence);
+  if (!isTr) return candidate;
+
+  const sWords = cleanSentence.split(/\s+/).filter(Boolean);
+  const lastSentenceWord = sWords.length > 0 ? sWords[sWords.length - 1] : '';
+  const lastSentenceKey = lastSentenceWord.toLocaleLowerCase('tr-TR').replace(/[.,!?;:…"'“”‘’)\]]+$/g, '');
+
+  const cWords = candidate ? candidate.split(/\s+/).filter(Boolean) : [];
+  const lastCandKey = cWords.length > 0 ? cWords[cWords.length - 1].toLocaleLowerCase('tr-TR').replace(/[.,!?;:…"'“”‘’)\]]+$/g, '') : '';
+
+  const singleWordIsVerb = cWords.length === 1 && (isTrBareConjugatedVerb(cWords[0]) || (lastCandKey === lastSentenceKey && isTrBareConjugatedVerb(lastSentenceWord)));
+  const multiWordEndsInFinalVerb = cWords.length >= 2 && lastCandKey === lastSentenceKey && isTrBareConjugatedVerb(lastSentenceWord);
+
+  if (candidate && !singleWordIsVerb && !multiWordEndsInFinalVerb) {
+    return candidate;
+  }
+
+  // Shift to the 2-3 word meaningful noun/adverbial phrase immediately before the final verb
+  if (sWords.length >= 2) {
+    const endIdx = isTrBareConjugatedVerb(lastSentenceWord) ? sWords.length - 1 : sWords.length;
+    let slice = sWords.slice(Math.max(0, endIdx - 3), endIdx);
+    // Strip leading stopwords/pronouns
+    while (
+      slice.length > 2 &&
+      STOPWORDS.has(slice[0].toLocaleLowerCase('tr-TR').replace(/[^a-z0-9çğıöşü]/g, ''))
+    ) {
+      slice.shift();
+    }
+    if (slice.length > 1 && STOPWORDS.has(slice[0].toLocaleLowerCase('tr-TR').replace(/[^a-z0-9çğıöşü]/g, ''))) {
+      slice.shift();
+    }
+    // Strip any trailing bare verb inside the slice too
+    while (slice.length > 0 && isTrBareConjugatedVerb(slice[slice.length - 1])) {
+      slice.pop();
+    }
+    const shifted = slice.join(' ').replace(/[.,!?;:…]+$/g, '').trim();
+    if (shifted) {
+      const shiftedWords = shifted.split(/\s+/).filter(Boolean);
+      if (!(shiftedWords.length === 1 && (isTrBareConjugatedVerb(shiftedWords[0]) || STOPWORDS.has(shiftedWords[0].toLocaleLowerCase('tr-TR'))))) {
+        return shifted;
+      }
+    }
+  }
+  return '';
+}
+
+function pickHighlightPhrase(sentence, lang = 'en') {
   const clean = normalizeEditorialText(sentence).replace(/["""'']/g, '').trim();
   const words = clean.split(/\s+/).filter(Boolean);
-  if (words.length <= 3) return clean.replace(/[.,!?;:]+$/g, '');
-  const numIdx = words.findIndex((w) => /\d|[$€£%]/.test(w));
+  if (words.length <= 3) {
+    return sanitizeHighlightWord(clean.replace(/[.,!?;:…]+$/g, ''), clean, lang);
+  }
+  const numIdx = words.findIndex((w) => /\d|[$€£%₺]/.test(w));
   if (numIdx >= 0) {
     const start = Math.max(0, numIdx - 1);
-    return words.slice(start, Math.min(words.length, start + 3)).join(' ').replace(/[.,!?;:]+$/g, '');
+    const numSpan = words.slice(start, Math.min(words.length, start + 3)).join(' ').replace(/[.,!?;:…]+$/g, '');
+    return sanitizeHighlightWord(numSpan, clean, lang);
   }
-  // Pick a clean 2-3 word meaningful tail without dangling stopwords
+  // Pick a clean 2-3 word meaningful tail without dangling stopwords (and never bare TR final verb!)
   const tail = words.slice(-3);
-  while (tail.length > 1 && STOPWORDS.has(tail[0].toLowerCase().replace(/[^a-z0-9]/g, ''))) {
+  while (tail.length > 1 && STOPWORDS.has(tail[0].toLocaleLowerCase('tr-TR').replace(/[^a-z0-9çğıöşü]/g, ''))) {
     tail.shift();
   }
-  return tail.join(' ').replace(/[.,!?;:]+$/g, '');
+  return sanitizeHighlightWord(tail.join(' ').replace(/[.,!?;:…]+$/g, ''), clean, lang);
+}
+
+// ============================================================================
+// 12 PARAMETRIC CUSTOM SCENES — SEMANTIC MATCHER & PROP EXTRACTOR (V3.6)
+// ============================================================================
+
+const CUSTOM_SCENE_RULES = [
+  // Story & Paper-Cutout (7)
+  {
+    id: 'cutout_two_cups_table',
+    category: 'story',
+    rx: /\b(masa|masaya|masada|sofra|çay|kahve|fincan|otur|karşılıklı|birlikte otur|table|coffee|tea|cup|cups|mug|breakfast|sit together|across from)\b/i,
+    weight: 94,
+    sketch: 'cups_steam',
+  },
+  {
+    id: 'cutout_distance_bridge',
+    category: 'story',
+    rx: /\b(mesafe|uzak|ekran|telefon|mesaj|şehir|kilometre|özlem|bekle|sesini|distance|apart|miles|screen|call|phone|text|bridge|miss you|far away|cities)\b/i,
+    weight: 93,
+    sketch: 'bridge_thread',
+  },
+  {
+    id: 'cutout_home_window',
+    category: 'story',
+    rx: /\b(ev|eve|evim|evde|pencere|gece|yuva|dönmek|dönüyoruz|kapı|ışık|sıcak|home|house|window|night|return|roof|warm light|come home)\b/i,
+    weight: 94,
+    sketch: 'house_warm',
+  },
+  {
+    id: 'cutout_shared_umbrella',
+    category: 'story',
+    rx: /\b(yağmur|fırtına|zor gün|zorluk|kırılınca|yorulunca|şemsiye|omuz|sığın|ağır|karanlık|rain|storm|umbrella|shelter|rough|tough|tired|broken|hard days)\b/i,
+    weight: 93,
+    sketch: 'umbrella_rain',
+  },
+  {
+    id: 'cutout_calendar_wind',
+    category: 'story',
+    rx: /\b(\d[\d.,]*\s*(?:gün|yıl|ay|hafta|days?|years?|months?)|takvim|zaman|geçiyor|bitiyor|göz kırp|yaşlan|calendar|passing|blink|decades|years ago)\b/i,
+    weight: 95,
+    sketch: 'hourglass',
+  },
+  {
+    id: 'cutout_lantern_roots',
+    category: 'story',
+    rx: /\b(kök|kök sal|yol|yürümek|fener|umut|ait|aitmiş|nefes|büyümek|gelecek|başlangıç|root|roots|lantern|path|belong|breathe|journey|future|grow|light the way)\b/i,
+    weight: 92,
+    sketch: 'roots_sprout',
+  },
+  {
+    id: 'cutout_heart_orbit',
+    category: 'story',
+    rx: /\b(sevgi|sevmek|aşk|kalp|kalbin|kalbinin|seçmek|seçtim|seninle|birlikte|yörünge|sonsuz|love|heart|choose|chosen|together|orbit|soul|forever)\b/i,
+    weight: 92,
+    sketch: 'orbit',
+  },
+  // Documentary & Metaphor (5)
+  {
+    id: 'sms_phishing_hook',
+    category: 'documentary',
+    rx: /\b(sms|kargo|oltalama|dolandırıcı|dolandırıcılık|sahte link|tıkla|phishing|scam|fraud|text message|fake link|hook|bait|click the link)\b/i,
+    weight: 96,
+    sketch: 'magnifier',
+  },
+  {
+    id: 'leaking_pipe_money',
+    category: 'documentary',
+    rx: /\b(para sız|sızıntı|boşa giden|zarar|kayıp|maliyet|komisyon|vergi|bütçe eriyor|harcama|fatura|leak|leaking|drain|bleed|wasted money|hidden fee|cost|loss|budget|expense)\b/i,
+    weight: 95,
+    sketch: 'coins_flow',
+  },
+  {
+    id: 'iceberg_hidden_layers',
+    category: 'documentary',
+    rx: /\b(buzdağı|yüzey|altında|gizli|perde arkası|görünmeyen|aslında|gerçek maliyet|iceberg|surface|beneath|underneath|hidden|unseen|below the surface|tip of)\b/i,
+    weight: 94,
+    sketch: 'ripple',
+  },
+  {
+    id: 'magnifying_glass_scan',
+    category: 'documentary',
+    rx: /\b(incele|kanıt|belge|ayrıntı|büyüteç|denetim|sözleşme|madde|küçük yazı|araştır|investigate|inspect|evidence|fine print|clause|audit|scan|examine|proof|forensic)\b/i,
+    weight: 94,
+    sketch: 'magnifier',
+  },
+  {
+    id: 'domino_chain_trigger',
+    category: 'documentary',
+    rx: /\b(domino|zincirleme|tetikle|çöküş|kriz|etki|peş peşe|devrildi|cascade|chain reaction|trigger|collapse|dominoes|ripple effect|snowball|crash)\b/i,
+    weight: 95,
+    sketch: 'journey',
+  },
+];
+
+export function pickMicroSketchForSentence(text, { tone = 'documentary', fallbackIndex = 0 } = {}) {
+  const s = normalizeEditorialText(text);
+  for (const rule of CUSTOM_SCENE_RULES) {
+    if (rule.rx.test(s) && ALLOWED_MICRO_SKETCHES.has(rule.sketch)) {
+      return rule.sketch;
+    }
+  }
+  const storyPool = ['cups_steam', 'house_warm', 'roots_sprout', 'umbrella_rain', 'bridge_thread', 'hourglass', 'journey', 'ripple', 'orbit', 'time'];
+  const docPool = ['magnifier', 'coins_flow', 'hourglass', 'journey', 'ripple', 'orbit', 'time', 'bridge_thread'];
+  const pool = tone === 'story' ? storyPool : docPool;
+  return pool[Math.abs(fallbackIndex) % pool.length];
+}
+
+function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 'none' } = {}) {
+  const clean = normalizeEditorialText(text);
+  const isTr = lang === 'tr';
+  const safeId = ALLOWED_CUSTOM_SCENE_IDS.has(sceneId) ? sceneId : 'cutout_lantern_roots';
+  const caption = formatLocaleNumberInText(buildDistilledHeadline(clean, 8, 66), lang);
+  let badgeText = '';
+  let tagLeft = '';
+  let tagRight = '';
+
+  if (safeId === 'cutout_calendar_wind') {
+    const dm = clean.match(/(\d[\d.,]*)\s*(gün|yıl|ay|hafta|days?|years?|months?|weeks?)/i);
+    if (dm) {
+      badgeText = formatLocaleNumberInText(`${dm[1]} ${dm[2]}`, lang).toLocaleUpperCase(isTr ? 'tr-TR' : 'en-US');
+    } else {
+      const ym = clean.match(/\b(19[5-9]\d|20[0-3]\d)\b/);
+      if (ym) badgeText = ym[1];
+    }
+  } else if (safeId === 'sms_phishing_hook') {
+    const pm = clean.match(/(\d[\d.,]*\s*(?:TL|₺|\$|€)\s*\w*)/i);
+    badgeText = pm ? formatLocaleNumberInText(pm[1].trim(), lang) : isTr ? '15 TL Kargo' : '$2 Delivery Fee';
+  } else if (safeId === 'leaking_pipe_money') {
+    const pm = clean.match(/([$€£₺]?\s*\d[\d.,]*\s*(?:TL|₺|USD|%|K|M)?)/i);
+    badgeText = pm ? formatLocaleNumberInText(pm[1].trim(), lang) : isTr ? 'SIZINTI' : 'LEAK';
+    tagLeft = isTr ? 'GELİR' : 'INFLOW';
+    tagRight = isTr ? 'NET' : 'NET';
+  } else if (safeId === 'iceberg_hidden_layers') {
+    tagLeft = isTr ? 'GÖRÜNEN' : 'SURFACE';
+    tagRight = isTr ? 'ALTINDAKİ GERÇEK' : 'BENEATH';
+  } else if (safeId === 'magnifying_glass_scan') {
+    badgeText = isTr ? 'İNCELEME' : 'INSPECT';
+  } else if (safeId === 'domino_chain_trigger') {
+    tagLeft = isTr ? 'TETİK' : 'TRIGGER';
+    tagRight = isTr ? 'SONUÇ' : 'IMPACT';
+  }
+
+  return {
+    sceneId: safeId,
+    caption,
+    badgeText,
+    tagLeft,
+    tagRight,
+    hatchWipe: ALLOWED_HATCH_WIPES.has(hatchWipe) ? hatchWipe : 'none',
+  };
+}
+
+export function pickCustomSceneForText(
+  text,
+  { lang = 'en', tone = 'documentary', usedIds = new Set(), lastSceneId = '', shortVideo = false } = {}
+) {
+  const clean = normalizeEditorialText(text);
+  const preferredCategory = tone === 'story' ? 'story' : 'documentary';
+  const scored = [];
+
+  for (const rule of CUSTOM_SCENE_RULES) {
+    // Keep personal stories strictly on paper-cutout scenes unless documentary topic explicitly triggers
+    if (tone === 'story' && rule.category !== 'story') continue;
+    const hit = rule.rx.test(clean);
+    let score = hit ? rule.weight : rule.category === preferredCategory ? 54 : 38;
+    if (rule.category === preferredCategory) score += 8;
+    if (rule.id === lastSceneId) score -= 999;
+    if (shortVideo && usedIds.has(rule.id)) score -= 500;
+    else if (usedIds.has(rule.id)) score -= 24;
+    scored.push({ rule, score, hit });
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored[0];
+  if (!best || best.score < 20) return null;
+
+  return {
+    sceneId: best.rule.id,
+    category: best.rule.category,
+    score: best.score,
+    hit: best.hit,
+    props: buildCustomScenePropsForText(best.rule.id, clean, { lang }),
+  };
 }
 
 /**
@@ -1669,12 +1986,18 @@ function buildBeforeAfterWipeForSentence(text) {
   };
 }
 
-export function classifySceneFamily(scene, localEval, { prevFamily = null, density = 'full', tone = 'documentary' } = {}) {
+export function classifySceneFamily(
+  scene,
+  localEval,
+  { prevFamily = null, density = 'full', tone = 'documentary', illustrativeMix = 'balanced' } = {}
+) {
   const text = normalizeEditorialText(scene?.scriptExcerpt || '');
   const safeDensity = normalizeDensity(density);
   const safeTone = tone === 'story' || tone === 'investigative' ? tone : 'documentary';
+  const safeMix = normalizeIllustrativeMix(illustrativeMix, safeTone);
   const metrics = localEval?.metrics || [];
   const hasRealTech = /\b(code|script|api|npm|ffmpeg|playwright|json|bug|console|terminal|server|database|worker|python|css|html|kod|sunucu|mimari)\b/i.test(text);
+  const customMatch = pickCustomSceneForText(text, { tone: safeTone });
   const scores = {
     editorial: safeTone === 'story' ? 80 : 62,
     data: 0,
@@ -1682,8 +2005,19 @@ export function classifySceneFamily(scene, localEval, { prevFamily = null, densi
     evidence_ui: 0,
     claim_contrast: 0,
     systems: 0,
+    illustrative: 0,
     visual_slot: safeDensity === 'full' ? -999 : 48,
   };
+
+  if (customMatch && safeMix !== 'infographic') {
+    if (safeMix === 'story_heavy') {
+      scores.illustrative = customMatch.hit ? 108 : safeTone === 'story' ? 92 : 68;
+    } else if (safeMix === 'balanced') {
+      scores.illustrative = customMatch.hit ? 95 : 0;
+    }
+  } else if (customMatch && customMatch.hit && safeMix === 'infographic') {
+    scores.illustrative = 66;
+  }
 
   // Strengthened claim_contrast (claim_autopsy + before_after_wipe + versus_split)
   if (/\b(claim|claims|promise|promises|supposedly|myth|debunk|autopsy|unverified|fact.?check|truth is|actually false|overnight|in \d+ days|iddia|gerçek mi|yalan|sözde|çürüt)\b/i.test(text)) {
@@ -1773,6 +2107,9 @@ export function classifySceneFamily(scene, localEval, { prevFamily = null, densi
   if (chosenFamily !== 'editorial' && chosenFamily !== 'visual_slot' && !candidates.includes('kinetic_beat')) {
     candidates.push('kinetic_beat');
   }
+  if (safeMix !== 'infographic' && customMatch?.hit && !candidates.includes('custom_scene')) {
+    candidates.push('custom_scene');
+  }
 
   return {
     family: chosenFamily,
@@ -1781,19 +2118,27 @@ export function classifySceneFamily(scene, localEval, { prevFamily = null, densi
   };
 }
 
-function classifyChunkFamilies(chunkScenes, localEvals, { density = 'full', prevFamily = null, tone = 'documentary' } = {}) {
+function classifyChunkFamilies(
+  chunkScenes,
+  localEvals,
+  { density = 'full', prevFamily = null, tone = 'documentary', illustrativeMix = 'balanced' } = {}
+) {
   const assignments = [];
   let runningPrev = prevFamily;
   for (const sc of chunkScenes) {
     const ev = localEvals[sc.sceneIndex];
-    const cls = classifySceneFamily(sc, ev, { prevFamily: runningPrev, density, tone });
+    const cls = classifySceneFamily(sc, ev, { prevFamily: runningPrev, density, tone, illustrativeMix });
     assignments.push({ sceneIndex: sc.sceneIndex, ...cls });
     runningPrev = cls.family;
   }
   return { assignments, lastFamily: runningPrev };
 }
 
-function evaluateSceneLocally(scene, availableLogos = [], { prevExcerpt = '', lang = 'en', tone = 'documentary' } = {}) {
+function evaluateSceneLocally(
+  scene,
+  availableLogos = [],
+  { prevExcerpt = '', lang = 'en', tone = 'documentary', illustrativeMix = 'balanced' } = {}
+) {
   const isTr = lang === 'tr';
   const text = normalizeEditorialText(scene.scriptExcerpt || '');
   const lower = text.toLocaleLowerCase('tr-TR');
@@ -2223,6 +2568,34 @@ function evaluateSceneLocally(scene, availableLogos = [], { prevExcerpt = '', la
   }
 
   // 15-18) Safe clean narrative cards (NEVER chop prose into fake charts/flows/code!)
+  const safeMix = normalizeIllustrativeMix(illustrativeMix, tone);
+  const customHit = pickCustomSceneForText(text, { lang, tone });
+  if (customHit && (customHit.hit || safeMix === 'story_heavy')) {
+    const baseScore =
+      safeMix === 'story_heavy'
+        ? customHit.hit
+          ? 106
+          : 88
+        : safeMix === 'balanced'
+          ? customHit.hit
+            ? 92
+            : 40
+          : customHit.hit
+            ? 68
+            : 25;
+    if (baseScore >= 65) {
+      candidates.push({
+        template: 'custom_scene',
+        score: baseScore,
+        metricKeys: [],
+        aiReason: isTr
+          ? `El çizimi illüstrasyon metaforu (${customHit.sceneId})`
+          : `Hand-drawn illustrative scene (${customHit.sceneId})`,
+        props: customHit.props,
+      });
+    }
+  }
+
   candidates.push({
     template: 'kinetic_beat',
     score: 70,
@@ -2471,7 +2844,10 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
       props.badge = '';
     }
     props.headline = formatLocaleNumberInText(capitalizeSentenceStart(truncateAtWordBoundary(props.headline || fb.headline, 110, { maxWords: 16 })), lang);
-    props.highlightText = formatLocaleNumberInText(truncateAtWordBoundary(props.highlightText || pickHighlightPhrase(props.headline), 38, { maxWords: 4 }), lang);
+    const rawHl = truncateAtWordBoundary(props.highlightText || pickHighlightPhrase(props.headline, lang), 38, { maxWords: 4 });
+    props.highlightText = formatLocaleNumberInText(sanitizeHighlightWord(rawHl, props.headline, lang), lang);
+    if (props.badge) props.badge = formatLocaleNumberInText(props.badge, lang);
+    if (props.source) props.source = formatLocaleNumberInText(props.source, lang);
   } else if (template === 'bar_chart') {
     const rawList = Array.isArray(props.items) && props.items.length > 0 ? props.items : Array.isArray(props.bars) ? props.bars : [];
     const fallbackNames = ['CURRENT', 'GOAL', 'PHASE 3', 'PHASE 4', 'ITEM 5', 'ITEM 6'];
@@ -2657,9 +3033,11 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
     const rawKicker = truncateAtWordBoundary(props.kicker ?? (isStoryTone ? '' : fb.kicker), 26, { maxWords: 3 });
     props.kicker = isStoryTone && isCorporateLabel(rawKicker) ? '' : rawKicker;
     props.quote = formatLocaleNumberInText(capitalizeSentenceStart(truncateAtWordBoundary(props.quote || fb.quote, 140, { maxWords: 18 })), lang);
-    props.highlightWord = formatLocaleNumberInText(truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.quote), 38, { maxWords: 4 }), lang);
+    const rawQhl = truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.quote, lang), 38, { maxWords: 4 });
+    props.highlightWord = formatLocaleNumberInText(sanitizeHighlightWord(rawQhl, props.quote, lang), lang);
     const attr = truncateAtWordBoundary(props.attribution || '', 28, { maxWords: 3 });
-    props.attribution = attr && attr.toUpperCase() !== props.kicker.toUpperCase() ? attr : '';
+    props.attribution = attr && attr.toUpperCase() !== props.kicker.toUpperCase() ? formatLocaleNumberInText(attr, lang) : '';
+    if (props.kicker) props.kicker = formatLocaleNumberInText(props.kicker, lang);
     props.icon = props.icon ? sanitizeIconName(props.icon, isStoryTone ? 'feather' : 'sparkles') : isStoryTone ? 'feather' : '';
   } else if (template === 'spectrum_gauge') {
     props.title = truncateAtWordBoundary(props.title || 'RISK LEVEL', 36, { maxWords: 4 });
@@ -2683,7 +3061,9 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
     }
     const rawTxt = normalizeEditorialText(props.text || (Array.isArray(props.lines) ? props.lines.join(' ') : '') || fb.text);
     props.text = formatLocaleNumberInText(capitalizeSentenceStart(truncateAtWordBoundary(rawTxt, 140, { maxWords: 18 })), lang);
-    props.highlightWord = formatLocaleNumberInText(truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.text), 38, { maxWords: 4 }), lang);
+    const rawKhl = truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.text, lang), 38, { maxWords: 4 });
+    props.highlightWord = formatLocaleNumberInText(sanitizeHighlightWord(rawKhl, props.text, lang), lang);
+    if (props.kicker) props.kicker = formatLocaleNumberInText(props.kicker, lang);
     props.mood = ['neutral', 'accent', 'warning'].includes(String(props.mood || '').toLowerCase()) ? String(props.mood).toLowerCase() : fb.mood;
     props.icon = props.icon ? sanitizeIconName(props.icon, isStoryTone ? 'heart' : 'sparkles') : isStoryTone ? 'feather' : '';
   } else if (template === 'code_window') {
@@ -3033,8 +3413,40 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
       };
       props.wipeAt = String(props.wipeAt || '').trim().split(/\s+/)[0] || '';
     }
+  } else if (template === 'custom_scene') {
+    const rawId = String(props.sceneId || '').trim();
+    const matched = pickCustomSceneForText(cleanExcerpt, { lang, tone });
+    const safeId = ALLOWED_CUSTOM_SCENE_IDS.has(rawId)
+      ? rawId
+      : matched?.sceneId || (isStoryTone ? 'cutout_lantern_roots' : 'magnifying_glass_scan');
+    const fb = buildCustomScenePropsForText(safeId, cleanExcerpt, { lang });
+    props.sceneId = safeId;
+    props.caption = formatLocaleNumberInText(
+      truncateAtWordBoundary(props.caption !== undefined ? props.caption : fb.caption, 78, { maxWords: 10 }),
+      lang
+    );
+    props.badgeText = formatLocaleNumberInText(
+      truncateAtWordBoundary(props.badgeText !== undefined ? props.badgeText : fb.badgeText, 28, { maxWords: 4 }),
+      lang
+    );
+    props.tagLeft = formatLocaleNumberInText(
+      truncateAtWordBoundary(props.tagLeft !== undefined ? props.tagLeft : fb.tagLeft, 24, { maxWords: 3 }),
+      lang
+    );
+    props.tagRight = formatLocaleNumberInText(
+      truncateAtWordBoundary(props.tagRight !== undefined ? props.tagRight : fb.tagRight, 24, { maxWords: 3 }),
+      lang
+    );
+    const hw = String(props.hatchWipe || 'none').trim().toLowerCase();
+    props.hatchWipe = ALLOWED_HATCH_WIPES.has(hw) ? hw : 'none';
   }
 
+  if (props.topBadge) props.topBadge = formatLocaleNumberInText(props.topBadge, lang);
+  if (props.badge && template !== 'headline_card') props.badge = formatLocaleNumberInText(props.badge, lang);
+  if (props.metricPill) props.metricPill = formatLocaleNumberInText(props.metricPill, lang);
+  if (props.sketchKind && !ALLOWED_MICRO_SKETCHES.has(String(props.sketchKind).toLowerCase())) {
+    delete props.sketchKind;
+  }
   if (props.accentStyle && !ALLOWED_ACCENT_STYLES.has(props.accentStyle)) delete props.accentStyle;
   if (props.layout && !ALLOWED_LAYOUTS.has(props.layout)) props.layout = 'centered';
   if (props.cameraMove && !ALLOWED_CAMERA_MOVES.has(props.cameraMove)) delete props.cameraMove;
@@ -3050,13 +3462,20 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
 
 function isCooldownSafe(list, idx, tpl, cooldown = TEMPLATE_COOLDOWN) {
   if (tpl === 'broll_placeholder') return true;
+  // custom_scene spans 12 distinct visual worlds; pacing allows up to 2 consecutive custom scenes
+  // with unique sceneIds (enforced by dedicated illustrative guardrail pass), never 3 in a row.
+  if (tpl === 'custom_scene') {
+    const prev1 = idx - 1 >= 0 ? list[idx - 1]?.template : null;
+    const prev2 = idx - 2 >= 0 ? list[idx - 2]?.template : null;
+    return !(prev1 === 'custom_scene' && prev2 === 'custom_scene');
+  }
   for (let back = 1; back <= cooldown; back++) {
     if (idx - back >= 0 && list[idx - back]?.template === tpl) return false;
   }
   let gfxSeen = 0;
   for (let j = idx - 1; j >= 0 && gfxSeen < cooldown; j--) {
     const t = list[j]?.template;
-    if (t && t !== 'broll_placeholder') {
+    if (t && t !== 'broll_placeholder' && t !== 'custom_scene') {
       if (t === tpl) return false;
       gfxSeen++;
     }
@@ -3135,13 +3554,19 @@ function pickGroundedCooldownSafeGraphic(
 function enforceDirectorGuardrails(
   plannedScenes,
   evalsByIndex = [],
-  { fullScript = '', lang = 'en', density = 'full', tone = 'documentary', autoMascot = false } = {}
+  { fullScript = '', lang = 'en', density = 'full', tone = 'documentary', illustrativeMix = 'balanced', autoMascot = false } = {}
 ) {
   const isTr = lang === 'tr';
   const safeDensity = normalizeDensity(density);
   const safeTone = tone === 'story' || tone === 'investigative' ? tone : 'documentary';
+  const safeMix = normalizeIllustrativeMix(illustrativeMix, safeTone);
   const total = plannedScenes.length;
   if (total === 0) return [];
+  const totalDurSec = plannedScenes.reduce(
+    (acc, s) => acc + Math.max(0, Number(s.durationSec) || Number(s.endSec || 0) - Number(s.startSec || 0)),
+    0
+  );
+  const isShortVideo = totalDurSec > 0 && totalDurSec < 90;
 
   const bounds = getDensityBounds(total, safeDensity);
   const maxHeadlines = safeDensity === 'full' ? Math.max(3, Math.ceil(total * 0.28)) : Math.min(2, Math.max(1, Math.floor(Math.max(3, bounds.target) * 0.34)));
@@ -3319,6 +3744,194 @@ function enforceDirectorGuardrails(
     sweepUsage.set(cur.template, (sweepUsage.get(cur.template) || 0) + 1);
   }
 
+  // Step 5B: Illustrative Mix Balance, Unique Custom Scene IDs & Rhythmic Hatch Wipes (V3.6)
+  {
+    const nonBrollIndices = sanitized
+      .map((s, idx) => ({ idx, s }))
+      .filter(({ s }) => s.template !== 'broll_placeholder');
+    const gfxTotal = nonBrollIndices.length;
+    const poolCap = safeTone === 'story' ? STORY_CUSTOM_SCENE_IDS.length : ALLOWED_CUSTOM_SCENE_IDS.size;
+    const rawTarget =
+      safeMix === 'story_heavy'
+        ? Math.min(isShortVideo ? poolCap : gfxTotal, Math.max(1, Math.round(gfxTotal * 0.62)))
+        : safeMix === 'balanced'
+          ? Math.min(isShortVideo ? poolCap : gfxTotal, gfxTotal >= 3 ? Math.max(1, Math.round(gfxTotal * 0.30)) : 0)
+          : Math.min(1, gfxTotal);
+    const minTarget =
+      safeMix === 'story_heavy'
+        ? Math.min(isShortVideo ? poolCap : gfxTotal, gfxTotal >= 8 ? Math.max(5, Math.round(gfxTotal * 0.55)) : Math.max(1, Math.round(gfxTotal * 0.55)))
+        : safeMix === 'balanced'
+          ? Math.min(isShortVideo ? poolCap : gfxTotal, gfxTotal >= 5 ? Math.max(2, Math.round(gfxTotal * 0.25)) : gfxTotal >= 3 ? 1 : 0)
+          : 0;
+    const maxAllowed =
+      safeMix === 'story_heavy'
+        ? Math.min(isShortVideo ? poolCap : gfxTotal, Math.max(minTarget, Math.ceil(gfxTotal * 0.70)))
+        : safeMix === 'balanced'
+          ? Math.min(isShortVideo ? poolCap : gfxTotal, Math.max(minTarget, Math.ceil(gfxTotal * 0.38)))
+          : 1;
+
+    // 1) If too many custom_scenes for the selected mix, downgrade excess to grounded narrative cards
+    let currentCustom = sanitized.filter((s) => s.template === 'custom_scene');
+    if (currentCustom.length > maxAllowed) {
+      const scored = sanitized
+        .map((s, idx) => ({
+          idx,
+          score: pickCustomSceneForText(s.scriptExcerpt, { lang, tone: safeTone })?.score || 50,
+        }))
+        .filter((x) => sanitized[x.idx].template === 'custom_scene')
+        .sort((a, b) => b.score - a.score);
+      const keepSet = new Set(scored.slice(0, maxAllowed).map((x) => x.idx));
+      for (const item of scored) {
+        if (!keepSet.has(item.idx)) {
+          const pick = pickGroundedCooldownSafeGraphic(sanitized, item.idx, evalsByIndex[item.idx], {
+            usageCounts: sweepUsage,
+            maxHeadlines,
+            seenHeroMetrics,
+            lang,
+          });
+          sanitized[item.idx].template = pick.template;
+          sanitized[item.idx].props = pick.props;
+          sanitized[item.idx].aiReason = pick.aiReason;
+        }
+      }
+    }
+
+    // 2) Ensure no more than 2 consecutive custom_scene cards (breathing editorial card in between)
+    for (let i = 2; i < sanitized.length; i++) {
+      if (
+        sanitized[i].template === 'custom_scene' &&
+        sanitized[i - 1].template === 'custom_scene' &&
+        sanitized[i - 2].template === 'custom_scene'
+      ) {
+        const pick = pickGroundedCooldownSafeGraphic(sanitized, i, evalsByIndex[i], {
+          usageCounts: sweepUsage,
+          maxHeadlines,
+          seenHeroMetrics,
+          lang,
+        });
+        sanitized[i].template = pick.template;
+        sanitized[i].props = pick.props;
+        sanitized[i].aiReason = isTr ? `${pick.aiReason} (nefes kartı)` : `${pick.aiReason} (breathing beat)`;
+      }
+    }
+
+    // 3) Promote top semantic candidates to custom_scene until reaching minTarget / rawTarget
+    let customCount = sanitized.filter((s) => s.template === 'custom_scene').length;
+    if (customCount < minTarget) {
+      const usedNow = new Set(
+        sanitized.filter((s) => s.template === 'custom_scene').map((s) => s.props?.sceneId).filter(Boolean)
+      );
+      const promotable = sanitized
+        .map((s, idx) => {
+          if (s.template === 'custom_scene' || s.template === 'broll_placeholder') return null;
+          // Preserve strong data-driven hero templates (rolling_counter, bar_chart, stat_grid, timeline_strip, code_window, claim_autopsy, document_forensics) unless story_heavy needs slots
+          const isDataHero = ['rolling_counter', 'bar_chart', 'stat_grid', 'line_chart', 'progress_meter', 'code_window', 'claim_autopsy', 'document_forensics', 'evidence_board'].includes(s.template);
+          if (isDataHero && safeMix !== 'story_heavy') return null;
+          const match = pickCustomSceneForText(s.scriptExcerpt, {
+            lang,
+            tone: safeTone,
+            usedIds: usedNow,
+            shortVideo: isShortVideo,
+          });
+          if (!match) return null;
+          if (safeMix === 'balanced' && !match.hit) return null;
+          const bonus = isDataHero ? -18 : 0;
+          return { idx, match, score: match.score + bonus };
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.score - a.score);
+
+      for (const cand of promotable) {
+        if (customCount >= rawTarget) break;
+        const i = cand.idx;
+        // Respect max 2 consecutive custom_scene cards
+        const prev1 = i > 0 && sanitized[i - 1].template === 'custom_scene';
+        const prev2 = i > 1 && sanitized[i - 2].template === 'custom_scene';
+        const next1 = i + 1 < sanitized.length && sanitized[i + 1].template === 'custom_scene';
+        const next2 = i + 2 < sanitized.length && sanitized[i + 2].template === 'custom_scene';
+        if ((prev1 && prev2) || (prev1 && next1) || (next1 && next2)) continue;
+
+        const prevSceneId = i > 0 && sanitized[i - 1].template === 'custom_scene' ? sanitized[i - 1].props?.sceneId || '' : '';
+        const freshPick = pickCustomSceneForText(sanitized[i].scriptExcerpt, {
+          lang,
+          tone: safeTone,
+          usedIds: usedNow,
+          lastSceneId: prevSceneId,
+          shortVideo: isShortVideo,
+        });
+        if (!freshPick) continue;
+        if (isShortVideo && usedNow.has(freshPick.sceneId)) continue;
+
+        sanitized[i].template = 'custom_scene';
+        sanitized[i].props = { ...freshPick.props };
+        sanitized[i].aiReason = isTr
+          ? `El çizimi illüstrasyon (${freshPick.sceneId})`
+          : `Hand-drawn illustrative scene (${freshPick.sceneId})`;
+        usedNow.add(freshPick.sceneId);
+        customCount++;
+      }
+    }
+
+    // 4) Final uniqueness & no-consecutive-sceneId + rhythmic hatchWipe sweep across all custom_scene cards
+    const usedIdsFinal = new Set();
+    let lastCustomId = '';
+    let customSeqIdx = 0;
+    const totalCustomFinal = sanitized.filter((s) => s.template === 'custom_scene').length;
+    for (let i = 0; i < sanitized.length; i++) {
+      const sc = sanitized[i];
+      if (sc.template !== 'custom_scene') continue;
+      let sid = String(sc.props?.sceneId || '').trim();
+      const invalidOrDup =
+        !ALLOWED_CUSTOM_SCENE_IDS.has(sid) ||
+        sid === lastCustomId ||
+        (isShortVideo && usedIdsFinal.has(sid));
+      if (invalidOrDup) {
+        const alt = pickCustomSceneForText(sc.scriptExcerpt, {
+          lang,
+          tone: safeTone,
+          usedIds: usedIdsFinal,
+          lastSceneId: lastCustomId,
+          shortVideo: isShortVideo,
+        });
+        if (alt && (!isShortVideo || !usedIdsFinal.has(alt.sceneId)) && alt.sceneId !== lastCustomId) {
+          sid = alt.sceneId;
+          sc.props = { ...alt.props, caption: sc.props?.caption || alt.props.caption };
+        } else {
+          // Pool exhausted on short video -> cleanly switch to grounded narrative card
+          const pick = pickGroundedCooldownSafeGraphic(sanitized, i, evalsByIndex[i], {
+            usageCounts: sweepUsage,
+            maxHeadlines,
+            seenHeroMetrics,
+            lang,
+          });
+          sc.template = pick.template;
+          sc.props = pick.props;
+          sc.aiReason = pick.aiReason;
+          continue;
+        }
+      }
+
+      // Assign rhythmic hatchWipe if not explicitly set
+      const curWipe = String(sc.props?.hatchWipe || 'none').toLowerCase();
+      if (!ALLOWED_HATCH_WIPES.has(curWipe) || curWipe === 'none') {
+        if (customSeqIdx === 0) {
+          sc.props.hatchWipe = 'in';
+        } else if (customSeqIdx === totalCustomFinal - 1 && totalCustomFinal >= 2) {
+          sc.props.hatchWipe = 'out';
+        } else if (customSeqIdx % 2 === 1) {
+          sc.props.hatchWipe = 'in';
+        } else if (customSeqIdx % 3 === 0) {
+          sc.props.hatchWipe = 'both';
+        } else {
+          sc.props.hatchWipe = 'none';
+        }
+      }
+      usedIdsFinal.add(sid);
+      lastCustomId = sid;
+      customSeqIdx++;
+    }
+  }
+
   // Step 6: Split overlong graphics ONLY when density !== 'full'
   const cleaned = sanitized.map(({ _priorityScore, ...rest }) => rest);
   const paced = splitOverlongGraphicScenes(cleaned, 6.0, 5.0, { lang, density: safeDensity });
@@ -3355,11 +3968,20 @@ function enforceDirectorGuardrails(
         const fv = STORY_FOOTER_CYCLE[storyFooterCounter % STORY_FOOTER_CYCLE.length];
         sc.props.footerVisual = fv;
         if (fv === 'micro_sketch' && !sc.props.sketchKind) {
-          sc.props.sketchKind = STORY_SKETCH_CYCLE[Math.floor(storyFooterCounter / STORY_FOOTER_CYCLE.length) % STORY_SKETCH_CYCLE.length];
+          sc.props.sketchKind = pickMicroSketchForSentence(sc.scriptExcerpt, {
+            tone: safeTone,
+            fallbackIndex: storyFooterCounter,
+          });
         }
         storyFooterCounter++;
       } else if (!sc.props.footerVisual) {
         sc.props.footerVisual = 'auto';
+      }
+      if (sc.props.footerVisual === 'micro_sketch' && !sc.props.sketchKind) {
+        sc.props.sketchKind = pickMicroSketchForSentence(sc.scriptExcerpt, {
+          tone: safeTone,
+          fallbackIndex: graphicCounter,
+        });
       }
     }
 
@@ -3396,14 +4018,20 @@ function enforceDirectorGuardrails(
   return paced;
 }
 
-function runLocalAutoDirector(scenes, availableLogos = [], { lang = 'en', density = 'full', tone = 'documentary', autoMascot = false } = {}) {
+function runLocalAutoDirector(
+  scenes,
+  availableLogos = [],
+  { lang = 'en', density = 'full', tone = 'documentary', illustrativeMix = 'balanced', autoMascot = false } = {}
+) {
   const safeDensity = normalizeDensity(density);
+  const safeMix = normalizeIllustrativeMix(illustrativeMix, tone);
   const fullScript = scenes.map((s) => s.scriptExcerpt || '').join(' ');
   const evals = scenes.map((sc, idx) =>
     evaluateSceneLocally(sc, availableLogos, {
       prevExcerpt: idx > 0 ? scenes[idx - 1]?.scriptExcerpt || '' : '',
       lang,
       tone,
+      illustrativeMix: safeMix,
     })
   );
 
@@ -3472,6 +4100,7 @@ function runLocalAutoDirector(scenes, availableLogos = [], { lang = 'en', densit
     lang,
     density: safeDensity,
     tone,
+    illustrativeMix: safeMix,
     autoMascot,
   });
 }
@@ -3523,6 +4152,7 @@ function buildGeminiChunkPrompt({
   lang,
   density,
   tone = 'documentary',
+  illustrativeMix = 'balanced',
   autoMascot,
   chunkNumber,
   totalChunks,
@@ -3530,14 +4160,26 @@ function buildGeminiChunkPrompt({
   const isTr = lang === 'tr';
   const safeDensity = normalizeDensity(density);
   const safeTone = tone === 'story' || tone === 'investigative' ? tone : 'documentary';
+  const safeMix = normalizeIllustrativeMix(illustrativeMix, safeTone);
   const curYear = getCurrentYearStr();
 
   const toneInstruction =
     safeTone === 'story'
-      ? 'PERSONAL & STORY TONE (STRICT): Warm, human, poetic narrative. NEVER emit corporate/analytical kickers or badges ("ÖZET NOT", "KEY TAKEAWAY", "ANALİZ", "ANALYSIS", "YANLIŞ VARSAYIM", "ZAMAN FARKI", "DERİN GERÇEK", "BAKIŞ AÇISI", "RİSKLİ", "DECISION POINT") — leave kicker/sourceLabel/calloutNote empty ("") or warm & minimal. Favor kinetic_beat, quote_card, headline_card, timeline_strip, rolling_counter, before_after_wipe, fork_path (with gentle labels). Do NOT pick code_window, system_map, document_forensics, or spectrum_gauge unless genuine tech/system context exists.'
+      ? 'PERSONAL & STORY TONE (STRICT): Warm, human, poetic narrative. NEVER emit corporate/analytical kickers or badges ("ÖZET NOT", "KEY TAKEAWAY", "ANALİZ", "ANALYSIS", "YANLIŞ VARSAYIM", "ZAMAN FARKI", "DERİN GERÇEK", "BAKIŞ AÇISI", "RİSKLİ", "DECISION POINT") — leave kicker/sourceLabel/calloutNote empty ("") or warm & minimal. Favor custom_scene (7 cutout story scenes), kinetic_beat, quote_card, headline_card, timeline_strip, rolling_counter, before_after_wipe, fork_path (with gentle labels). Do NOT pick code_window, system_map, document_forensics, or spectrum_gauge unless genuine tech/system context exists.'
       : safeTone === 'investigative'
-        ? 'INVESTIGATION & DEBUNK TONE: Forensic documentary pacing. Gently prioritize claim_autopsy, document_forensics, evidence_board, layer_peel, causal_chain, and browser_card whenever supported by the script.'
+        ? 'INVESTIGATION & DEBUNK TONE: Forensic documentary pacing. Gently prioritize claim_autopsy, document_forensics, evidence_board, layer_peel, causal_chain, browser_card, and documentary custom_scene metaphors whenever supported by the script.'
         : 'TECH & DOCUMENTARY TONE: Crisp Vox / Johnny Harris analytical editorial pacing.';
+
+  const illustrativeInstruction =
+    safeMix === 'story_heavy'
+      ? 'ILLUSTRATIVE MIX = STORY HEAVY (55-70% custom_scene): Use hand-drawn "custom_scene" on ~55-70% of scenes (especially the 7 cutout_* scenes for stories), alternating with breathing quote_card / kinetic_beat / rolling_counter cards. NEVER repeat the same sceneId back-to-back, and use each sceneId at most once on short videos (<90s). Add rhythmic "hatchWipe": "in" | "out" | "both" on key transitions.'
+      : safeMix === 'balanced'
+        ? 'ILLUSTRATIVE MIX = BALANCED (~25-35% custom_scene): Blend hand-drawn "custom_scene" visual metaphors on ~25-35% of scenes where imagery fits naturally (never repeat sceneId back-to-back; use hatchWipe on hero transitions).'
+        : 'ILLUSTRATIVE MIX = INFOGRAPHIC-FIRST: Use standard data/editorial templates primarily; at most 0-1 "custom_scene" only if an extraordinary visual hook demands it.';
+
+  const trHighlightInstruction = isTr
+    ? 'TURKISH HIGHLIGHT RULE (STRICT): In highlightWord/highlightText, NEVER highlight a single bare sentence-final conjugated verb/copula (e.g. "bitiyor", "seçmekmiş", "aitmiş", "kaldı", "oldu", "geçti"). Highlight the meaningful 2-3 word noun/adverbial phrase immediately before the verb (e.g. "aynı masaya", "nefes aldığı yere", "göz kırpmasında") or leave empty "". Format 4+ digit non-year numbers with dots inside badges/pills (e.g. "5.500 GÜN").'
+    : 'Highlight a meaningful 1-3 word noun/key phrase (not a bare filler verb).';
 
   const densityInstruction =
     safeDensity === 'full'
@@ -3556,6 +4198,7 @@ function buildGeminiChunkPrompt({
 
   const famByIndex = new Map(familyAssignments.map((a) => [a.sceneIndex, a]));
   const candidatePool = new Set(['kinetic_beat', 'quote_card']);
+  if (safeMix !== 'infographic') candidatePool.add('custom_scene');
 
   const payloadScenes = chunkScenes.map((s) => {
     const fam = famByIndex.get(s.sceneIndex);
@@ -3602,9 +4245,11 @@ STRICT RULES:
 6. STRICT GROUNDING: Never invent numbers, fake "const step1 =" code, unspoken dates, or unrelated metrics. For code_window, match language to filename extension (.py->py, .css->css, .js->js) and write valid syntax.
 7. DISTINCT METADATA: Never repeat the same string across source / badge / date / kicker. Never invent "2024" or any month/year unless spoken (current year is ${curYear}).
 8. VIDEO TONE PROFILE: ${toneInstruction}
-9. VISUAL DENSITY: ${densityInstruction}
-10. ${mascotInstruction}
-11. ${reasonLangInstruction}
+9. ILLUSTRATIVE MIX: ${illustrativeInstruction}
+10. HIGHLIGHT & NUMBER HYGIENE: ${trHighlightInstruction}
+11. VISUAL DENSITY: ${densityInstruction}
+12. ${mascotInstruction}
+13. ${reasonLangInstruction}
 
 SCENES:
 ${JSON.stringify(payloadScenes, null, 2)}
@@ -3706,11 +4351,12 @@ async function runGeminiAutoDirector(
   scenes,
   availableLogos = [],
   apiKey,
-  { lang = 'en', density = 'full', tone = 'documentary', autoMascot = false, onLog = () => {}, _mockChunkCaller = null } = {}
+  { lang = 'en', density = 'full', tone = 'documentary', illustrativeMix = 'balanced', autoMascot = false, onLog = () => {}, _mockChunkCaller = null } = {}
 ) {
   const isTr = lang === 'tr';
   const safeDensity = normalizeDensity(density);
   const safeTone = tone === 'story' || tone === 'investigative' ? tone : 'documentary';
+  const safeMix = normalizeIllustrativeMix(illustrativeMix, safeTone);
   const indexedScenes = scenes.map((sc, idx) => ({
     ...sc,
     sceneIndex: idx,
@@ -3725,6 +4371,7 @@ async function runGeminiAutoDirector(
       prevExcerpt: idx > 0 ? indexedScenes[idx - 1]?.scriptExcerpt || '' : '',
       lang,
       tone: safeTone,
+      illustrativeMix: safeMix,
     })
   );
 
@@ -3753,8 +4400,13 @@ async function runGeminiAutoDirector(
       );
     }
 
-    // Stage 1: Fast deterministic 6-family classification with soft consecutive-family diversity & tone profile
-    const stage1 = classifyChunkFamilies(chunk, localEvals, { density: safeDensity, prevFamily: lastFamily, tone: safeTone });
+    // Stage 1: Fast deterministic family classification with soft consecutive-family diversity, tone & illustrativeMix
+    const stage1 = classifyChunkFamilies(chunk, localEvals, {
+      density: safeDensity,
+      prevFamily: lastFamily,
+      tone: safeTone,
+      illustrativeMix: safeMix,
+    });
     lastFamily = stage1.lastFamily;
 
     const prompt = buildGeminiChunkPrompt({
@@ -3766,6 +4418,7 @@ async function runGeminiAutoDirector(
       lang,
       density: safeDensity,
       tone: safeTone,
+      illustrativeMix: safeMix,
       autoMascot,
       chunkNumber: cIdx + 1,
       totalChunks: chunks.length,
@@ -3797,6 +4450,7 @@ async function runGeminiAutoDirector(
             lang,
             density: safeDensity,
             tone: safeTone,
+            illustrativeMix: safeMix,
             autoMascot,
             chunkNumber: cIdx + 1,
             totalChunks: chunks.length,
@@ -3866,6 +4520,7 @@ async function runGeminiAutoDirector(
     lang,
     density: safeDensity,
     tone: safeTone,
+    illustrativeMix: safeMix,
     autoMascot,
   });
 
@@ -3979,6 +4634,7 @@ export async function planBaseTrackWithDirector({
   lang = 'en',
   density = 'full',
   tone = 'auto',
+  illustrativeMix = '',
   autoMascot = false,
   forceLocal = false,
   onLog = () => {},
@@ -3990,6 +4646,7 @@ export async function planBaseTrackWithDirector({
   const requestedTone = normalizeTone(tone);
   const fullScript = Array.isArray(scenes) ? scenes.map((s) => s.scriptExcerpt || '').join(' ') : '';
   const resolvedTone = requestedTone === 'auto' ? detectScriptTone(fullScript) : requestedTone;
+  const resolvedMix = normalizeIllustrativeMix(illustrativeMix, resolvedTone);
   const enableMascot = autoMascot === true;
 
   if (!Array.isArray(scenes) || scenes.length === 0) {
@@ -4004,6 +4661,7 @@ export async function planBaseTrackWithDirector({
         density: safeDensity,
         tone: requestedTone,
         resolvedTone,
+        illustrativeMix: resolvedMix,
         autoMascot: enableMascot,
         cooldown: TEMPLATE_COOLDOWN,
         chunkCount: 0,
@@ -4025,13 +4683,14 @@ export async function planBaseTrackWithDirector({
     try {
       onLog(
         isTr
-          ? `[AI Yönetmen V3.3] Gemini Flash ile paketli planlama (${scenes.length} sahne, yoğunluk: ${safeDensity}, ton: ${resolvedTone})...`
-          : `[AI Director V3.3] Chunked Gemini Flash planning (${scenes.length} scenes, density: ${safeDensity}, tone: ${resolvedTone})...`
+          ? `[AI Yönetmen V3.6] Gemini Flash ile paketli planlama (${scenes.length} sahne, yoğunluk: ${safeDensity}, ton: ${resolvedTone}, illüstrasyon: ${resolvedMix})...`
+          : `[AI Director V3.6] Chunked Gemini Flash planning (${scenes.length} scenes, density: ${safeDensity}, tone: ${resolvedTone}, illustrative: ${resolvedMix})...`
       );
       const res = await runGeminiAutoDirector(scenes, availableLogos, apiKey, {
         lang: safeLang,
         density: safeDensity,
         tone: resolvedTone,
+        illustrativeMix: resolvedMix,
         autoMascot: enableMascot,
         onLog,
         _mockChunkCaller,
@@ -4043,15 +4702,15 @@ export async function planBaseTrackWithDirector({
       engineLabel = `Gemini Flash (${res.model}${chunkCount > 1 ? ` · ${chunkCount} chunks` : ''})`;
       onLog(
         isTr
-          ? `[AI Yönetmen V3.3] ${engineLabel} planı başarıyla üretti.`
-          : `[AI Director V3.3] Plan generated successfully via ${engineLabel}.`
+          ? `[AI Yönetmen V3.6] ${engineLabel} planı başarıyla üretti.`
+          : `[AI Director V3.6] Plan generated successfully via ${engineLabel}.`
       );
     } catch (err) {
       fallbackReason = err.message;
       onLog(
         isTr
-          ? `[AI Yönetmen V3.3] Gemini erişilemedi (${err.message}) → Temiz Yerel Motor devreye alındı.`
-          : `[AI Director V3.3] Gemini unavailable (${err.message}) → Falling back to clean Local Engine.`
+          ? `[AI Yönetmen V3.6] Gemini erişilemedi (${err.message}) → Temiz Yerel Motor devreye alındı.`
+          : `[AI Director V3.6] Gemini unavailable (${err.message}) → Falling back to clean Local Engine.`
       );
     }
   }
@@ -4061,6 +4720,7 @@ export async function planBaseTrackWithDirector({
       lang: safeLang,
       density: safeDensity,
       tone: resolvedTone,
+      illustrativeMix: resolvedMix,
       autoMascot: enableMascot,
     });
     engine = 'local';
@@ -4074,6 +4734,7 @@ export async function planBaseTrackWithDirector({
   }
 
   const graphicCount = plannedScenes.filter((s) => s.template !== 'broll_placeholder').length;
+  const customSceneCount = plannedScenes.filter((s) => s.template === 'custom_scene').length;
   const graphicRatioPct = Math.round((graphicCount / plannedScenes.length) * 100);
 
   return {
@@ -4082,11 +4743,13 @@ export async function planBaseTrackWithDirector({
       engine,
       engineLabel,
       graphicCount,
+      customSceneCount,
       sceneCount: plannedScenes.length,
       graphicRatioPct,
       density: safeDensity,
       tone: requestedTone,
       resolvedTone,
+      illustrativeMix: resolvedMix,
       autoMascot: enableMascot,
       cooldown: TEMPLATE_COOLDOWN,
       chunkCount,

@@ -1633,7 +1633,21 @@ function wrapTextLines(text, maxWidth) {
 }
 
 const FOOTER_VISUAL_MODES = ['voice_wave', 'emblem_divider', 'micro_sketch', 'beat_dots'];
-const MICRO_SKETCH_KINDS = ['time', 'ripple', 'journey', 'orbit'];
+const MICRO_SKETCH_KINDS = [
+  'journey',
+  'ripple',
+  'time',
+  'orbit',
+  'cups_steam',
+  'bridge_thread',
+  'umbrella_rain',
+  'house_warm',
+  'roots_sprout',
+  'magnifier',
+  'coins_flow',
+  'hourglass',
+];
+window.__V2_MICRO_SKETCHES__ = MICRO_SKETCH_KINDS;
 
 function resolveFooterVisualMode(props = {}) {
   const raw = String(props?.footerVisual || 'auto').trim().toLowerCase();
@@ -1833,6 +1847,176 @@ function drawCardFooter(ctx2d, roughCanvas, opts = {}) {
         ctx2d.arc(dx, dy, d === 0 ? 6 : 4, 0, Math.PI * 2);
         ctx2d.fill();
       }
+    } else if (sketchKind === 'cups_steam') {
+      // Two minimal hand-drawn cups side-by-side with gentle rising steam wisps
+      for (const offset of [-38, 38]) {
+        ctx2d.strokeStyle = inkMuted;
+        ctx2d.lineWidth = 2.2;
+        ctx2d.beginPath();
+        ctx2d.roundRect(offset - 15, -6, 30, 26, [2, 2, 8, 8]);
+        ctx2d.stroke();
+        ctx2d.beginPath();
+        ctx2d.arc(offset + (offset < 0 ? -15 : 15), 7, 7, offset < 0 ? Math.PI * 0.5 : -Math.PI * 0.5, offset < 0 ? Math.PI * 1.5 : Math.PI * 0.5);
+        ctx2d.stroke();
+        for (let s = 0; s < 2; s++) {
+          const ph = (tSec * 0.55 + s * 0.5 + (offset > 0 ? 0.25 : 0)) % 1;
+          const sy = -10 - ph * 26;
+          const sway = Math.sin(tSec * 3.2 + s * 2 + offset) * 4;
+          ctx2d.save();
+          ctx2d.globalAlpha = intro.alpha * Math.sin(ph * Math.PI) * 0.8;
+          ctx2d.strokeStyle = inkAccent;
+          ctx2d.lineWidth = 1.8;
+          ctx2d.beginPath();
+          ctx2d.moveTo(offset - 5 + s * 10, sy + 12);
+          ctx2d.quadraticCurveTo(offset - 5 + s * 10 + sway, sy + 6, offset - 5 + s * 10 - sway, sy);
+          ctx2d.stroke();
+          ctx2d.restore();
+        }
+      }
+    } else if (sketchKind === 'bridge_thread') {
+      // Two points connected by a gently swaying catenary crimson/amber thread
+      const span = Math.min(240, availW * 0.30);
+      const sag = 22 + Math.sin(tSec * 2.0) * 5;
+      if (roughCanvas && drawP > 0.01) {
+        const thread = roughCanvas.generator.curve(
+          [[-span, -8], [-span * 0.4, sag], [span * 0.4, sag], [span, -8]],
+          { stroke: '#D93829', strokeWidth: 2.4, roughness: 1.0, seed: _activeSceneSeed + 3311 }
+        );
+        drawOnDrawable(ctx2d, roughCanvas, thread, drawP, { stroke: '#D93829', strokeWidth: 2.4 });
+      }
+      ctx2d.fillStyle = inkMuted;
+      ctx2d.beginPath();
+      ctx2d.arc(-span, -8, 5, 0, Math.PI * 2);
+      ctx2d.arc(span, -8, 5, 0, Math.PI * 2);
+      ctx2d.fill();
+    } else if (sketchKind === 'umbrella_rain') {
+      // Small minimal umbrella canopy + 4 gentle slanted raindrops
+      ctx2d.strokeStyle = inkAccent;
+      ctx2d.lineWidth = 2.4;
+      ctx2d.beginPath();
+      ctx2d.arc(0, 6, 32, Math.PI, 0);
+      ctx2d.closePath();
+      ctx2d.stroke();
+      ctx2d.strokeStyle = inkMuted;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, 6);
+      ctx2d.lineTo(0, 26);
+      ctx2d.arc(5, 26, 5, Math.PI, 0, true);
+      ctx2d.stroke();
+      for (let r = 0; r < 4; r++) {
+        const ph = (tSec * 1.1 + r * 0.25) % 1;
+        const rx = -54 + r * 36;
+        const ry = -28 + ph * 44;
+        ctx2d.save();
+        ctx2d.globalAlpha = intro.alpha * Math.sin(ph * Math.PI) * 0.65;
+        ctx2d.strokeStyle = inkMuted;
+        ctx2d.lineWidth = 1.8;
+        ctx2d.beginPath();
+        ctx2d.moveTo(rx, ry);
+        ctx2d.lineTo(rx - 5, ry + 10);
+        ctx2d.stroke();
+        ctx2d.restore();
+      }
+    } else if (sketchKind === 'house_warm') {
+      // Minimal hand-drawn cottage outline with a softly pulsing warm window
+      ctx2d.strokeStyle = inkMuted;
+      ctx2d.lineWidth = 2.2;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-28, 2);
+      ctx2d.lineTo(0, -24);
+      ctx2d.lineTo(28, 2);
+      ctx2d.moveTo(-22, 2);
+      ctx2d.lineTo(-22, 26);
+      ctx2d.lineTo(22, 26);
+      ctx2d.lineTo(22, 2);
+      ctx2d.stroke();
+      const pulse = 0.72 + 0.28 * Math.sin(tSec * 2.6);
+      ctx2d.save();
+      ctx2d.globalAlpha = intro.alpha * pulse;
+      ctx2d.fillStyle = inkAccent;
+      ctx2d.fillRect(-7, 6, 14, 14);
+      ctx2d.restore();
+    } else if (sketchKind === 'roots_sprout') {
+      // Tiny sprout growing upward & delicate branching roots below baseline
+      ctx2d.strokeStyle = inkMuted;
+      ctx2d.lineWidth = 1.8;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-90, 0);
+      ctx2d.lineTo(90, 0);
+      ctx2d.stroke();
+      ctx2d.strokeStyle = inkAccent;
+      ctx2d.lineWidth = 2.4;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, 0);
+      ctx2d.lineTo(0, -24 * drawP);
+      ctx2d.moveTo(0, -14 * drawP);
+      ctx2d.quadraticCurveTo(14 * drawP, -26 * drawP, 18 * drawP, -18 * drawP);
+      ctx2d.moveTo(0, -12 * drawP);
+      ctx2d.quadraticCurveTo(-14 * drawP, -22 * drawP, -16 * drawP, -14 * drawP);
+      ctx2d.stroke();
+      ctx2d.strokeStyle = inkMuted;
+      ctx2d.lineWidth = 2.0;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, 0);
+      ctx2d.quadraticCurveTo(-16 * drawP, 14 * drawP, -34 * drawP, 26 * drawP);
+      ctx2d.moveTo(0, 0);
+      ctx2d.quadraticCurveTo(16 * drawP, 14 * drawP, 34 * drawP, 26 * drawP);
+      ctx2d.moveTo(0, 0);
+      ctx2d.lineTo(2 * drawP, 28 * drawP);
+      ctx2d.stroke();
+    } else if (sketchKind === 'magnifier') {
+      // Small scanning magnifier gliding smoothly left-to-right over a fine hairline
+      const gx = Math.sin(tSec * 1.6) * 76;
+      ctx2d.strokeStyle = inkMuted;
+      ctx2d.lineWidth = 1.6;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-110, 10);
+      ctx2d.lineTo(110, 10);
+      ctx2d.stroke();
+      ctx2d.strokeStyle = inkAccent;
+      ctx2d.lineWidth = 2.4;
+      ctx2d.beginPath();
+      ctx2d.arc(gx, -4, 15, 0, Math.PI * 2);
+      ctx2d.moveTo(gx + 11, 7);
+      ctx2d.lineTo(gx + 22, 18);
+      ctx2d.stroke();
+    } else if (sketchKind === 'coins_flow') {
+      // Minimal flowing token dots drifting smoothly left-to-right
+      for (let c = 0; c < 6; c++) {
+        const ph = (tSec * 0.42 + c / 6) % 1;
+        const cxDot = lerp(-125, 125, ph);
+        const cyDot = Math.sin(ph * Math.PI * 2) * 8;
+        ctx2d.save();
+        ctx2d.globalAlpha = intro.alpha * Math.sin(ph * Math.PI) * 0.85;
+        ctx2d.strokeStyle = c % 2 === 0 ? inkAccent : inkMuted;
+        ctx2d.lineWidth = 2.2;
+        ctx2d.beginPath();
+        ctx2d.arc(cxDot, cyDot, 8, 0, Math.PI * 2);
+        ctx2d.stroke();
+        ctx2d.restore();
+      }
+    } else if (sketchKind === 'hourglass') {
+      // Delicate hand-drawn hourglass with flowing center sand grain
+      ctx2d.strokeStyle = inkMuted;
+      ctx2d.lineWidth = 2.2;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-18, -24);
+      ctx2d.lineTo(18, -24);
+      ctx2d.lineTo(-18, 24);
+      ctx2d.lineTo(18, 24);
+      ctx2d.closePath();
+      ctx2d.stroke();
+      const sandP = (tSec * 0.35) % 1;
+      ctx2d.fillStyle = inkAccent;
+      ctx2d.beginPath();
+      ctx2d.arc(0, lerp(-4, 18, sandP), 2.5, 0, Math.PI * 2);
+      ctx2d.fill();
+      ctx2d.beginPath();
+      ctx2d.moveTo(-12, 22);
+      ctx2d.lineTo(12, 22);
+      ctx2d.lineTo(0, 22 - 12 * sandP);
+      ctx2d.closePath();
+      ctx2d.fill();
     } else {
       const rad = 34;
       if (roughCanvas) {
@@ -2196,7 +2380,7 @@ function resolveUnitAffixes(props = {}) {
 }
 
 function smartUpper(str) {
-  const s = String(str || '');
+  const s = formatNumbersInText(String(str || ''), _activeLang);
   return /[çğıöşüÇĞİÖŞÜ]/.test(s) ? s.toLocaleUpperCase('tr-TR') : s.toUpperCase();
 }
 
@@ -3155,9 +3339,15 @@ function drawHeadlineCard(props, currentMs, durationMs) {
   drawTape(cardX + 95, cardY + 6, -0.32);
   drawTape(cardX + cardW - 95, cardY + 6, 0.28);
 
-  // Optional rough.js red ink circle or arrow over the highlighted text
+  // Optional rough.js red ink circle over the highlighted text (never stray unanchored arrow!)
   if (props.roughEmphasis && emphasisBox) {
-    drawRoughEmphasis(props.roughEmphasis, emphasisBox, currentMs, hlDelay + hlDur * 0.65);
+    const safeCfg =
+      typeof props.roughEmphasis === 'object'
+        ? { ...props.roughEmphasis, type: props.roughEmphasis.type === 'arrow' || props.roughEmphasis.type === 'both' ? 'circle' : props.roughEmphasis.type }
+        : props.roughEmphasis === 'arrow' || props.roughEmphasis === 'both'
+          ? 'circle'
+          : props.roughEmphasis;
+    drawRoughEmphasis(safeCfg, emphasisBox, currentMs, hlDelay + hlDur * 0.65);
   }
 
   ctx.restore();
@@ -4581,23 +4771,15 @@ function drawCalloutZoom(props, currentMs, durationMs) {
   if (dedupedNote && dedupedNote !== sourceLbl && noteProgress > 0.02) {
     const noteText = dedupedNote;
     const notePop = easeSpring(noteProgress, 1.35);
-    const nx = stripX + stripW - 220;
-    const ny = stripY + stripH + 86;
-
-    drawRoughArrow(nx - 60, ny - 26, stripX + stripW - 340, stripY + stripH - 42, {
-      color: COLORS.danger,
-      strokeWidth: 5,
-      progress: noteProgress,
-      seed: 91,
-      curveLift: 24,
-    });
+    const nx = WIDTH / 2;
+    const ny = stripY + stripH + 74;
 
     ctx.save();
     ctx.translate(nx, ny);
-    ctx.scale(0.84 + 0.16 * notePop, 0.84 + 0.16 * notePop);
-    ctx.font = fontSpec('mono', 26, 800);
+    ctx.scale(0.86 + 0.14 * notePop, 0.86 + 0.14 * notePop);
+    ctx.font = fontSpec('mono', 24, 600);
     const nw = Math.max(180, ctx.measureText(noteText).width + 48);
-    drawRoundedRect(-nw / 2, -28, nw, 56, 12);
+    drawRoundedRect(-nw / 2, -26, nw, 52, 999);
     ctx.fillStyle = COLORS.danger;
     ctx.fill();
     ctx.textAlign = 'center';
@@ -5387,14 +5569,15 @@ function drawBrowserCard(props, currentMs, durationMs) {
   ctx.stroke();
 
   if (metricPill) {
+    const formattedPill = formatNumbersInText(cleanDisplayText(metricPill), _activeLang);
     const pillT = clamp01((currentMs - 440) / 380);
     if (pillT > 0.02) {
       const pop = easeOutBack(pillT, 1.35);
       ctx.save();
       ctx.globalAlpha = easeOutCubic(pillT);
-      const pillFont = fitFontSize(metricPill, contentMaxW - 90, 34, 22, 800, 'mono');
-      ctx.font = fontSpec('mono', pillFont, 800);
-      const pillW = Math.min(contentMaxW, Math.max(260, ctx.measureText(metricPill).width + 96));
+      const pillFont = fitFontSize(formattedPill, contentMaxW - 90, 34, 22, 600, 'mono');
+      ctx.font = fontSpec('mono', pillFont, 600);
+      const pillW = Math.min(contentMaxW, Math.max(260, ctx.measureText(formattedPill).width + 96));
       const pillH = 68;
       const px = padX;
       const py = footerY - pillH / 2 + 12;
@@ -5414,7 +5597,7 @@ function drawBrowserCard(props, currentMs, durationMs) {
       ctx.fillStyle = th.text;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(metricPill, px + 62, py + pillH / 2 + 1);
+      ctx.fillText(formattedPill, px + 62, py + pillH / 2 + 1);
       ctx.restore();
 
       if (calloutStyle !== 'none') {
@@ -5588,7 +5771,7 @@ function drawQuoteCard(props, currentMs, durationMs) {
   const highlightWord = formatNumbersInText(cleanDisplayText(props.highlightWord || ''), _activeLang);
 
   const cardW = 1380;
-  const maxTextW = cardW - 200;
+  const maxTextW = cardW - 260;
   let fontSize = quote.length > 105 ? 48 : quote.length > 76 ? 54 : quote.length > 48 ? 64 : 76;
   ctx.font = fontSpec('display', fontSize, 600);
   let lines = wrapTextLines(quote, maxTextW);
@@ -8807,6 +8990,7 @@ function drawCustomScene(props, currentMs, durationMs) {
     popEmphasis,
     drawStroke,
     cleanDisplayText,
+    formatNumbersInText,
     seed: _activeSceneSeed,
     isTr: isTurkishProps(props),
     WIDTH,

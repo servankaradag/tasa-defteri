@@ -3206,6 +3206,14 @@
                       <option value="investigative">Araştırma &amp; İddia Testi</option>
                     </select>
                   </label>
+                  <label class="bt-density-wrap" for="btIllustrativeMixSelect">
+                    <span>İllüstrasyon Yoğunluğu</span>
+                    <select id="btIllustrativeMixSelect">
+                      <option value="balanced" selected>Dengeli Karışım</option>
+                      <option value="story_heavy">Hikâye Ağırlıklı (Kesme Kâğıt)</option>
+                      <option value="infographic">İnfografik Ağırlıklı</option>
+                    </select>
+                  </label>
                   <label class="bt-automascot-wrap" for="btAutoMascotCheck">
                     <input id="btAutoMascotCheck" type="checkbox" />
                     <span>Otomatik Maskot</span>
@@ -3728,9 +3736,17 @@
       ['Tech & Documentary', 'Teknoloji & Belgesel'],
       ['Personal & Story', 'Hikâye & Duygusal'],
       ['Investigation & Debunk', 'Araştırma & İddia Testi'],
+      ['Illustrative Mix', 'İllüstrasyon Yoğunluğu'],
+      ['Balanced Mix', 'Dengeli Karışım'],
+      ['Story-Heavy (Paper-Cutout)', 'Hikâye Ağırlıklı (Kesme Kâğıt)'],
+      ['Infographic-First', 'İnfografik Ağırlıklı'],
       ['Auto-Mascot', 'Otomatik Maskot'],
       ['Custom Scene', 'Özel İllüstrasyon'],
       ['Scene Preset', 'İllüstrasyon Sahnesi'],
+      ['Badge Text', 'Rozet Metni'],
+      ['Left Tag', 'Sol Etiket'],
+      ['Right Tag', 'Sağ Etiket'],
+      ['Micro Sketch', 'Mikro Çizim'],
       ['Hatch Wipe', 'Tarama Geçişi'],
       ['Wipe In', 'Giriş'],
       ['Wipe Out', 'Çıkış'],
@@ -4605,16 +4621,63 @@
     }
 
     let CUSTOM_SCENE_PRESETS = [
-      { id: 'sms_phishing_hook', label: 'SMS Phishing Hook', labelTr: 'SMS Oltası', category: 'investigative', defaultCaption: 'One tiny fee. One hidden hook.', defaultCaptionTr: 'Küçük bir ücret. Görünmeyen bir kanca.' },
-      { id: 'cutout_lantern_roots', label: 'Lantern & Roots (Cutout)', labelTr: 'Fener ve Kökler (Kesme Kâğıt)', category: 'story', defaultCaption: 'Wherever the light steadies, roots begin to grow.', defaultCaptionTr: 'Işık nerede durulursa, kökler orada büyür.' },
+      // Story & Paper-Cutout (7)
+      { id: 'cutout_lantern_roots', label: 'Lantern & Roots', labelTr: 'Fener ve Kökler', category: 'story', defaultCaption: 'Wherever the light steadies, roots begin to grow.', defaultCaptionTr: 'Işık nerede durulursa, kökler orada büyür.' },
+      { id: 'cutout_two_cups_table', label: 'Same Table (Two Cups)', labelTr: 'Aynı Masada (İki Fincan)', category: 'story', defaultCaption: 'Across the same table, time slows down.', defaultCaptionTr: 'Aynı masanın iki ucunda zaman yavaşlar.' },
+      { id: 'cutout_distance_bridge', label: 'Distance Bridge', labelTr: 'Mesafe Köprüsü', category: 'story', defaultCaption: 'Miles apart, still connected by one thread.', defaultCaptionTr: 'Mesafeler olsa da bağ hep canlı.' },
+      { id: 'cutout_heart_orbit', label: 'Heart Orbit', labelTr: 'Kalp Yörüngesi', category: 'story', defaultCaption: 'Some people stay in orbit forever.', defaultCaptionTr: 'Bazı bağlar hep aynı yörüngede döner.' },
+      { id: 'cutout_shared_umbrella', label: 'Shared Umbrella', labelTr: 'Tek Şemsiye', category: 'story', defaultCaption: 'Two shoulders beneath one shelter in the storm.', defaultCaptionTr: 'Yağmur altında tek şemsiyeyi paylaşmak.' },
+      { id: 'cutout_calendar_wind', label: 'Passing Days (Calendar)', labelTr: 'Uçuşan Takvim', category: 'story', defaultCaption: 'Years turn like pages in the wind.', defaultCaptionTr: 'Yıllar rüzgârda uçuşan yapraklar gibi geçer.' },
+      { id: 'cutout_home_window', label: 'Warm Window (Home)', labelTr: 'Aynı Ev (Sıcak Pencere)', category: 'story', defaultCaption: 'A light left on at the end of every road.', defaultCaptionTr: 'Her yolun sonunda yanan sıcak bir ışık.' },
+      // Documentary & Metaphor (5)
+      { id: 'sms_phishing_hook', label: 'SMS Phishing Hook', labelTr: 'SMS Oltası', category: 'documentary', defaultCaption: 'One tiny fee. One hidden hook.', defaultCaptionTr: 'Küçük bir ücret. Görünmeyen bir kanca.' },
+      { id: 'leaking_pipe_money', label: 'Leaking Pipe (Money)', labelTr: 'Para Sızdıran Boru', category: 'documentary', defaultCaption: 'Hidden leaks drain the real margin.', defaultCaptionTr: 'Görünmeyen sızıntılar bütçeyi sessizce eritir.' },
+      { id: 'iceberg_hidden_layers', label: 'Iceberg Hidden Layers', labelTr: 'Buzdağı (Gizli Katmanlar)', category: 'documentary', defaultCaption: 'The real cost sits below the waterline.', defaultCaptionTr: 'Asıl hikâye suyun altında saklıdır.' },
+      { id: 'magnifying_glass_scan', label: 'Magnifying Glass Scan', labelTr: 'Büyüteçle İnceleme', category: 'documentary', defaultCaption: 'Zoom in on the line everyone skips.', defaultCaptionTr: 'Herkesin atladığı o satıra yakından bakalım.' },
+      { id: 'domino_chain_trigger', label: 'Domino Chain Trigger', labelTr: 'Domino Zinciri', category: 'documentary', defaultCaption: 'One nudge sets off the entire chain.', defaultCaptionTr: 'Tek bir dokunuş tüm zinciri devirir.' },
     ];
 
-    function buildCustomSceneOptionsHtml(selectedId = 'sms_phishing_hook') {
-      const safeId = CUSTOM_SCENE_PRESETS.some((s) => s.id === selectedId) ? selectedId : (CUSTOM_SCENE_PRESETS[0]?.id || 'sms_phishing_hook');
-      return CUSTOM_SCENE_PRESETS.map((s) => {
-        const lbl = currentLang === 'tr' ? (s.labelTr || s.label) : s.label;
-        return `<option value="${escapeHtml(s.id)}" ${s.id === safeId ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
-      }).join('');
+    function buildCustomSceneOptionsHtml(selectedId = 'cutout_lantern_roots') {
+      const safeId = CUSTOM_SCENE_PRESETS.some((s) => s.id === selectedId) ? selectedId : (CUSTOM_SCENE_PRESETS[0]?.id || 'cutout_lantern_roots');
+      const storyScenes = CUSTOM_SCENE_PRESETS.filter((s) => s.category === 'story');
+      const docScenes = CUSTOM_SCENE_PRESETS.filter((s) => s.category !== 'story');
+      const renderOpts = (list) =>
+        list
+          .map((s) => {
+            const lbl = currentLang === 'tr' ? (s.labelTr || s.label) : s.label;
+            return `<option value="${escapeHtml(s.id)}" ${s.id === safeId ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
+          })
+          .join('');
+      const groups = [];
+      if (storyScenes.length > 0) {
+        groups.push(`<optgroup label="${escapeHtml(L(`Story & Paper-Cutout (${storyScenes.length})`, `Hikâye & Kesme Kâğıt (${storyScenes.length})`))}">${renderOpts(storyScenes)}</optgroup>`);
+      }
+      if (docScenes.length > 0) {
+        groups.push(`<optgroup label="${escapeHtml(L(`Documentary & Metaphor (${docScenes.length})`, `Belgesel & Metafor (${docScenes.length})`))}">${renderOpts(docScenes)}</optgroup>`);
+      }
+      return groups.join('');
+    }
+
+    function buildMicroSketchOptionsHtml(selectedVal = '') {
+      const val = String(selectedVal || '').trim().toLowerCase();
+      const items = [
+        ['', L('Auto', 'Otomatik')],
+        ['journey', L('Journey Arc', 'Yolculuk Yayı')],
+        ['ripple', L('Ripple Rings', 'Yankı Halkaları')],
+        ['time', L('Compass / Time', 'Pusula / Zaman')],
+        ['orbit', L('Orbit Dots', 'Yörünge')],
+        ['cups_steam', L('Two Cups & Steam', 'İki Fincan & Buhar')],
+        ['bridge_thread', L('Distance Bridge', 'Mesafe Köprüsü')],
+        ['umbrella_rain', L('Umbrella & Rain', 'Şemsiye & Yağmur')],
+        ['house_warm', L('Warm House', 'Sıcak Ev')],
+        ['roots_sprout', L('Growing Roots', 'Uzayan Kökler')],
+        ['magnifier', L('Magnifier', 'Büyüteç')],
+        ['coins_flow', L('Coins Flow', 'Para Akışı')],
+        ['hourglass', L('Hourglass', 'Kum Saati')],
+      ];
+      return items
+        .map(([k, lbl]) => `<option value="${k}" ${val === k ? 'selected' : ''}>${escapeHtml(lbl)}</option>`)
+        .join('');
     }
 
     function buildHatchWipeOptionsHtml(selectedWipe = 'none') {
@@ -5205,7 +5268,7 @@
               <select id="cfHcRough" class="form-select">${buildRoughOptionsHtml('circle')}</select>
             </div>
           </div>
-          <div class="cf-form-grid">
+          <div class="cf-form-grid-3">
             <div class="field" style="margin-bottom:0;">
               <label for="cfHcExcerpt">Alt Alıntı (Opsiyonel)</label>
               <input id="cfHcExcerpt" type="text" value="" placeholder="Opsiyonel kısa açıklama..." />
@@ -5213,6 +5276,10 @@
             <div class="field" style="margin-bottom:0;">
               <label for="cfHcFooter">${L('Footer Visual', 'Alt Görsel')}</label>
               <select id="cfHcFooter" class="form-select">${buildFooterVisualOptionsHtml('auto')}</select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfHcSketch">${L('Micro Sketch', 'Mikro Çizim')}</label>
+              <select id="cfHcSketch" class="form-select">${buildMicroSketchOptionsHtml('')}</select>
             </div>
           </div>
         `;
@@ -5461,6 +5528,10 @@
               <select id="cfCzFooter" class="form-select">${buildFooterVisualOptionsHtml('auto')}</select>
             </div>
             <div class="field" style="margin-bottom:0;">
+              <label for="cfCzSketch">${L('Micro Sketch', 'Mikro Çizim')}</label>
+              <select id="cfCzSketch" class="form-select">${buildMicroSketchOptionsHtml('')}</select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
               <label for="cfCzBottom">Alt Bağlam Satırı (Ops.)</label>
               <input id="cfCzBottom" type="text" value="" placeholder="Silik alt satır..." />
             </div>
@@ -5572,6 +5643,10 @@
               <label for="cfKbFooter">${L('Footer Visual', 'Alt Görsel')}</label>
               <select id="cfKbFooter" class="form-select">${buildFooterVisualOptionsHtml('auto')}</select>
             </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfKbSketch">${L('Micro Sketch', 'Mikro Çizim')}</label>
+              <select id="cfKbSketch" class="form-select">${buildMicroSketchOptionsHtml('')}</select>
+            </div>
           </div>
         `;
         return;
@@ -5610,6 +5685,10 @@
               <label for="cfQcFooter">${L('Footer Visual', 'Alt Görsel')}</label>
               <select id="cfQcFooter" class="form-select">${buildFooterVisualOptionsHtml('auto')}</select>
             </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfQcSketch">${L('Micro Sketch', 'Mikro Çizim')}</label>
+            <select id="cfQcSketch" class="form-select">${buildMicroSketchOptionsHtml('')}</select>
           </div>
         `;
         return;
@@ -6034,7 +6113,7 @@ Fund Next Build | dollar | fund</textarea>
       }
 
       if (template === 'custom_scene') {
-        const firstPreset = CUSTOM_SCENE_PRESETS[0] || { id: 'sms_phishing_hook', defaultCaption: '', defaultCaptionTr: '' };
+        const firstPreset = CUSTOM_SCENE_PRESETS[0] || { id: 'cutout_lantern_roots', defaultCaption: '', defaultCaptionTr: '' };
         const defCap = currentLang === 'tr' ? (firstPreset.defaultCaptionTr || firstPreset.defaultCaption || '') : (firstPreset.defaultCaption || '');
         cfEls.cfDynamicForm.innerHTML = `
           <div class="cf-form-grid-3">
@@ -6054,6 +6133,20 @@ Fund Next Build | dollar | fund</textarea>
           <div class="field" style="margin-bottom:0;">
             <label for="cfCsCaption">${L('Short Caption', 'Kısa Altyazı')} (Newsreader · ${L('Optional', 'Opsiyonel')})</label>
             <input id="cfCsCaption" type="text" value="${escapeHtml(defCap)}" placeholder="${L('Optional single-line Newsreader caption...', 'Opsiyonel tek satır Newsreader altyazı...')}" />
+          </div>
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCsBadgeText">${L('Badge Text', 'Rozet Metni')}</label>
+              <input id="cfCsBadgeText" type="text" value="" placeholder="${L('e.g. 5.500 GÜN / 15 TL Kargo', 'örn. 5.500 GÜN / 15 TL Kargo')}" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCsTagLeft">${L('Left Tag', 'Sol Etiket')}</label>
+              <input id="cfCsTagLeft" type="text" value="" placeholder="${L('Optional left label...', 'Opsiyonel sol etiket...')}" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCsTagRight">${L('Right Tag', 'Sağ Etiket')}</label>
+              <input id="cfCsTagRight" type="text" value="" placeholder="${L('Optional right label...', 'Opsiyonel sağ etiket...')}" />
+            </div>
           </div>
         `;
         return;
@@ -6161,6 +6254,7 @@ Fund Next Build | dollar | fund</textarea>
           excerpt: document.getElementById('cfHcExcerpt')?.value.trim() || '',
           theme: document.getElementById('cfHcTheme')?.value || 'dark_slate',
           footerVisual: document.getElementById('cfHcFooter')?.value || 'auto',
+          sketchKind: document.getElementById('cfHcSketch')?.value || '',
           roughEmphasis: buildRoughProp(roughChoice) || undefined,
         };
       }
@@ -6263,6 +6357,7 @@ Fund Next Build | dollar | fund</textarea>
           contextBottom: document.getElementById('cfCzBottom')?.value.trim() || '',
           theme: document.getElementById('cfCzTheme')?.value || 'dark_slate',
           footerVisual: document.getElementById('cfCzFooter')?.value || 'auto',
+          sketchKind: document.getElementById('cfCzSketch')?.value || '',
         };
       }
 
@@ -6299,6 +6394,7 @@ Fund Next Build | dollar | fund</textarea>
           icon: document.getElementById('cfKbIcon')?.value || '',
           theme: document.getElementById('cfKbTheme')?.value || 'dark_slate',
           footerVisual: document.getElementById('cfKbFooter')?.value || 'auto',
+          sketchKind: document.getElementById('cfKbSketch')?.value || '',
         };
       }
 
@@ -6312,6 +6408,7 @@ Fund Next Build | dollar | fund</textarea>
           icon: document.getElementById('cfQcIcon')?.value || '',
           theme: document.getElementById('cfQcTheme')?.value || 'newsprint',
           footerVisual: document.getElementById('cfQcFooter')?.value || 'auto',
+          sketchKind: document.getElementById('cfQcSketch')?.value || '',
         };
       }
 
@@ -6616,9 +6713,12 @@ Fund Next Build | dollar | fund</textarea>
       if (cfActiveTemplate === 'custom_scene') {
         return {
           ...sharedArt,
-          sceneId: document.getElementById('cfCsSceneId')?.value || 'sms_phishing_hook',
+          sceneId: document.getElementById('cfCsSceneId')?.value || 'cutout_lantern_roots',
           hatchWipe: document.getElementById('cfCsHatchWipe')?.value || 'none',
           caption: document.getElementById('cfCsCaption')?.value.trim() || '',
+          badgeText: document.getElementById('cfCsBadgeText')?.value.trim() || '',
+          tagLeft: document.getElementById('cfCsTagLeft')?.value.trim() || '',
+          tagRight: document.getElementById('cfCsTagRight')?.value.trim() || '',
           theme: document.getElementById('cfCsTheme')?.value || 'dark_slate',
           lang: currentLang,
         };
@@ -7221,6 +7321,7 @@ Fund Next Build | dollar | fund</textarea>
       scriptStatus: document.getElementById('btScriptStatus'),
       densitySelect: document.getElementById('btDensitySelect'),
       toneSelect: document.getElementById('btToneSelect'),
+      illustrativeMixSelect: document.getElementById('btIllustrativeMixSelect'),
       autoMascotCheck: document.getElementById('btAutoMascotCheck'),
       syncScriptBtn: document.getElementById('btSyncScriptBtn'),
       dropzone: document.getElementById('btVoiceDropzone'),
@@ -7772,11 +7873,14 @@ Fund Next Build | dollar | fund</textarea>
         };
       }
       if (template === 'custom_scene') {
-        const firstPreset = CUSTOM_SCENE_PRESETS[0] || { id: 'sms_phishing_hook' };
+        const firstPreset = CUSTOM_SCENE_PRESETS[0] || { id: 'cutout_lantern_roots' };
         return {
           sceneId: firstPreset.id,
           hatchWipe: 'in',
           caption: excerpt ? excerpt.slice(0, 72) : '',
+          badgeText: '',
+          tagLeft: '',
+          tagRight: '',
           theme: 'dark_slate',
           cameraMove: 'zoom_in',
           layout: 'centered',
@@ -8104,8 +8208,9 @@ Fund Next Build | dollar | fund</textarea>
                 <input type="text" data-bt-field="highlightText" value="${escapeHtml(p.highlightText || '')}" placeholder="Vurgulanacak kısım..." />
               </div>
             </div>
-            <div class="bt-mini-grid-2">
+            <div class="bt-mini-grid-3">
               <div><label>${L('Footer Visual', 'Alt Görsel')}</label><select class="form-select" data-bt-field="footerVisual">${buildFooterVisualOptionsHtml(p.footerVisual || 'auto')}</select></div>
+              <div><label>${L('Micro Sketch', 'Mikro Çizim')}</label><select class="form-select" data-bt-field="sketchKind">${buildMicroSketchOptionsHtml(p.sketchKind || '')}</select></div>
               <div><label>${L('Icon', 'İkon')}</label><select class="form-select" data-bt-field="icon">${buildLucideIconOptionsHtml(p.icon || '', true)}</select></div>
             </div>
             ${renderBtSharedArtBarHtml(p)}
@@ -8256,9 +8361,10 @@ Fund Next Build | dollar | fund</textarea>
               <div><label>Kırmızı Ok Notu</label><input type="text" data-bt-field="calloutNote" value="${escapeHtml(p.calloutNote || '')}" /></div>
               <div><label>Tema</label><select class="form-select" data-bt-field="theme">${buildThemeOptionsHtml(p.theme || 'dark_slate')}</select></div>
             </div>
-            <div class="bt-mini-grid-2">
+            <div class="bt-mini-grid-3">
               <div><label>Odak Alıntı (Maks 10-12 kelime)</label><input type="text" data-bt-field="highlightQuote" value="${escapeHtml(p.highlightQuote || '')}" /></div>
               <div><label>${L('Footer Visual', 'Alt Görsel')}</label><select class="form-select" data-bt-field="footerVisual">${buildFooterVisualOptionsHtml(p.footerVisual || 'auto')}</select></div>
+              <div><label>${L('Micro Sketch', 'Mikro Çizim')}</label><select class="form-select" data-bt-field="sketchKind">${buildMicroSketchOptionsHtml(p.sketchKind || '')}</select></div>
             </div>
             ${renderBtSharedArtBarHtml(p)}
           </div>
@@ -8338,10 +8444,13 @@ Fund Next Build | dollar | fund</textarea>
                 <select class="form-select" data-bt-field="icon">${buildLucideIconOptionsHtml(p.icon || '', true)}</select>
               </div>
             </div>
-            <div class="bt-mini-grid-3">
+            <div class="bt-mini-grid-2">
               <div><label>${L('Text', 'Metin')}</label><input type="text" data-bt-field="text" value="${escapeHtml(p.text || (Array.isArray(p.lines) ? p.lines.join(' ') : ''))}" /></div>
               <div><label>${L('Highlight Word', 'Vurgu Kelimesi')}</label><input type="text" data-bt-field="highlightWord" value="${escapeHtml(p.highlightWord || '')}" /></div>
+            </div>
+            <div class="bt-mini-grid-2">
               <div><label>${L('Footer Visual', 'Alt Görsel')}</label><select class="form-select" data-bt-field="footerVisual">${buildFooterVisualOptionsHtml(p.footerVisual || 'auto')}</select></div>
+              <div><label>${L('Micro Sketch', 'Mikro Çizim')}</label><select class="form-select" data-bt-field="sketchKind">${buildMicroSketchOptionsHtml(p.sketchKind || '')}</select></div>
             </div>
             ${renderBtSharedArtBarHtml(p)}
           </div>
@@ -8359,10 +8468,13 @@ Fund Next Build | dollar | fund</textarea>
                 <select class="form-select" data-bt-field="icon">${buildLucideIconOptionsHtml(p.icon || '', true)}</select>
               </div>
             </div>
-            <div class="bt-mini-grid-3">
+            <div class="bt-mini-grid-2">
               <div><label>${L('Quote', 'Alıntı')}</label><input type="text" data-bt-field="quote" value="${escapeHtml(p.quote || p.text || '')}" /></div>
               <div><label>${L('Highlight Word', 'Vurgu Kelimesi')}</label><input type="text" data-bt-field="highlightWord" value="${escapeHtml(p.highlightWord || '')}" /></div>
+            </div>
+            <div class="bt-mini-grid-2">
               <div><label>${L('Footer Visual', 'Alt Görsel')}</label><select class="form-select" data-bt-field="footerVisual">${buildFooterVisualOptionsHtml(p.footerVisual || 'auto')}</select></div>
+              <div><label>${L('Micro Sketch', 'Mikro Çizim')}</label><select class="form-select" data-bt-field="sketchKind">${buildMicroSketchOptionsHtml(p.sketchKind || '')}</select></div>
             </div>
             ${renderBtSharedArtBarHtml(p)}
           </div>
@@ -8799,7 +8911,7 @@ Fund Next Build | dollar | fund</textarea>
             <div class="bt-mini-grid-3">
               <div>
                 <label>${L('Scene Preset', 'İllüstrasyon Sahnesi')}</label>
-                <select data-bt-field="sceneId">${buildCustomSceneOptionsHtml(p.sceneId || 'sms_phishing_hook')}</select>
+                <select data-bt-field="sceneId">${buildCustomSceneOptionsHtml(p.sceneId || 'cutout_lantern_roots')}</select>
               </div>
               <div>
                 <label>${L('Hatch Wipe', 'Tarama Geçişi')}</label>
@@ -8808,6 +8920,20 @@ Fund Next Build | dollar | fund</textarea>
               <div>
                 <label>${L('Short Caption', 'Kısa Altyazı')}</label>
                 <input type="text" data-bt-field="caption" value="${escapeHtml(p.caption || '')}" placeholder="${L('Optional caption...', 'Opsiyonel altyazı...')}" />
+              </div>
+            </div>
+            <div class="bt-mini-grid-3">
+              <div>
+                <label>${L('Badge Text', 'Rozet Metni')}</label>
+                <input type="text" data-bt-field="badgeText" value="${escapeHtml(p.badgeText || '')}" placeholder="${L('e.g. 5.500 GÜN', 'örn. 5.500 GÜN')}" />
+              </div>
+              <div>
+                <label>${L('Left Tag', 'Sol Etiket')}</label>
+                <input type="text" data-bt-field="tagLeft" value="${escapeHtml(p.tagLeft || '')}" placeholder="${L('Left tag...', 'Sol etiket...')}" />
+              </div>
+              <div>
+                <label>${L('Right Tag', 'Sağ Etiket')}</label>
+                <input type="text" data-bt-field="tagRight" value="${escapeHtml(p.tagRight || '')}" placeholder="${L('Right tag...', 'Sağ etiket...')}" />
               </div>
             </div>
             ${renderBtSharedArtBarHtml(p)}
@@ -9187,6 +9313,7 @@ Fund Next Build | dollar | fund</textarea>
               lang: currentLang,
               density: btEls.densitySelect?.value || 'full',
               tone: btEls.toneSelect?.value || 'auto',
+              illustrativeMix: btEls.illustrativeMixSelect?.value || '',
               autoMascot: Boolean(btEls.autoMascotCheck?.checked),
             }),
           });
@@ -9237,6 +9364,7 @@ Fund Next Build | dollar | fund</textarea>
             lang: currentLang,
             density: btEls.densitySelect?.value || 'full',
             tone: btEls.toneSelect?.value || 'auto',
+            illustrativeMix: btEls.illustrativeMixSelect?.value || '',
             autoMascot: Boolean(btEls.autoMascotCheck?.checked),
           }),
         });
@@ -9274,6 +9402,7 @@ Fund Next Build | dollar | fund</textarea>
             lang: currentLang,
             density: btEls.densitySelect?.value || 'full',
             tone: btEls.toneSelect?.value || 'auto',
+            illustrativeMix: btEls.illustrativeMixSelect?.value || '',
             autoMascot: Boolean(btEls.autoMascotCheck?.checked),
           }),
         });
@@ -9422,6 +9551,12 @@ Fund Next Build | dollar | fund</textarea>
       if (btEls.toneSelect && ['auto', 'documentary', 'story', 'investigative'].includes(savedTone)) {
         btEls.toneSelect.value = savedTone;
       }
+      const savedMix = localStorage.getItem('td_v2_illustrative_mix');
+      if (btEls.illustrativeMixSelect && ['infographic', 'balanced', 'story_heavy'].includes(savedMix)) {
+        btEls.illustrativeMixSelect.value = savedMix;
+      } else if (btEls.illustrativeMixSelect && btEls.toneSelect?.value === 'story') {
+        btEls.illustrativeMixSelect.value = 'story_heavy';
+      }
       const savedAutoMascot = localStorage.getItem('td_v2_automascot');
       if (btEls.autoMascotCheck && savedAutoMascot !== null) {
         btEls.autoMascotCheck.checked = savedAutoMascot === '1';
@@ -9435,6 +9570,15 @@ Fund Next Build | dollar | fund</textarea>
     btEls.toneSelect?.addEventListener('change', () => {
       try {
         localStorage.setItem('td_v2_tone', btEls.toneSelect.value);
+        if (btEls.toneSelect.value === 'story' && btEls.illustrativeMixSelect && btEls.illustrativeMixSelect.value !== 'infographic') {
+          btEls.illustrativeMixSelect.value = 'story_heavy';
+          localStorage.setItem('td_v2_illustrative_mix', 'story_heavy');
+        }
+      } catch {}
+    });
+    btEls.illustrativeMixSelect?.addEventListener('change', () => {
+      try {
+        localStorage.setItem('td_v2_illustrative_mix', btEls.illustrativeMixSelect.value);
       } catch {}
     });
     btEls.autoMascotCheck?.addEventListener('change', () => {

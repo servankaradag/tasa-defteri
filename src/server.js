@@ -14,6 +14,7 @@ import {
   buildEditGuideMarkdown,
   buildEditGuideSrt,
   normalizeDensity,
+  normalizeIllustrativeMix,
   normalizeTone,
   planBaseTrackWithDirector,
 } from './v2/auto-director.js';
@@ -2475,10 +2476,13 @@ app.post('/api/v2/basetracks/:id/script', async (req, res) => {
     const lang = req.body?.lang === 'tr' ? 'tr' : 'en';
     const density = normalizeDensity(req.body?.density ?? project.density ?? 'full');
     const tone = normalizeTone(req.body?.tone ?? project.tone ?? 'auto');
+    const rawMix = req.body?.illustrativeMix !== undefined ? String(req.body.illustrativeMix || '').trim() : String(project.illustrativeMix || '').trim();
+    const illustrativeMix = rawMix ? normalizeIllustrativeMix(rawMix, tone) : '';
     const autoMascot = req.body?.autoMascot === true;
     project.uiLang = lang;
     project.density = density;
     project.tone = tone;
+    project.illustrativeMix = illustrativeMix;
     project.autoMascot = autoMascot;
     if (req.body?.title && String(req.body.title).trim()) {
       project.title = String(req.body.title).trim();
@@ -2504,11 +2508,13 @@ app.post('/api/v2/basetracks/:id/script', async (req, res) => {
         lang,
         density,
         tone,
+        illustrativeMix,
         autoMascot,
         onLog: (text) => broadcast({ type: 'log', text }),
       });
       project.scenes = directed.scenes;
       project.directorMeta = directed.directorMeta;
+      project.illustrativeMix = directed.directorMeta?.illustrativeMix || illustrativeMix;
     } else {
       project.scenes = aligned.scenes;
       project.directorMeta = null;
@@ -2536,10 +2542,13 @@ app.post('/api/v2/basetracks/:id/auto-direct', async (req, res) => {
     const lang = req.body?.lang === 'tr' ? 'tr' : 'en';
     const density = normalizeDensity(req.body?.density ?? project.density ?? 'full');
     const tone = normalizeTone(req.body?.tone ?? project.tone ?? 'auto');
+    const rawMix = req.body?.illustrativeMix !== undefined ? String(req.body.illustrativeMix || '').trim() : String(project.illustrativeMix || '').trim();
+    const illustrativeMix = rawMix ? normalizeIllustrativeMix(rawMix, tone) : '';
     const autoMascot = req.body?.autoMascot === true;
     project.uiLang = lang;
     project.density = density;
     project.tone = tone;
+    project.illustrativeMix = illustrativeMix;
     project.autoMascot = autoMascot;
 
     const absVoicePath = project.voicePath ? path.resolve(PROJECT_ROOT, project.voicePath) : '';
@@ -2572,12 +2581,14 @@ app.post('/api/v2/basetracks/:id/auto-direct', async (req, res) => {
       lang,
       density,
       tone,
+      illustrativeMix,
       autoMascot,
       onLog: (text) => broadcast({ type: 'log', text }),
     });
 
     project.scenes = directed.scenes;
     project.directorMeta = directed.directorMeta;
+    project.illustrativeMix = directed.directorMeta?.illustrativeMix || illustrativeMix;
     project.updatedAt = new Date().toISOString();
 
     await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
