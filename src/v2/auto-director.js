@@ -1001,6 +1001,8 @@ function countKeywordHits(textLower, words) {
 
 const TR_BARE_FINAL_VERBS = new Set([
   'bitiyor', 'seçmekmiş', 'secmekmis', 'seçtim', 'sectim', 'aitmiş', 'aitmis',
+  'demekmiş', 'demekmis', 'demekti', 'etmekmiş', 'olmakmış', 'vermekmiş', 'kalmakmış',
+  'gitmekmiş', 'gelmekmiş', 'bilmekmiş', 'görmekmiş', 'sanırdım', 'sanıyordum',
   'kaldı', 'kaldi', 'oldu', 'oluyor', 'etti', 'ediyor', 'geçti', 'gecti',
   'yapıyor', 'yapiyor', 'veriyor', 'değil', 'degil', 'vardı', 'vardi', 'yoktu',
   'başladı', 'basladi', 'gitti', 'geldi', 'bitti', 'kaldık', 'kaldik', 'kaldım',
@@ -1008,96 +1010,252 @@ const TR_BARE_FINAL_VERBS = new Set([
   'vermiş', 'gitmiş', 'gelmiş', 'bakıyor', 'duruyor', 'çıkıyor', 'giriyor', 'dönüyor',
   'kalıyor', 'sürüyor', 'oturuyoruz', 'dönüyoruz', 'yürüyoruz', 'büyüyoruz', 'yaşıyoruz',
   'söylüyor', 'istiyor', 'bekliyor', 'yazıyor', 'okuyor', 'kalacağız', 'olacak',
+  'döner', 'geçer', 'biter', 'kalır', 'olur', 'gider', 'gelir', 'büyür', 'başlar',
+  'sürer', 'bakar', 'durur', 'çıkar', 'girer', 'verir', 'eder', 'yapar', 'bilir',
+  'görür', 'bulur', 'tutar', 'yeter', 'yetti', 'aydınlattın', 'büyüdük',
 ]);
 
 const TR_VERB_SUFFIX_RX = /(?:m[ae]km[ıiuü]ş|m[ıiuü]ş|y[oö]rum|y[oö]ruz|y[oö]r|d[ıiuü]m|t[ıiuü]m|d[ıiuü]k|t[ıiuü]k|d[ıiuü]|t[ıiuü]|c[ae]k|m[ae]l[ıi])$/i;
+const TR_VERBAL_NOUN_TAIL_RX = /(?:m[ae]y[ıiuü]|m[ae]k)$/i;
+const TR_EDGE_WEAK_WORDS = new Set([
+  've', 'da', 'de', 'ki', 'bir', 'ile', 'için', 'bu', 'şu', 'o', 'ama', 'fakat', 'ancak',
+  'veya', 'ya', 'hem', 'mi', 'mı', 'mu', 'mü', 'gibi', 'kadar', 'bile', 'yani', 'çünkü',
+  'diye', 'ise', 'olarak', 'birine', 'değil',
+]);
+const TR_BARE_PRONOUNS = new Set(['seni', 'beni', 'onu', 'bizi', 'sizi', 'onları', 'bana', 'sana', 'ona']);
+
+function stripOuterPunct(token) {
+  return String(token || '').replace(/^[.,!?;:…"'“”‘’(\[]+|[.,!?;:…"'“”‘’)\]]+$/g, '');
+}
 
 function isTrBareConjugatedVerb(word) {
-  const clean = String(word || '')
-    .toLocaleLowerCase('tr-TR')
-    .replace(/^[.,!?;:…"'“”‘’(\[]+|[.,!?;:…"'“”‘’)\]]+$/g, '');
+  const clean = stripOuterPunct(word).toLocaleLowerCase('tr-TR');
   if (!clean) return false;
   if (TR_BARE_FINAL_VERBS.has(clean)) return true;
   if (clean.length >= 4 && TR_VERB_SUFFIX_RX.test(clean)) return true;
   return false;
 }
 
-/**
- * Prevents highlighting a single bare sentence-final Turkish conjugated verb / copula
- * (e.g. "bitiyor", "seçmekmiş", "aitmiş", "kaldı", "oldu"). Shifts highlight to the
- * meaningful noun/adverbial phrase immediately preceding the final verb, or returns "".
- */
-export function sanitizeHighlightWord(highlightWord, sentence = '', lang = 'en') {
-  const cleanSentence = normalizeEditorialText(sentence).replace(/["""'']/g, '').trim();
-  let candidate = normalizeEditorialText(highlightWord).replace(/[.,!?;:…]+$/g, '').trim();
-  const isTr = lang === 'tr' || /[çğıöşüÇĞİÖŞÜ]/.test(cleanSentence);
-  if (!isTr) return candidate;
+function isTrEdgeWeakWord(word) {
+  const clean = stripOuterPunct(word).toLocaleLowerCase('tr-TR');
+  return !clean || TR_EDGE_WEAK_WORDS.has(clean);
+}
 
-  const sWords = cleanSentence.split(/\s+/).filter(Boolean);
-  const lastSentenceWord = sWords.length > 0 ? sWords[sWords.length - 1] : '';
-  const lastSentenceKey = lastSentenceWord.toLocaleLowerCase('tr-TR').replace(/[.,!?;:…"'“”‘’)\]]+$/g, '');
+function findExactSentenceSlice(rawSentence, phrase) {
+  const cleanPhrase = normalizeEditorialText(phrase).replace(/^[.,!?;:…"'“”‘’(\[]+|[.,!?;:…"'“”‘’)\]]+$/g, '').trim();
+  if (!cleanPhrase) return '';
+  const hay = normalizeEditorialText(rawSentence);
+  const hayLow = hay.toLocaleLowerCase('tr-TR');
+  const needleLow = cleanPhrase.toLocaleLowerCase('tr-TR');
+  const idx = hayLow.indexOf(needleLow);
+  if (idx >= 0) {
+    return hay.slice(idx, idx + cleanPhrase.length).replace(/^[.,!?;:…"'“”‘’(\[]+|[.,!?;:…"'“”‘’)\]]+$/g, '').trim();
+  }
+  return '';
+}
 
-  const cWords = candidate ? candidate.split(/\s+/).filter(Boolean) : [];
-  const lastCandKey = cWords.length > 0 ? cWords[cWords.length - 1].toLocaleLowerCase('tr-TR').replace(/[.,!?;:…"'“”‘’)\]]+$/g, '') : '';
+function pickCleanPhraseFromTokens(tokens, rawSentence, { maxWords = 3 } = {}) {
+  const cleanTokens = tokens.map((t) => stripOuterPunct(t)).filter(Boolean);
+  if (cleanTokens.length === 0) return '';
 
-  const singleWordIsVerb = cWords.length === 1 && (isTrBareConjugatedVerb(cWords[0]) || (lastCandKey === lastSentenceKey && isTrBareConjugatedVerb(lastSentenceWord)));
-  const multiWordEndsInFinalVerb = cWords.length >= 2 && lastCandKey === lastSentenceKey && isTrBareConjugatedVerb(lastSentenceWord);
+  // Remove trailing conjugated verbs
+  let end = cleanTokens.length;
+  while (end > 0 && isTrBareConjugatedVerb(cleanTokens[end - 1])) {
+    end--;
+  }
+  if (end === 0) return '';
 
-  if (candidate && !singleWordIsVerb && !multiWordEndsInFinalVerb) {
-    return candidate;
+  // Prefer the noun/adverbial phrase immediately before a trailing verbal noun (e.g. "aynı masaya" before "yeniden oturmayı")
+  // or before a trailing bare pronoun when >= 2 solid tokens precede it (e.g. "her gün yeniden" before "seni").
+  let focusEnd = end;
+  if (focusEnd >= 3 && TR_VERBAL_NOUN_TAIL_RX.test(cleanTokens[focusEnd - 1])) {
+    let probe = focusEnd - 1;
+    if (probe >= 2 && /^(yeniden|tekrar|hep|artık|yine)$/i.test(cleanTokens[probe - 1])) {
+      probe--;
+    }
+    if (probe >= 2 && !isTrEdgeWeakWord(cleanTokens[probe - 1])) {
+      focusEnd = probe;
+    }
+  } else if (focusEnd >= 3 && TR_BARE_PRONOUNS.has(cleanTokens[focusEnd - 1].toLocaleLowerCase('tr-TR'))) {
+    const prevNonWeak = cleanTokens.slice(0, focusEnd - 1).filter((t) => !isTrEdgeWeakWord(t));
+    if (prevNonWeak.length >= 2) {
+      focusEnd = focusEnd - 1;
+    }
   }
 
-  // Shift to the 2-3 word meaningful noun/adverbial phrase immediately before the final verb
-  if (sWords.length >= 2) {
-    const endIdx = isTrBareConjugatedVerb(lastSentenceWord) ? sWords.length - 1 : sWords.length;
-    let slice = sWords.slice(Math.max(0, endIdx - 3), endIdx);
-    // Strip leading stopwords/pronouns
-    while (
-      slice.length > 2 &&
-      STOPWORDS.has(slice[0].toLocaleLowerCase('tr-TR').replace(/[^a-z0-9çğıöşü]/g, ''))
-    ) {
-      slice.shift();
-    }
-    if (slice.length > 1 && STOPWORDS.has(slice[0].toLocaleLowerCase('tr-TR').replace(/[^a-z0-9çğıöşü]/g, ''))) {
-      slice.shift();
-    }
-    // Strip any trailing bare verb inside the slice too
-    while (slice.length > 0 && isTrBareConjugatedVerb(slice[slice.length - 1])) {
-      slice.pop();
-    }
-    const shifted = slice.join(' ').replace(/[.,!?;:…]+$/g, '').trim();
-    if (shifted) {
-      const shiftedWords = shifted.split(/\s+/).filter(Boolean);
-      if (!(shiftedWords.length === 1 && (isTrBareConjugatedVerb(shiftedWords[0]) || STOPWORDS.has(shiftedWords[0].toLocaleLowerCase('tr-TR'))))) {
-        return shifted;
-      }
+  let slice = cleanTokens.slice(Math.max(0, focusEnd - maxWords), focusEnd);
+  while (slice.length > 0 && (isTrEdgeWeakWord(slice[0]) || isTrBareConjugatedVerb(slice[0]))) {
+    slice.shift();
+  }
+  while (slice.length > 0 && (isTrEdgeWeakWord(slice[slice.length - 1]) || isTrBareConjugatedVerb(slice[slice.length - 1]))) {
+    slice.pop();
+  }
+  if (slice.length === 0) return '';
+
+  const joined = slice.join(' ');
+  const exact = findExactSentenceSlice(rawSentence, joined);
+  if (exact) return exact;
+
+  // If punctuation split the slice inside rawSentence, fall back to the rightmost contiguous token pair/single inside rawSentence
+  for (let len = Math.min(2, slice.length); len >= 1; len--) {
+    const sub = slice.slice(slice.length - len).join(' ');
+    const subExact = findExactSentenceSlice(rawSentence, sub);
+    if (subExact && !isTrBareConjugatedVerb(subExact) && !isTrEdgeWeakWord(subExact)) {
+      return subExact;
     }
   }
   return '';
 }
 
+/**
+ * Prevents highlighting a single bare sentence-final Turkish conjugated verb / copula
+ * (e.g. "bitiyor", "seçmekmiş", "demekmiş", "aitmiş", "seçtim", "kaldı", "oldu").
+ * When lang === 'tr' and highlightWord is empty or rejected as a bare verb, runs a
+ * 4-tier Turkish focus selector (quoted -> metric -> contrast/değil -> pre-predicate)
+ * so 5+ word cards NEVER lose their highlight underline/highlighter.
+ */
+export function sanitizeHighlightWord(highlightWord, sentence = '', lang = 'en') {
+  const rawSentence = normalizeEditorialText(sentence);
+  const cleanSentenceNoQuotes = rawSentence.replace(/["“”'‘’]/g, '').trim();
+  let candidate = normalizeEditorialText(highlightWord).replace(/^[.,!?;:…"'“”‘’(\[]+|[.,!?;:…"'“”‘’)\]]+$/g, '').trim();
+  const isTr = lang === 'tr' || /[çğıöşüÇĞİÖŞÜ]/.test(rawSentence);
+  if (!isTr) return candidate;
+
+  const sWords = rawSentence.split(/\s+/).filter(Boolean);
+  const lastSentenceWord = sWords.length > 0 ? sWords[sWords.length - 1] : '';
+  const lastSentenceKey = stripOuterPunct(lastSentenceWord).toLocaleLowerCase('tr-TR');
+
+  const cWords = candidate ? candidate.split(/\s+/).filter(Boolean) : [];
+  const lastCandKey = cWords.length > 0 ? stripOuterPunct(cWords[cWords.length - 1]).toLocaleLowerCase('tr-TR') : '';
+
+  const singleWordIsVerb =
+    cWords.length === 1 &&
+    (isTrBareConjugatedVerb(cWords[0]) ||
+      isTrEdgeWeakWord(cWords[0]) ||
+      (lastCandKey === lastSentenceKey && isTrBareConjugatedVerb(lastSentenceWord)));
+  const multiWordEndsInFinalVerb =
+    cWords.length >= 2 &&
+    (isTrBareConjugatedVerb(cWords[cWords.length - 1]) ||
+      (lastCandKey === lastSentenceKey && isTrBareConjugatedVerb(lastSentenceWord)));
+  const exactCand = candidate ? findExactSentenceSlice(rawSentence, candidate) : '';
+
+  if (candidate && exactCand && !singleWordIsVerb && !multiWordEndsInFinalVerb) {
+    return exactCand;
+  }
+
+  // --- 4-TIER TURKISH FOCUS SELECTOR (when candidate is empty or rejected) ---
+
+  // Tier 1: Quoted focus ("...", “...”, '...', ‘...’) — 1 to 3 words inside quotes
+  const quoteMatch = rawSentence.match(/["“'‘]([^"”'’]{2,48})["”'’]/);
+  if (quoteMatch) {
+    const inner = stripOuterPunct(normalizeEditorialText(quoteMatch[1]));
+    const innerWords = inner.split(/\s+/).filter(Boolean);
+    if (
+      inner &&
+      innerWords.length >= 1 &&
+      innerWords.length <= 3 &&
+      !(innerWords.length === 1 && (isTrBareConjugatedVerb(innerWords[0]) || isTrEdgeWeakWord(innerWords[0])))
+    ) {
+      const exactQ = findExactSentenceSlice(rawSentence, inner);
+      if (exactQ) return exactQ;
+    }
+  }
+
+  // Tier 2: Number / metric + meaningful noun phrase (e.g. "5.500 kez", "15 TL", "900 milyon", "yedi yılda")
+  const digitMetricMatch = rawSentence.match(
+    /(?:[$€£₺]\s*)?\d[\d.,]*\s*(?:%|TL|₺|USD|EUR|milyon|milyar|bin|kez|defa|kere|gün|günde|yıl|yılda|ay|ayda|hafta|saat|dakika|saniye|kişi|fincan|ev|adım|katı?)?/iu
+  );
+  if (digitMetricMatch) {
+    const mTxt = stripOuterPunct(normalizeEditorialText(digitMetricMatch[0]));
+    const exactM = findExactSentenceSlice(rawSentence, mTxt);
+    if (exactM && !isTrBareConjugatedVerb(exactM)) return exactM;
+  }
+  const wordMetricMatch = rawSentence.match(
+    /(?:^|[^\p{L}\p{N}])((?:iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|yüz|bin)\s+(?:yılda|yıl|günde|gün|ayda|ay|hafta|saat|kez|defa|kere|fincan|ev|kelime|cümle))(?=$|[^\p{L}\p{N}])/iu
+  );
+  if (wordMetricMatch) {
+    const exactWM = findExactSentenceSlice(rawSentence, wordMetricMatch[1]);
+    if (exactWM) return exactWM;
+  }
+
+  // Tier 3: Contrast / post-comma focus ("değil, ..." / "ama ...")
+  const degilMatch = rawSentence.match(/(?:^|[^\p{L}\p{N}])değil\s*[,;:—–]\s*(.+)$/iu);
+  if (degilMatch && degilMatch[1]) {
+    const contrastTokens = degilMatch[1].split(/\s+/).filter(Boolean);
+    const pickedContrast = pickCleanPhraseFromTokens(contrastTokens, rawSentence, { maxWords: 3 });
+    if (pickedContrast) return pickedContrast;
+  }
+  const amaMatch = rawSentence.match(/(?:^|[^\p{L}\p{N}])ama\s+(.+)$/iu);
+  if (amaMatch && amaMatch[1]) {
+    const amaTokens = amaMatch[1].split(/\s+/).filter(Boolean);
+    const pickedAma = pickCleanPhraseFromTokens(amaTokens, rawSentence, { maxWords: 3 });
+    if (pickedAma) return pickedAma;
+  }
+
+  // Tier 4: Pre-predicate meaningful phrase (2-3 words before final verb, no leading/trailing weak connectors)
+  if (sWords.length >= 2) {
+    // Prefer the final clause if comma-separated and has enough content words
+    const clauses = rawSentence
+      .split(/[,;:—–]/)
+      .map((c) => c.trim())
+      .filter(Boolean);
+    if (clauses.length >= 2) {
+      const lastClausePicked = pickCleanPhraseFromTokens(clauses[clauses.length - 1].split(/\s+/).filter(Boolean), rawSentence, {
+        maxWords: 3,
+      });
+      if (lastClausePicked) return lastClausePicked;
+    }
+
+    const pickedFull = pickCleanPhraseFromTokens(sWords, rawSentence, { maxWords: 3 });
+    if (pickedFull) return pickedFull;
+  }
+
+  // Hard non-empty guarantee for 5+ word Turkish sentences: pick the rightmost meaningful non-verb token(s)
+  if (sWords.length >= 5) {
+    const cleanedAll = cleanSentenceNoQuotes.split(/\s+/).map((w) => stripOuterPunct(w)).filter(Boolean);
+    for (let i = cleanedAll.length - 1; i >= 0; i--) {
+      if (!isTrBareConjugatedVerb(cleanedAll[i]) && !isTrEdgeWeakWord(cleanedAll[i])) {
+        if (i > 0 && !isTrBareConjugatedVerb(cleanedAll[i - 1]) && !isTrEdgeWeakWord(cleanedAll[i - 1])) {
+          const pairExact = findExactSentenceSlice(rawSentence, `${cleanedAll[i - 1]} ${cleanedAll[i]}`);
+          if (pairExact) return pairExact;
+        }
+        const singleExact = findExactSentenceSlice(rawSentence, cleanedAll[i]);
+        if (singleExact) return singleExact;
+      }
+    }
+  }
+
+  return '';
+}
+
 function pickHighlightPhrase(sentence, lang = 'en') {
-  const clean = normalizeEditorialText(sentence).replace(/["""'']/g, '').trim();
+  const raw = normalizeEditorialText(sentence);
+  const isTr = lang === 'tr' || /[çğıöşüÇĞİÖŞÜ]/.test(raw);
+  if (isTr) {
+    // Let the 4-tier Turkish focus selector pick the cleanest quote/metric/contrast/pre-predicate phrase directly
+    return sanitizeHighlightWord('', raw, 'tr');
+  }
+  const clean = raw.replace(/["""'']/g, '').trim();
   const words = clean.split(/\s+/).filter(Boolean);
   if (words.length <= 3) {
-    return sanitizeHighlightWord(clean.replace(/[.,!?;:…]+$/g, ''), clean, lang);
+    return sanitizeHighlightWord(clean.replace(/[.,!?;:…]+$/g, ''), raw, lang);
   }
   const numIdx = words.findIndex((w) => /\d|[$€£%₺]/.test(w));
   if (numIdx >= 0) {
     const start = Math.max(0, numIdx - 1);
     const numSpan = words.slice(start, Math.min(words.length, start + 3)).join(' ').replace(/[.,!?;:…]+$/g, '');
-    return sanitizeHighlightWord(numSpan, clean, lang);
+    return sanitizeHighlightWord(numSpan, raw, lang);
   }
-  // Pick a clean 2-3 word meaningful tail without dangling stopwords (and never bare TR final verb!)
   const tail = words.slice(-3);
   while (tail.length > 1 && STOPWORDS.has(tail[0].toLocaleLowerCase('tr-TR').replace(/[^a-z0-9çğıöşü]/g, ''))) {
     tail.shift();
   }
-  return sanitizeHighlightWord(tail.join(' ').replace(/[.,!?;:…]+$/g, ''), clean, lang);
+  return sanitizeHighlightWord(tail.join(' ').replace(/[.,!?;:…]+$/g, ''), raw, lang);
 }
 
 // ============================================================================
-// 12 PARAMETRIC CUSTOM SCENES — SEMANTIC MATCHER & PROP EXTRACTOR (V3.6)
+// 12 PARAMETRIC CUSTOM SCENES — SEMANTIC MATCHER & PROP EXTRACTOR (V3.6.1)
+// Concrete physical objects (concreteRx) strongly outrank abstract mood words!
 // ============================================================================
 
 const CUSTOM_SCENE_RULES = [
@@ -1105,92 +1263,121 @@ const CUSTOM_SCENE_RULES = [
   {
     id: 'cutout_two_cups_table',
     category: 'story',
-    rx: /\b(masa|masaya|masada|sofra|çay|kahve|fincan|otur|karşılıklı|birlikte otur|table|coffee|tea|cup|cups|mug|breakfast|sit together|across from)\b/i,
-    weight: 94,
+    concreteRx: /(?:^|[^\p{L}\p{N}])(masa|masaya|masada|masanın|masayı|sofra|sofrada|sofraya|çay|çayı|kahve|kahveyi|fincan|table|coffee|tea|cup|cups|mug)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(otur|oturmayı|oturup|oturuyoruz|karşılıklı|breakfast|sit together|across from)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 90,
+    concreteWeight: 118,
     sketch: 'cups_steam',
   },
   {
-    id: 'cutout_distance_bridge',
+    id: 'cutout_calendar_wind',
     category: 'story',
-    rx: /\b(mesafe|uzak|ekran|telefon|mesaj|şehir|kilometre|özlem|bekle|sesini|distance|apart|miles|screen|call|phone|text|bridge|miss you|far away|cities)\b/i,
-    weight: 93,
-    sketch: 'bridge_thread',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(\d[\d.,]*\s*(?:gün|günde|yıl|yılda|ay|ayda|hafta|kez|days?|years?|months?)|takvim|takvimler|calendar)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(zaman|vakit|geçiyor|bitiyor|göz kırp|yaşlan|passing|blink|decades|years ago)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 89,
+    concreteWeight: 117,
+    sketch: 'hourglass',
   },
   {
     id: 'cutout_home_window',
     category: 'story',
-    rx: /\b(ev|eve|evim|evde|pencere|gece|yuva|dönmek|dönüyoruz|kapı|ışık|sıcak|home|house|window|night|return|roof|warm light|come home)\b/i,
-    weight: 94,
+    concreteRx: /(?:^|[^\p{L}\p{N}])(ev|eve|evim|evde|evin|evimiz|yuva|yuvamız|pencere|penceresi|home|house|window|roof)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(gece|dönmek|dönüyoruz|kapı|ışık|sıcak|night|return|warm light|come home)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 89,
+    concreteWeight: 116,
     sketch: 'house_warm',
   },
   {
     id: 'cutout_shared_umbrella',
     category: 'story',
-    rx: /\b(yağmur|fırtına|zor gün|zorluk|kırılınca|yorulunca|şemsiye|omuz|sığın|ağır|karanlık|rain|storm|umbrella|shelter|rough|tough|tired|broken|hard days)\b/i,
-    weight: 93,
+    concreteRx: /(?:^|[^\p{L}\p{N}])(şemsiye|şemsiyeyi|yağmur|yağmurda|fırtına|fırtınada|umbrella|rain|storm)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(zor gün|zorluk|kırılınca|yorulunca|omuz|sığın|ağır|karanlık|shelter|rough|tough|tired|broken|hard days)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 86,
+    concreteWeight: 116,
     sketch: 'umbrella_rain',
-  },
-  {
-    id: 'cutout_calendar_wind',
-    category: 'story',
-    rx: /\b(\d[\d.,]*\s*(?:gün|yıl|ay|hafta|days?|years?|months?)|takvim|zaman|geçiyor|bitiyor|göz kırp|yaşlan|calendar|passing|blink|decades|years ago)\b/i,
-    weight: 95,
-    sketch: 'hourglass',
   },
   {
     id: 'cutout_lantern_roots',
     category: 'story',
-    rx: /\b(kök|kök sal|yol|yürümek|fener|umut|ait|aitmiş|nefes|büyümek|gelecek|başlangıç|root|roots|lantern|path|belong|breathe|journey|future|grow|light the way)\b/i,
-    weight: 92,
+    concreteRx: /(?:^|[^\p{L}\p{N}])(fener|fenerle|feneri|kök|kökler|kök sal|lantern|root|roots)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(yol|yollar|yollardan|yürümek|umut|ait|aitmiş|nefes|büyümek|gelecek|başlangıç|path|belong|breathe|journey|future|grow|light the way)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 87,
+    concreteWeight: 115,
     sketch: 'roots_sprout',
+  },
+  {
+    id: 'cutout_distance_bridge',
+    category: 'story',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(köprü|mesafe|mesafeler|kilometre|şehir|şehirler|ekran|telefon|bridge|distance|miles|cities|screen|phone)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(uzak|mesaj|özlem|bekle|sesini|apart|call|text|miss you|far away)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 88,
+    concreteWeight: 115,
+    sketch: 'bridge_thread',
   },
   {
     id: 'cutout_heart_orbit',
     category: 'story',
-    rx: /\b(sevgi|sevmek|aşk|kalp|kalbin|kalbinin|seçmek|seçtim|seninle|birlikte|yörünge|sonsuz|love|heart|choose|chosen|together|orbit|soul|forever)\b/i,
-    weight: 92,
+    concreteRx: /(?:^|[^\p{L}\p{N}])(yörünge|yörüngede|kalp|kalbin|kalbinin|kalbim|orbit|heart)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(sevgi|sevmek|aşk|seçmek|seçmekmiş|seçtim|seninle|birlikte|sonsuz|love|choose|chosen|together|soul|forever)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 85,
+    concreteWeight: 114,
     sketch: 'orbit',
   },
   // Documentary & Metaphor (5)
   {
     id: 'sms_phishing_hook',
     category: 'documentary',
-    rx: /\b(sms|kargo|oltalama|dolandırıcı|dolandırıcılık|sahte link|tıkla|phishing|scam|fraud|text message|fake link|hook|bait|click the link)\b/i,
-    weight: 96,
+    concreteRx: /(?:^|[^\p{L}\p{N}])(sms|kargo|oltalama|dolandırıcı|dolandırıcılık|sahte link|phishing|scam|fraud|fake link|bait)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(tıkla|text message|hook|click the link)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 92,
+    concreteWeight: 118,
     sketch: 'magnifier',
   },
   {
     id: 'leaking_pipe_money',
     category: 'documentary',
-    rx: /\b(para sız|sızıntı|boşa giden|zarar|kayıp|maliyet|komisyon|vergi|bütçe eriyor|harcama|fatura|leak|leaking|drain|bleed|wasted money|hidden fee|cost|loss|budget|expense)\b/i,
-    weight: 95,
+    concreteRx: /(?:^|[^\p{L}\p{N}])(boru|para sız|sızıntı|sızdırıyor|komisyon|vergi|fatura|kesinti|kesintileri|leak|leaking|drain|bleed|hidden fee)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(boşa giden|zarar|kayıp|maliyet|bütçe|harcama|wasted money|cost|loss|budget|expense)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 90,
+    concreteWeight: 116,
     sketch: 'coins_flow',
   },
   {
     id: 'iceberg_hidden_layers',
     category: 'documentary',
-    rx: /\b(buzdağı|yüzey|altında|gizli|perde arkası|görünmeyen|aslında|gerçek maliyet|iceberg|surface|beneath|underneath|hidden|unseen|below the surface|tip of)\b/i,
-    weight: 94,
+    concreteRx: /(?:^|[^\p{L}\p{N}])(buzdağı|buzdağının|suyun altında|iceberg|waterline|below the surface|tip of)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(yüzey|altında|gizli|perde arkası|görünmeyen|aslında|gerçek maliyet|surface|beneath|underneath|hidden|unseen)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 89,
+    concreteWeight: 116,
     sketch: 'ripple',
   },
   {
     id: 'magnifying_glass_scan',
     category: 'documentary',
-    rx: /\b(incele|kanıt|belge|ayrıntı|büyüteç|denetim|sözleşme|madde|küçük yazı|araştır|investigate|inspect|evidence|fine print|clause|audit|scan|examine|proof|forensic)\b/i,
-    weight: 94,
+    concreteRx: /(?:^|[^\p{L}\p{N}])(büyüteç|büyüteçle|madde|maddeleri|sözleşme|küçük yazı|fine print|clause|audit|forensic)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(incele|incelediğimizde|kanıt|belge|ayrıntı|denetim|araştır|investigate|inspect|evidence|scan|examine|proof)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 89,
+    concreteWeight: 115,
     sketch: 'magnifier',
   },
   {
     id: 'domino_chain_trigger',
     category: 'documentary',
-    rx: /\b(domino|zincirleme|tetikle|çöküş|kriz|etki|peş peşe|devrildi|cascade|chain reaction|trigger|collapse|dominoes|ripple effect|snowball|crash)\b/i,
-    weight: 95,
+    concreteRx: /(?:^|[^\p{L}\p{N}])(domino|zincirleme|tedarik zinciri|dominoes|chain reaction|cascade|snowball)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(tetikle|çöküş|kriz|etki|peş peşe|devrildi|trigger|collapse|ripple effect|crash)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 90,
+    concreteWeight: 116,
     sketch: 'journey',
   },
 ];
 
 export function pickMicroSketchForSentence(text, { tone = 'documentary', fallbackIndex = 0 } = {}) {
   const s = normalizeEditorialText(text);
+  for (const rule of CUSTOM_SCENE_RULES) {
+    if (rule.concreteRx?.test(s) && ALLOWED_MICRO_SKETCHES.has(rule.sketch)) {
+      return rule.sketch;
+    }
+  }
   for (const rule of CUSTOM_SCENE_RULES) {
     if (rule.rx.test(s) && ALLOWED_MICRO_SKETCHES.has(rule.sketch)) {
       return rule.sketch;
@@ -1258,13 +1445,22 @@ export function pickCustomSceneForText(
   for (const rule of CUSTOM_SCENE_RULES) {
     // Keep personal stories strictly on paper-cutout scenes unless documentary topic explicitly triggers
     if (tone === 'story' && rule.category !== 'story') continue;
-    const hit = rule.rx.test(clean);
-    let score = hit ? rule.weight : rule.category === preferredCategory ? 54 : 38;
+    const concreteHit = Boolean(rule.concreteRx && rule.concreteRx.test(clean));
+    const abstractHit = Boolean(rule.rx && rule.rx.test(clean));
+    const hit = concreteHit || abstractHit;
+    let score = concreteHit
+      ? rule.concreteWeight || 116
+      : abstractHit
+        ? rule.weight || 88
+        : rule.category === preferredCategory
+          ? 54
+          : 38;
+    if (concreteHit && abstractHit) score += 4;
     if (rule.category === preferredCategory) score += 8;
     if (rule.id === lastSceneId) score -= 999;
     if (shortVideo && usedIds.has(rule.id)) score -= 500;
     else if (usedIds.has(rule.id)) score -= 24;
-    scored.push({ rule, score, hit });
+    scored.push({ rule, score, hit, concreteHit });
   }
 
   scored.sort((a, b) => b.score - a.score);
@@ -3021,6 +3217,8 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
     const rawSrc = truncateAtWordBoundary(props.sourceLabel ?? (isStoryTone ? '' : fb.sourceLabel), 28, { maxWords: 3 });
     props.sourceLabel = isStoryTone && isCorporateLabel(rawSrc) ? '' : rawSrc;
     props.highlightQuote = formatLocaleNumberInText(capitalizeSentenceStart(truncateAtWordBoundary(props.highlightQuote || fb.highlightQuote, 130, { maxWords: 18 })), lang);
+    const rawCzHl = truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.highlightQuote, lang), 38, { maxWords: 4 });
+    props.highlightWord = formatLocaleNumberInText(sanitizeHighlightWord(rawCzHl, props.highlightQuote, lang), lang);
     const rawNote = props.calloutNote ? sanitizeContextualDate(props.calloutNote, cleanExcerpt, fullScript) : '';
     props.calloutNote =
       rawNote &&
