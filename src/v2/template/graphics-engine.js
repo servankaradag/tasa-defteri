@@ -16,6 +16,8 @@ import {
   boilSeed,
   ambientMicroDrift,
 } from './motion-physics.js';
+import { drawHatchWipe, drawAmbientGlow, drawMicroLife } from './illustrative-fx.js';
+import { getCustomScene, listCustomScenes, registerCustomScene } from './custom-scenes/registry.js';
 
 const WIDTH = 1920;
 const HEIGHT = 1080;
@@ -51,6 +53,8 @@ function fontSpec(role, sizePx, weight = null, style = '') {
 
 window.__V2_FONTS__ = FONTS;
 window.__V2_ICON_NAMES__ = ICON_NAMES;
+window.__V2_CUSTOM_SCENES__ = listCustomScenes();
+window.registerCustomScene = registerCustomScene;
 window.__V2_GSAP_ACTIVE__ = isGsapActive();
 let _activeSceneSeed = 42;
 
@@ -8681,11 +8685,41 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
     drawLoopCycle(p, effectiveMs, durationMs);
   } else if (template === 'before_after_wipe') {
     drawBeforeAfterWipe(p, effectiveMs, durationMs);
+  } else if (template === 'custom_scene') {
+    drawCustomScene(p, effectiveMs, durationMs);
   } else if (template === 'broll_placeholder') {
     drawBrollPlaceholder(p, effectiveMs, durationMs);
   }
 
   ctx.restore();
+
+  // Optional Hatch Wipe overlay for custom_scene (in / out / both, alpha-safe in ProRes transparent mode)
+  if (template === 'custom_scene') {
+    const wipeMode = String(p.hatchWipe || 'none').trim().toLowerCase();
+    const wipeWindow = Math.min(0.55, durSec * 0.32);
+    if ((wipeMode === 'in' || wipeMode === 'both') && tSec < wipeWindow) {
+      drawHatchWipe(ctx, rc, clamp01(tSec / Math.max(0.05, wipeWindow)), {
+        direction: 'in',
+        width: WIDTH,
+        height: HEIGHT,
+        theme: getThemePalette(p),
+        transparent: isTransparent,
+        accentColor: p.accentColor || '',
+        seed: _activeSceneSeed + 901,
+      });
+    }
+    if ((wipeMode === 'out' || wipeMode === 'both') && tSec > durSec - wipeWindow) {
+      drawHatchWipe(ctx, rc, clamp01((tSec - (durSec - wipeWindow)) / Math.max(0.05, wipeWindow)), {
+        direction: 'out',
+        width: WIDTH,
+        height: HEIGHT,
+        theme: getThemePalette(p),
+        transparent: isTransparent,
+        accentColor: p.accentColor || '',
+        seed: _activeSceneSeed + 941,
+      });
+    }
+  }
 
   // Optional MVP 2D Sheep Mascot Overlay (anchored cleanly in screen-space corner, alpha-safe)
   drawMascotOverlay(p, currentMs, durationMs);
@@ -8700,6 +8734,94 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
     drawFilmGrain(currentMs, grainOpacity, isTransparent);
   }
 };
+
+/**
+ * Template 29: custom_scene (Isolated Plug-in Gate for Hand-Drawn Illustrative Scenes — V3.5)
+ * Props: { sceneId, caption, hatchWipe: 'none'|'in'|'out'|'both', accentColor, theme, lang }
+ * Never crashes the render worker on missing/failing sceneId — renders a clean editorial fallback card.
+ */
+function drawCustomSceneFallback(props, th, reasonText = '') {
+  const cardW = 1120;
+  const cardH = 380;
+  const cardX = (WIDTH - cardW) / 2;
+  const cardY = (HEIGHT - cardH) / 2;
+  const caption = cleanDisplayText(props.caption || '');
+  const isTr = isTurkishProps(props);
+
+  ctx.save();
+  applyCardShadow(th);
+  drawRoundedRect(cardX, cardY, cardW, cardH, 24);
+  ctx.fillStyle = th.cardFill;
+  ctx.fill();
+  clearShadow();
+  if (rc) {
+    rc.rectangle(cardX + 4, cardY + 4, cardW - 8, cardH - 8, {
+      stroke: th.accent,
+      strokeWidth: 2.6,
+      roughness: 1.25,
+      seed: _activeSceneSeed + 404,
+    });
+  }
+  ctx.fillStyle = th.accent;
+  ctx.font = fontSpec('mono', 20, 600);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(isTr ? 'ÖZEL İLLÜSTRASYON SAHNESİ' : 'CUSTOM ILLUSTRATION SCENE', WIDTH / 2, cardY + 96);
+
+  const mainTxt = caption || (isTr ? 'Sahne önizlemesi hazır değil' : 'Scene preset unavailable');
+  const fs = fitFontSize(mainTxt, cardW - 140, 48, 28, 700, 'display');
+  ctx.font = fontSpec('display', fs, 700);
+  ctx.fillStyle = th.text;
+  ctx.fillText(mainTxt, WIDTH / 2, cardY + 196);
+
+  if (reasonText) {
+    ctx.font = fontSpec('mono', 18, 500);
+    ctx.fillStyle = th.muted;
+    ctx.fillText(cleanDisplayText(reasonText).slice(0, 72), WIDTH / 2, cardY + 292);
+  }
+  ctx.restore();
+}
+
+function drawCustomScene(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
+  const tSec = Math.max(0, currentMs / 1000);
+  const durSec = Math.max(0.4, durationMs / 1000);
+  const sceneId = String(props.sceneId || 'sms_phishing_hook').trim();
+  const sceneDef = getCustomScene(sceneId);
+
+  if (!sceneDef) {
+    drawCustomSceneFallback(props, th, `Preset not found: ${sceneId}`);
+    return;
+  }
+
+  const fx = { drawHatchWipe, drawAmbientGlow, drawMicroLife };
+  const helpers = {
+    FONTS,
+    fontSpec,
+    fitFontSize,
+    drawOnDrawable,
+    boilSeed,
+    clamp01,
+    lerp,
+    enterBlock,
+    popEmphasis,
+    drawStroke,
+    cleanDisplayText,
+    seed: _activeSceneSeed,
+    isTr: isTurkishProps(props),
+    WIDTH,
+    HEIGHT,
+  };
+
+  try {
+    ctx.save();
+    sceneDef.draw(ctx, rc, fx, props, tSec, durSec, th, helpers);
+    ctx.restore();
+  } catch (err) {
+    ctx.restore();
+    drawCustomSceneFallback(props, th, err?.message || `Render error in ${sceneId}`);
+  }
+}
 
 window.__v33Helpers = {
   cleanDisplayText,

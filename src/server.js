@@ -24,6 +24,7 @@ import {
   smartSplitSentences,
 } from './v2/audio-aligner.js';
 import { getRenderConcurrency } from './v2/graphics-renderer.js';
+import { listCustomScenes } from './v2/template/custom-scenes/registry.js';
 import {
   executePublishJob,
   getAllSocialStatuses,
@@ -1949,6 +1950,7 @@ app.post('/api/v2/clips/render', async (req, res) => {
       'layer_peel',
       'loop_cycle',
       'before_after_wipe',
+      'custom_scene',
     ]);
     if (!allowedTemplates.has(template)) {
       return res.status(400).json({ ok: false, error: `Desteklenmeyen sablon: ${template}` });
@@ -2050,7 +2052,12 @@ const ALLOWED_BASETRACK_TEMPLATES = new Set([
   'layer_peel',
   'loop_cycle',
   'before_after_wipe',
+  'custom_scene',
 ]);
+
+app.get('/api/v2/custom-scenes', (_req, res) => {
+  res.json({ ok: true, scenes: listCustomScenes() });
+});
 
 async function writeBaseTrackEditGuides(project, lang = null) {
   if (!project || !project.id) return null;

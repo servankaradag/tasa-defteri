@@ -122,7 +122,7 @@ function hashSegment(seg, width, height, fps) {
     .createHash('sha256')
     .update(
       JSON.stringify({
-        engineRev: 'v3.4-signature-typography',
+        engineRev: 'v3.5-illustrative-custom-scenes',
         template: seg.template,
         props: seg.props,
         transparent: isTransparentSegment(seg),
@@ -626,6 +626,13 @@ function buildTemplateSfxCues(template, props = {}, durationSec = 4.5) {
     const durSec = Math.max(0.5, durMs / 1000);
     cues.push({ file: 'whoosh_clean.mp3', atSec: Number((durSec * 0.40).toFixed(2)), volumeDb: -6 });
     cues.push({ file: 'pop_hit.mp3', atSec: Number((durSec * 0.62).toFixed(2)), volumeDb: -7 });
+  } else if (template === 'custom_scene') {
+    const durSec = Math.max(0.5, durMs / 1000);
+    const wipe = String(props.hatchWipe || 'none').toLowerCase();
+    if (wipe === 'in' || wipe === 'both') {
+      cues.push({ file: 'whoosh_clean.mp3', atSec: 0.06, volumeDb: -9 });
+    }
+    cues.push({ file: 'pop_hit.mp3', atSec: Number(Math.min(0.85, durSec * 0.25).toFixed(2)), volumeDb: -8 });
   }
 
   return cues.filter((c) => c.atSec < durationSec - 0.15);

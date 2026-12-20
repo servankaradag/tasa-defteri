@@ -2956,6 +2956,10 @@
               <span class="cf-tpl-icon">✨</span>
               <span>Önce / Sonra</span>
             </button>
+            <button class="cf-tpl-btn" type="button" data-template="custom_scene">
+              <span class="cf-tpl-icon">🎨</span>
+              <span>Özel İllüstrasyon</span>
+            </button>
           </div>
 
           <!-- Dinamik Şablon Form Alanları -->
@@ -3725,6 +3729,13 @@
       ['Personal & Story', 'Hikâye & Duygusal'],
       ['Investigation & Debunk', 'Araştırma & İddia Testi'],
       ['Auto-Mascot', 'Otomatik Maskot'],
+      ['Custom Scene', 'Özel İllüstrasyon'],
+      ['Scene Preset', 'İllüstrasyon Sahnesi'],
+      ['Hatch Wipe', 'Tarama Geçişi'],
+      ['Wipe In', 'Giriş'],
+      ['Wipe Out', 'Çıkış'],
+      ['In + Out', 'Giriş + Çıkış'],
+      ['Short Caption', 'Kısa Altyazı'],
       ['Sync: Whisper', 'Senkron: Whisper'],
       ['Sync: Estimated', 'Senkron: Tahmini'],
       ['Drag & drop your voiceover here', 'Ses kaydını buraya sürükleyip bırak'],
@@ -4588,9 +4599,45 @@
         layer_peel: L('Layer Peel', 'Katman Soyma'),
         loop_cycle: L('Loop Cycle', 'Döngü Çarkı'),
         before_after_wipe: L('Before / After', 'Önce / Sonra'),
+        custom_scene: L('Custom Scene', 'Özel İllüstrasyon'),
       };
       return labels[tpl] || tpl;
     }
+
+    let CUSTOM_SCENE_PRESETS = [
+      { id: 'sms_phishing_hook', label: 'SMS Phishing Hook', labelTr: 'SMS Oltası', category: 'investigative', defaultCaption: 'One tiny fee. One hidden hook.', defaultCaptionTr: 'Küçük bir ücret. Görünmeyen bir kanca.' },
+      { id: 'cutout_lantern_roots', label: 'Lantern & Roots (Cutout)', labelTr: 'Fener ve Kökler (Kesme Kâğıt)', category: 'story', defaultCaption: 'Wherever the light steadies, roots begin to grow.', defaultCaptionTr: 'Işık nerede durulursa, kökler orada büyür.' },
+    ];
+
+    function buildCustomSceneOptionsHtml(selectedId = 'sms_phishing_hook') {
+      const safeId = CUSTOM_SCENE_PRESETS.some((s) => s.id === selectedId) ? selectedId : (CUSTOM_SCENE_PRESETS[0]?.id || 'sms_phishing_hook');
+      return CUSTOM_SCENE_PRESETS.map((s) => {
+        const lbl = currentLang === 'tr' ? (s.labelTr || s.label) : s.label;
+        return `<option value="${escapeHtml(s.id)}" ${s.id === safeId ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
+      }).join('');
+    }
+
+    function buildHatchWipeOptionsHtml(selectedWipe = 'none') {
+      const w = ['none', 'in', 'out', 'both'].includes(selectedWipe) ? selectedWipe : 'none';
+      return `
+        <option value="none" ${w === 'none' ? 'selected' : ''}>${L('None', 'Yok')}</option>
+        <option value="in" ${w === 'in' ? 'selected' : ''}>${L('Wipe In', 'Giriş')}</option>
+        <option value="out" ${w === 'out' ? 'selected' : ''}>${L('Wipe Out', 'Çıkış')}</option>
+        <option value="both" ${w === 'both' ? 'selected' : ''}>${L('In + Out', 'Giriş + Çıkış')}</option>
+      `;
+    }
+
+    fetch('/api/v2/custom-scenes')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data && data.ok && Array.isArray(data.scenes) && data.scenes.length > 0) {
+          CUSTOM_SCENE_PRESETS = data.scenes;
+          if (typeof cfActiveTemplate !== 'undefined' && cfActiveTemplate === 'custom_scene' && typeof renderDynamicForm === 'function') {
+            renderDynamicForm('custom_scene');
+          }
+        }
+      })
+      .catch(() => {});
 
     const LOCAL_LUCIDE_ICONS = [
       'code', 'terminal', 'cpu', 'bot', 'database', 'globe', 'bug', 'wrench', 'layers', 'zap',
@@ -5985,6 +6032,32 @@ Fund Next Build | dollar | fund</textarea>
         `;
         return;
       }
+
+      if (template === 'custom_scene') {
+        const firstPreset = CUSTOM_SCENE_PRESETS[0] || { id: 'sms_phishing_hook', defaultCaption: '', defaultCaptionTr: '' };
+        const defCap = currentLang === 'tr' ? (firstPreset.defaultCaptionTr || firstPreset.defaultCaption || '') : (firstPreset.defaultCaption || '');
+        cfEls.cfDynamicForm.innerHTML = `
+          <div class="cf-form-grid-3">
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCsSceneId">${L('Scene Preset', 'İllüstrasyon Sahnesi')}</label>
+              <select id="cfCsSceneId">${buildCustomSceneOptionsHtml(firstPreset.id)}</select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCsHatchWipe">${L('Hatch Wipe', 'Tarama Geçişi')}</label>
+              <select id="cfCsHatchWipe">${buildHatchWipeOptionsHtml('in')}</select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfCsTheme">${L('Editorial Theme', 'Editoryal Tema')}</label>
+              <select id="cfCsTheme">${buildThemeOptionsHtml('dark_slate')}</select>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="cfCsCaption">${L('Short Caption', 'Kısa Altyazı')} (Newsreader · ${L('Optional', 'Opsiyonel')})</label>
+            <input id="cfCsCaption" type="text" value="${escapeHtml(defCap)}" placeholder="${L('Optional single-line Newsreader caption...', 'Opsiyonel tek satır Newsreader altyazı...')}" />
+          </div>
+        `;
+        return;
+      }
     }
 
     function buildRoughProp(val) {
@@ -6537,6 +6610,17 @@ Fund Next Build | dollar | fund</textarea>
           },
           wipeAt: document.getElementById('cfBaWipeAt')?.value.trim() || '',
           theme: document.getElementById('cfBaTheme')?.value || 'dark_slate',
+        };
+      }
+
+      if (cfActiveTemplate === 'custom_scene') {
+        return {
+          ...sharedArt,
+          sceneId: document.getElementById('cfCsSceneId')?.value || 'sms_phishing_hook',
+          hatchWipe: document.getElementById('cfCsHatchWipe')?.value || 'none',
+          caption: document.getElementById('cfCsCaption')?.value.trim() || '',
+          theme: document.getElementById('cfCsTheme')?.value || 'dark_slate',
+          lang: currentLang,
         };
       }
 
@@ -7214,6 +7298,7 @@ Fund Next Build | dollar | fund</textarea>
         { id: 'layer_peel', label: L('🧅 Layer Peel (layer_peel)', '🧅 Katman Soyma (layer_peel)') },
         { id: 'loop_cycle', label: L('🔄 Loop Cycle (loop_cycle)', '🔄 Döngü Çarkı (loop_cycle)') },
         { id: 'before_after_wipe', label: L('✨ Before / After (before_after_wipe)', '✨ Önce / Sonra (before_after_wipe)') },
+        { id: 'custom_scene', label: L('🎨 Custom Scene (custom_scene)', '🎨 Özel İllüstrasyon (custom_scene)') },
       ];
     }
 
@@ -7681,6 +7766,17 @@ Fund Next Build | dollar | fund</textarea>
           before: { label: 'BEFORE', detail: 'Slow manual workflow', icon: 'clock', points: ['Manual steps', 'Audio drift'] },
           after: { label: 'AFTER', detail: 'Automated parallel engine', icon: 'rocket', points: ['Word-locked beats', 'Zero drift'] },
           wipeAt: '',
+          theme: 'dark_slate',
+          cameraMove: 'zoom_in',
+          layout: 'centered',
+        };
+      }
+      if (template === 'custom_scene') {
+        const firstPreset = CUSTOM_SCENE_PRESETS[0] || { id: 'sms_phishing_hook' };
+        return {
+          sceneId: firstPreset.id,
+          hatchWipe: 'in',
+          caption: excerpt ? excerpt.slice(0, 72) : '',
           theme: 'dark_slate',
           cameraMove: 'zoom_in',
           layout: 'centered',
@@ -8691,6 +8787,28 @@ Fund Next Build | dollar | fund</textarea>
               <div><label>${L('After Label', 'Sonra')}</label><input type="text" data-bt-ba="after" data-bt-bak="label" value="${escapeHtml(a.label || '')}" /></div>
               <div><label>${L('After Detail', 'Sonra Detay')}</label><input type="text" data-bt-ba="after" data-bt-bak="detail" value="${escapeHtml(a.detail || '')}" /></div>
               <div><label>${L('After Points (,)', 'Sonra Maddeler (,)')}</label><input type="text" data-bt-ba="after" data-bt-bak="points" value="${escapeHtml(Array.isArray(a.points) ? a.points.join(', ') : '')}" /></div>
+            </div>
+            ${renderBtSharedArtBarHtml(p)}
+          </div>
+        `;
+      }
+
+      if (tpl === 'custom_scene') {
+        return `
+          <div class="bt-scene-props" data-props-idx="${idx}">
+            <div class="bt-mini-grid-3">
+              <div>
+                <label>${L('Scene Preset', 'İllüstrasyon Sahnesi')}</label>
+                <select data-bt-field="sceneId">${buildCustomSceneOptionsHtml(p.sceneId || 'sms_phishing_hook')}</select>
+              </div>
+              <div>
+                <label>${L('Hatch Wipe', 'Tarama Geçişi')}</label>
+                <select data-bt-field="hatchWipe">${buildHatchWipeOptionsHtml(p.hatchWipe || 'none')}</select>
+              </div>
+              <div>
+                <label>${L('Short Caption', 'Kısa Altyazı')}</label>
+                <input type="text" data-bt-field="caption" value="${escapeHtml(p.caption || '')}" placeholder="${L('Optional caption...', 'Opsiyonel altyazı...')}" />
+              </div>
             </div>
             ${renderBtSharedArtBarHtml(p)}
           </div>
