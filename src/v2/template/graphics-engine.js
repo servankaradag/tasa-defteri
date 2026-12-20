@@ -1358,8 +1358,13 @@ function isTurkishProps(props = {}) {
 }
 
 const TR_BADGE_MAP = {
+  TOTAL: 'TOPLAM',
+  SOURCE: 'KAYNAK',
+  'KEY POINT': 'ANA NOKTA',
   'KEY TAKEAWAY': 'ÖZET NOT',
   'KEY EXCERPT': 'ÖNE ÇIKAN',
+  'KEY METRICS': 'TEMEL VERİLER',
+  'KEY INSIGHT': 'ANA FİKİR',
   'DECISION POINT': 'KARAR ANI',
   CHOSEN: 'SEÇİLEN',
   RISKY: 'RİSKLİ',
@@ -1373,11 +1378,29 @@ const TR_BADGE_MAP = {
   MISSING: 'EKSİK',
   BEFORE: 'ÖNCE',
   AFTER: 'SONRA',
+  'BEFORE / AFTER': 'ÖNCE / SONRA',
   'BEFORE · BASELINE': 'ÖNCE · BAŞLANGIÇ',
   'AFTER · TRANSFORMATION': 'SONRA · DÖNÜŞÜM',
   'THE CORE': 'ASIL GERÇEK',
   'CLAIM AUTOPSY': 'İDDİA OTOPSİSİ',
   'BENEATH THE SURFACE': 'YÜZEYİN ALTINDA',
+  'EDITORIAL NOTE': 'NOT',
+  'DATA COMPARISON': 'VERİ KIYASI',
+  TIMELINE: 'ZAMAN ÇİZELGESİ',
+  WORKFLOW: 'AKIŞ',
+  TREND: 'EĞİLİM',
+  'RISK LEVEL': 'RİSK SEVİYESİ',
+  FOCUS: 'ODAK',
+  GOAL: 'HEDEF',
+  ALERT: 'UYARI',
+  NOTE: 'NOT',
+  OUTRO: 'SONUÇ',
+  COUNT: 'SAYI',
+  METRIC: 'VERİ',
+  AMOUNT: 'TUTAR',
+  RATE: 'ORAN',
+  TARGET: 'HEDEF',
+  CURRENT: 'MEVCUT',
 };
 
 function localizeLabel(text, props = {}) {
@@ -1457,51 +1480,61 @@ function drawEditorialLine(ctx2d, line, x, y, align = null) {
   return totalWidth;
 }
 
+const TR_WORD_CHAR_RX = /[a-zA-ZçğıöşüÇĞİÖŞÜ0-9]/;
+
+function toTrLowerCharAligned(str) {
+  let out = '';
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === 'İ') out += 'i';
+    else if (ch === 'I') out += 'ı';
+    else out += ch.toLocaleLowerCase('tr-TR')[0] || ch.toLowerCase();
+  }
+  return out;
+}
+
 /**
- * Locates highlightPhrase inside a display line by stripping punctuation ONLY for comparison,
- * returning exact { startPos, endPos, xOffset, width } covering ONLY the word core (excluding trailing punctuation).
+ * Finds an EXACT CONTIGUOUS phrase inside `text` enforcing Turkish letter/digit word boundaries
+ * on both ends so "bir" NEVER matches inside "birine".
  */
-function findHighlightSpanInLine(ctx2d, line, highlightPhrase) {
-  const cleanLine = cleanDisplayText(line);
+function findExactWordBoundedRange(text, highlightPhrase) {
+  const cleanLine = cleanDisplayText(text);
   const cleanTarget = cleanDisplayText(highlightPhrase).replace(/^[.,!?;:…"'“‘(\[]+|[.,!?;:…"'”’)\]]+$/g, '');
   if (!cleanLine || !cleanTarget) return null;
 
-  const lineLower = cleanLine.toLocaleLowerCase('tr-TR');
-  const targetLower = cleanTarget.toLocaleLowerCase('tr-TR');
-  let startPos = lineLower.indexOf(targetLower);
-  let matchLen = targetLower.length;
+  const hay = toTrLowerCharAligned(cleanLine);
+  const needle = toTrLowerCharAligned(cleanTarget);
+  if (!needle) return null;
 
-  // Fallback: punctuation-stripped token match (e.g. target="seçtim" matches "seçtim.")
-  if (startPos < 0) {
-    const stripPunct = (s) => s.replace(/[.,!?;:…"'“”‘’()\[\]]+/g, '');
-    const strippedTarget = stripPunct(targetLower).trim();
-    if (!strippedTarget) return null;
-    const wordRx = /\S+/g;
-    let m;
-    while ((m = wordRx.exec(cleanLine)) !== null) {
-      const rawTok = m[0];
-      const core = rawTok.replace(/^[.,!?;:…"'“‘(\[]+|[.,!?;:…"'”’)\]]+$/g, '');
-      if (core.toLocaleLowerCase('tr-TR') === strippedTarget) {
-        const leadPad = rawTok.indexOf(core);
-        startPos = m.index + Math.max(0, leadPad);
-        matchLen = core.length;
-        break;
+  let searchFrom = 0;
+  while (searchFrom <= hay.length - needle.length) {
+    const pos = hay.indexOf(needle, searchFrom);
+    if (pos < 0) break;
+    const end = pos + needle.length;
+    const prevOk = pos === 0 || !TR_WORD_CHAR_RX.test(cleanLine[pos - 1]);
+    const nextOk = end >= cleanLine.length || !TR_WORD_CHAR_RX.test(cleanLine[end]);
+    if (prevOk && nextOk) {
+      let startPos = pos;
+      let endPos = end;
+      while (endPos > startPos && /[.,!?;:…"'”’)\]]/.test(cleanLine[endPos - 1])) endPos--;
+      while (startPos < endPos && /["'“‘(\[]/.test(cleanLine[startPos])) startPos++;
+      if (endPos > startPos) {
+        return { startPos, endPos, cleanLine };
       }
     }
+    searchFrom = pos + 1;
   }
+  return null;
+}
 
-  if (startPos < 0 || matchLen <= 0) return null;
-
-  // Trim any trailing punctuation from the matched span so highlight ends cleanly before "," / "." / ":"
-  let endPos = startPos + matchLen;
-  while (endPos > startPos && /[.,!?;:…"'”’)\]]/.test(cleanLine[endPos - 1])) {
-    endPos--;
-  }
-  while (startPos < endPos && /["'“‘(\[]/.test(cleanLine[startPos])) {
-    startPos++;
-  }
-  if (endPos <= startPos) return null;
-
+/**
+ * Locates highlightPhrase inside a single display line with STRICT Turkish word boundaries
+ * (NEVER matches "bir" inside "birine"), returning { startPos, endPos, xOffset, width }.
+ */
+function findHighlightSpanInLine(ctx2d, line, highlightPhrase) {
+  const match = findExactWordBoundedRange(line, highlightPhrase);
+  if (!match) return null;
+  const { startPos, endPos, cleanLine } = match;
   const xStart = measureEditorialSubstringX(ctx2d, cleanLine, startPos);
   const xEnd = measureEditorialSubstringX(ctx2d, cleanLine, endPos);
   return {
@@ -1510,6 +1543,51 @@ function findHighlightSpanInLine(ctx2d, line, highlightPhrase) {
     xOffset: xStart,
     width: Math.max(12, xEnd - xStart),
   };
+}
+
+/**
+ * Projects a single exact contiguous word-bounded highlight match across wrapped lines
+ * so multi-line phrases highlight ONLY their real contiguous character range without
+ * ever hunting for disconnected sub-words inside unrelated tokens.
+ */
+function findContiguousHighlightSpans(ctx2d, lines, highlightPhrase) {
+  if (!Array.isArray(lines) || lines.length === 0 || !highlightPhrase) return [];
+  const cleanedLines = lines.map((l) => cleanDisplayText(l));
+  const offsets = [];
+  let cursor = 0;
+  for (let i = 0; i < cleanedLines.length; i++) {
+    const start = cursor;
+    const end = start + cleanedLines[i].length;
+    offsets.push({ lineIdx: i, start, end, text: cleanedLines[i] });
+    cursor = end + 1; // single space separator
+  }
+  const fullText = cleanedLines.join(' ');
+  const match = findExactWordBoundedRange(fullText, highlightPhrase);
+  if (!match) return [];
+
+  const spans = [];
+  for (const seg of offsets) {
+    const overlapStart = Math.max(seg.start, match.startPos);
+    const overlapEnd = Math.min(seg.end, match.endPos);
+    if (overlapEnd <= overlapStart) continue;
+    let localStart = overlapStart - seg.start;
+    let localEnd = overlapEnd - seg.start;
+    while (localStart < localEnd && /\s/.test(seg.text[localStart])) localStart++;
+    while (localEnd > localStart && /[\s.,!?;:…"'”’)\]]/.test(seg.text[localEnd - 1])) localEnd--;
+    while (localStart < localEnd && /["'“‘(\[]/.test(seg.text[localStart])) localStart++;
+    if (localEnd <= localStart) continue;
+    const xStart = measureEditorialSubstringX(ctx2d, seg.text, localStart);
+    const xEnd = measureEditorialSubstringX(ctx2d, seg.text, localEnd);
+    spans.push({
+      lineIdx: seg.lineIdx,
+      startPos: localStart,
+      endPos: localEnd,
+      sliceText: seg.text.slice(localStart, localEnd),
+      xOffset: xStart,
+      width: Math.max(12, xEnd - xStart),
+    });
+  }
+  return spans;
 }
 
 /**
@@ -1791,263 +1869,310 @@ function drawCardFooter(ctx2d, roughCanvas, opts = {}) {
       : MICRO_SKETCH_KINDS[_activeSceneSeed % MICRO_SKETCH_KINDS.length];
     const drawP = drawStroke(tSec, 0.24, 0.65);
 
+    // V3.6.2: Generous editorial scale — inside wide headline_card paper (2.4x–2.7x => ~140–160px tall),
+    // and ~1.35x on quote_card / kinetic_beat / callout_zoom footers without overflowing bottom safe margin.
+    const sketchScale = insideCard
+      ? Math.max(1.5, Math.min(2.7, (availH * 0.62) / 58))
+      : Math.max(1.18, Math.min(1.42, (availH * 0.54) / 56));
+    const sw = (w = 2.4) => Math.max(1.15, (w * (insideCard ? 1.12 : 1.05)) / Math.pow(sketchScale, 0.72));
+
+    ctx2d.save();
+    ctx2d.scale(sketchScale, sketchScale);
+
     if (sketchKind === 'ripple') {
       for (let r = 0; r < 3; r++) {
         const phase = (tSec * 0.42 + r / 3) % 1;
-        const rad = 14 + phase * 48;
+        const rad = 14 + phase * 44;
         ctx2d.save();
-        ctx2d.globalAlpha = intro.alpha * (1 - phase) * 0.72;
+        ctx2d.globalAlpha = intro.alpha * (1 - phase) * 0.78;
         ctx2d.strokeStyle = r === 0 ? inkAccent : inkMuted;
-        ctx2d.lineWidth = 2.2;
+        ctx2d.lineWidth = sw(2.3);
         ctx2d.beginPath();
-        ctx2d.ellipse(0, 0, rad * 1.65, rad * 0.78, 0, 0, Math.PI * 2);
+        ctx2d.ellipse(0, 0, rad * 1.55, rad * 0.72, 0, 0, Math.PI * 2);
         ctx2d.stroke();
         ctx2d.restore();
       }
       ctx2d.fillStyle = inkAccent;
       ctx2d.beginPath();
-      ctx2d.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx2d.arc(0, 0, 4.5, 0, Math.PI * 2);
       ctx2d.fill();
     } else if (sketchKind === 'journey') {
-      const span = Math.min(260, availW * 0.34);
+      const span = Math.min(130, (availW * 0.34) / sketchScale);
       if (roughCanvas && drawP > 0.01) {
         const arc = roughCanvas.generator.curve(
           [
-            [-span, 14],
-            [-span * 0.35, -22],
-            [span * 0.35, 18],
-            [span, -12],
+            [-span, 12],
+            [-span * 0.35, -20],
+            [span * 0.35, 16],
+            [span, -10],
           ],
-          { stroke: inkAccent, strokeWidth: 2.6, roughness: 1.15, seed: _activeSceneSeed + 3201 }
+          { stroke: inkAccent, strokeWidth: sw(2.6), roughness: 1.05, seed: _activeSceneSeed + 3201 }
         );
-        drawOnDrawable(ctx2d, roughCanvas, arc, drawP, { stroke: inkAccent, strokeWidth: 2.6 });
+        drawOnDrawable(ctx2d, roughCanvas, arc, drawP, { stroke: inkAccent, strokeWidth: sw(2.6) });
       }
       ctx2d.fillStyle = inkMuted;
       ctx2d.beginPath();
-      ctx2d.arc(-span, 14, 5.5, 0, Math.PI * 2);
+      ctx2d.arc(-span, 12, 4.5, 0, Math.PI * 2);
       ctx2d.fill();
       if (drawP > 0.85) {
         ctx2d.fillStyle = inkAccent;
         ctx2d.beginPath();
-        ctx2d.arc(span, -12, 6.5, 0, Math.PI * 2);
+        ctx2d.arc(span, -10, 5.2, 0, Math.PI * 2);
         ctx2d.fill();
       }
     } else if (sketchKind === 'orbit') {
       ctx2d.strokeStyle = inkMuted;
-      ctx2d.lineWidth = 1.6;
+      ctx2d.lineWidth = sw(2.0);
       ctx2d.beginPath();
-      ctx2d.ellipse(0, 0, 118, 28, -0.08, 0, Math.PI * 2);
+      ctx2d.ellipse(0, 0, 88, 22, -0.08, 0, Math.PI * 2);
       ctx2d.stroke();
       for (let d = 0; d < 3; d++) {
         const ang = tSec * 1.15 + (d * Math.PI * 2) / 3;
-        const dx = Math.cos(ang) * 118;
-        const dy = Math.sin(ang) * 28;
+        const dx = Math.cos(ang) * 88;
+        const dy = Math.sin(ang) * 22;
         ctx2d.fillStyle = d === 0 ? inkAccent : inkMuted;
         ctx2d.beginPath();
-        ctx2d.arc(dx, dy, d === 0 ? 6 : 4, 0, Math.PI * 2);
+        ctx2d.arc(dx, dy, d === 0 ? 5.2 : 3.6, 0, Math.PI * 2);
         ctx2d.fill();
       }
     } else if (sketchKind === 'cups_steam') {
-      // Two minimal hand-drawn cups side-by-side with gentle rising steam wisps
-      for (const offset of [-38, 38]) {
+      for (const offset of [-34, 34]) {
         ctx2d.strokeStyle = inkMuted;
-        ctx2d.lineWidth = 2.2;
+        ctx2d.lineWidth = sw(2.4);
         ctx2d.beginPath();
-        ctx2d.roundRect(offset - 15, -6, 30, 26, [2, 2, 8, 8]);
+        ctx2d.roundRect(offset - 14, -4, 28, 24, [2, 2, 8, 8]);
         ctx2d.stroke();
         ctx2d.beginPath();
-        ctx2d.arc(offset + (offset < 0 ? -15 : 15), 7, 7, offset < 0 ? Math.PI * 0.5 : -Math.PI * 0.5, offset < 0 ? Math.PI * 1.5 : Math.PI * 0.5);
+        ctx2d.arc(offset + (offset < 0 ? -14 : 14), 8, 6.5, offset < 0 ? Math.PI * 0.5 : -Math.PI * 0.5, offset < 0 ? Math.PI * 1.5 : Math.PI * 0.5);
         ctx2d.stroke();
         for (let s = 0; s < 2; s++) {
           const ph = (tSec * 0.55 + s * 0.5 + (offset > 0 ? 0.25 : 0)) % 1;
-          const sy = -10 - ph * 26;
-          const sway = Math.sin(tSec * 3.2 + s * 2 + offset) * 4;
+          const sy = -8 - ph * 22;
+          const sway = Math.sin(tSec * 3.2 + s * 2 + offset) * 3.5;
           ctx2d.save();
-          ctx2d.globalAlpha = intro.alpha * Math.sin(ph * Math.PI) * 0.8;
+          ctx2d.globalAlpha = intro.alpha * Math.sin(ph * Math.PI) * 0.85;
           ctx2d.strokeStyle = inkAccent;
-          ctx2d.lineWidth = 1.8;
+          ctx2d.lineWidth = sw(2.0);
           ctx2d.beginPath();
-          ctx2d.moveTo(offset - 5 + s * 10, sy + 12);
-          ctx2d.quadraticCurveTo(offset - 5 + s * 10 + sway, sy + 6, offset - 5 + s * 10 - sway, sy);
+          ctx2d.moveTo(offset - 4 + s * 8, sy + 10);
+          ctx2d.quadraticCurveTo(offset - 4 + s * 8 + sway, sy + 5, offset - 4 + s * 8 - sway, sy);
           ctx2d.stroke();
           ctx2d.restore();
         }
       }
     } else if (sketchKind === 'bridge_thread') {
-      // Two points connected by a gently swaying catenary crimson/amber thread
-      const span = Math.min(240, availW * 0.30);
-      const sag = 22 + Math.sin(tSec * 2.0) * 5;
+      const span = Math.min(124, (availW * 0.30) / sketchScale);
+      const sag = 18 + Math.sin(tSec * 2.0) * 4;
       if (roughCanvas && drawP > 0.01) {
         const thread = roughCanvas.generator.curve(
-          [[-span, -8], [-span * 0.4, sag], [span * 0.4, sag], [span, -8]],
-          { stroke: '#D93829', strokeWidth: 2.4, roughness: 1.0, seed: _activeSceneSeed + 3311 }
+          [[-span, -6], [-span * 0.4, sag], [span * 0.4, sag], [span, -6]],
+          { stroke: '#D93829', strokeWidth: sw(2.5), roughness: 1.0, seed: _activeSceneSeed + 3311 }
         );
-        drawOnDrawable(ctx2d, roughCanvas, thread, drawP, { stroke: '#D93829', strokeWidth: 2.4 });
+        drawOnDrawable(ctx2d, roughCanvas, thread, drawP, { stroke: '#D93829', strokeWidth: sw(2.5) });
       }
       ctx2d.fillStyle = inkMuted;
       ctx2d.beginPath();
-      ctx2d.arc(-span, -8, 5, 0, Math.PI * 2);
-      ctx2d.arc(span, -8, 5, 0, Math.PI * 2);
+      ctx2d.arc(-span, -6, 4.5, 0, Math.PI * 2);
+      ctx2d.arc(span, -6, 4.5, 0, Math.PI * 2);
       ctx2d.fill();
     } else if (sketchKind === 'umbrella_rain') {
-      // Small minimal umbrella canopy + 4 gentle slanted raindrops
       ctx2d.strokeStyle = inkAccent;
-      ctx2d.lineWidth = 2.4;
+      ctx2d.lineWidth = sw(2.5);
       ctx2d.beginPath();
-      ctx2d.arc(0, 6, 32, Math.PI, 0);
+      ctx2d.arc(0, 4, 28, Math.PI, 0);
       ctx2d.closePath();
       ctx2d.stroke();
       ctx2d.strokeStyle = inkMuted;
+      ctx2d.lineWidth = sw(2.3);
       ctx2d.beginPath();
-      ctx2d.moveTo(0, 6);
-      ctx2d.lineTo(0, 26);
-      ctx2d.arc(5, 26, 5, Math.PI, 0, true);
+      ctx2d.moveTo(0, 4);
+      ctx2d.lineTo(0, 24);
+      ctx2d.arc(4.5, 24, 4.5, Math.PI, 0, true);
       ctx2d.stroke();
       for (let r = 0; r < 4; r++) {
         const ph = (tSec * 1.1 + r * 0.25) % 1;
-        const rx = -54 + r * 36;
-        const ry = -28 + ph * 44;
+        const rx = -46 + r * 31;
+        const ry = -26 + ph * 40;
         ctx2d.save();
-        ctx2d.globalAlpha = intro.alpha * Math.sin(ph * Math.PI) * 0.65;
+        ctx2d.globalAlpha = intro.alpha * Math.sin(ph * Math.PI) * 0.7;
         ctx2d.strokeStyle = inkMuted;
-        ctx2d.lineWidth = 1.8;
+        ctx2d.lineWidth = sw(1.9);
         ctx2d.beginPath();
         ctx2d.moveTo(rx, ry);
-        ctx2d.lineTo(rx - 5, ry + 10);
+        ctx2d.lineTo(rx - 4, ry + 9);
         ctx2d.stroke();
         ctx2d.restore();
       }
     } else if (sketchKind === 'house_warm') {
-      // Minimal hand-drawn cottage outline with a softly pulsing warm window
       ctx2d.strokeStyle = inkMuted;
-      ctx2d.lineWidth = 2.2;
+      ctx2d.lineWidth = sw(2.4);
       ctx2d.beginPath();
-      ctx2d.moveTo(-28, 2);
-      ctx2d.lineTo(0, -24);
-      ctx2d.lineTo(28, 2);
-      ctx2d.moveTo(-22, 2);
-      ctx2d.lineTo(-22, 26);
-      ctx2d.lineTo(22, 26);
-      ctx2d.lineTo(22, 2);
+      ctx2d.moveTo(-26, 2);
+      ctx2d.lineTo(0, -22);
+      ctx2d.lineTo(26, 2);
+      ctx2d.moveTo(-20, 2);
+      ctx2d.lineTo(-20, 24);
+      ctx2d.lineTo(20, 24);
+      ctx2d.lineTo(20, 2);
       ctx2d.stroke();
       const pulse = 0.72 + 0.28 * Math.sin(tSec * 2.6);
       ctx2d.save();
       ctx2d.globalAlpha = intro.alpha * pulse;
       ctx2d.fillStyle = inkAccent;
-      ctx2d.fillRect(-7, 6, 14, 14);
+      ctx2d.fillRect(-6.5, 6, 13, 13);
       ctx2d.restore();
     } else if (sketchKind === 'roots_sprout') {
-      // Tiny sprout growing upward & delicate branching roots below baseline
       ctx2d.strokeStyle = inkMuted;
-      ctx2d.lineWidth = 1.8;
+      ctx2d.lineWidth = sw(2.0);
       ctx2d.beginPath();
-      ctx2d.moveTo(-90, 0);
-      ctx2d.lineTo(90, 0);
+      ctx2d.moveTo(-76, 0);
+      ctx2d.lineTo(76, 0);
       ctx2d.stroke();
       ctx2d.strokeStyle = inkAccent;
-      ctx2d.lineWidth = 2.4;
+      ctx2d.lineWidth = sw(2.5);
       ctx2d.beginPath();
       ctx2d.moveTo(0, 0);
-      ctx2d.lineTo(0, -24 * drawP);
-      ctx2d.moveTo(0, -14 * drawP);
-      ctx2d.quadraticCurveTo(14 * drawP, -26 * drawP, 18 * drawP, -18 * drawP);
-      ctx2d.moveTo(0, -12 * drawP);
-      ctx2d.quadraticCurveTo(-14 * drawP, -22 * drawP, -16 * drawP, -14 * drawP);
+      ctx2d.lineTo(0, -22 * drawP);
+      ctx2d.moveTo(0, -13 * drawP);
+      ctx2d.quadraticCurveTo(13 * drawP, -24 * drawP, 17 * drawP, -16 * drawP);
+      ctx2d.moveTo(0, -11 * drawP);
+      ctx2d.quadraticCurveTo(-13 * drawP, -20 * drawP, -15 * drawP, -13 * drawP);
       ctx2d.stroke();
       ctx2d.strokeStyle = inkMuted;
-      ctx2d.lineWidth = 2.0;
+      ctx2d.lineWidth = sw(2.2);
       ctx2d.beginPath();
       ctx2d.moveTo(0, 0);
-      ctx2d.quadraticCurveTo(-16 * drawP, 14 * drawP, -34 * drawP, 26 * drawP);
+      ctx2d.quadraticCurveTo(-15 * drawP, 13 * drawP, -32 * drawP, 24 * drawP);
       ctx2d.moveTo(0, 0);
-      ctx2d.quadraticCurveTo(16 * drawP, 14 * drawP, 34 * drawP, 26 * drawP);
+      ctx2d.quadraticCurveTo(15 * drawP, 13 * drawP, 32 * drawP, 24 * drawP);
       ctx2d.moveTo(0, 0);
-      ctx2d.lineTo(2 * drawP, 28 * drawP);
+      ctx2d.lineTo(2 * drawP, 26 * drawP);
       ctx2d.stroke();
     } else if (sketchKind === 'magnifier') {
-      // Small scanning magnifier gliding smoothly left-to-right over a fine hairline
-      const gx = Math.sin(tSec * 1.6) * 76;
+      const gx = Math.sin(tSec * 1.6) * 58;
       ctx2d.strokeStyle = inkMuted;
-      ctx2d.lineWidth = 1.6;
+      ctx2d.lineWidth = sw(2.0);
       ctx2d.beginPath();
-      ctx2d.moveTo(-110, 10);
-      ctx2d.lineTo(110, 10);
+      ctx2d.moveTo(-88, 10);
+      ctx2d.lineTo(88, 10);
       ctx2d.stroke();
       ctx2d.strokeStyle = inkAccent;
-      ctx2d.lineWidth = 2.4;
+      ctx2d.lineWidth = sw(2.5);
       ctx2d.beginPath();
-      ctx2d.arc(gx, -4, 15, 0, Math.PI * 2);
-      ctx2d.moveTo(gx + 11, 7);
-      ctx2d.lineTo(gx + 22, 18);
+      ctx2d.arc(gx, -4, 14, 0, Math.PI * 2);
+      ctx2d.moveTo(gx + 10, 6);
+      ctx2d.lineTo(gx + 20, 16);
       ctx2d.stroke();
     } else if (sketchKind === 'coins_flow') {
-      // Minimal flowing token dots drifting smoothly left-to-right
       for (let c = 0; c < 6; c++) {
         const ph = (tSec * 0.42 + c / 6) % 1;
-        const cxDot = lerp(-125, 125, ph);
-        const cyDot = Math.sin(ph * Math.PI * 2) * 8;
+        const cxDot = lerp(-92, 92, ph);
+        const cyDot = Math.sin(ph * Math.PI * 2) * 7;
         ctx2d.save();
-        ctx2d.globalAlpha = intro.alpha * Math.sin(ph * Math.PI) * 0.85;
+        ctx2d.globalAlpha = intro.alpha * Math.sin(ph * Math.PI) * 0.88;
         ctx2d.strokeStyle = c % 2 === 0 ? inkAccent : inkMuted;
-        ctx2d.lineWidth = 2.2;
+        ctx2d.lineWidth = sw(2.4);
         ctx2d.beginPath();
-        ctx2d.arc(cxDot, cyDot, 8, 0, Math.PI * 2);
+        ctx2d.arc(cxDot, cyDot, 7, 0, Math.PI * 2);
         ctx2d.stroke();
         ctx2d.restore();
       }
     } else if (sketchKind === 'hourglass') {
-      // Delicate hand-drawn hourglass with flowing center sand grain
-      ctx2d.strokeStyle = inkMuted;
-      ctx2d.lineWidth = 2.2;
+      // Rich editorial hourglass with wooden caps, curved glass bulbs, depleting upper sand,
+      // fine falling sand grains, and accumulating lower mound (~145px tall inside headline_card)
+      const sandP = clamp01((tSec / Math.max(2.6, durSec)) * 0.82 + 0.12);
+      const topH = 29;
+      const halfW = 21;
+
+      ctx2d.strokeStyle = insideCard ? 'rgba(20, 21, 24, 0.65)' : inkMuted;
+      ctx2d.lineWidth = sw(2.6);
+      ctx2d.lineCap = 'round';
       ctx2d.beginPath();
-      ctx2d.moveTo(-18, -24);
-      ctx2d.lineTo(18, -24);
-      ctx2d.lineTo(-18, 24);
-      ctx2d.lineTo(18, 24);
-      ctx2d.closePath();
+      ctx2d.moveTo(-halfW - 4, -topH);
+      ctx2d.lineTo(halfW + 4, -topH);
+      ctx2d.moveTo(-halfW - 4, topH);
+      ctx2d.lineTo(halfW + 4, topH);
       ctx2d.stroke();
-      const sandP = (tSec * 0.35) % 1;
+
+      ctx2d.strokeStyle = insideCard ? 'rgba(20, 21, 24, 0.56)' : inkMuted;
+      ctx2d.lineWidth = sw(2.4);
+      ctx2d.beginPath();
+      ctx2d.moveTo(-halfW, -topH);
+      ctx2d.bezierCurveTo(-halfW, -10, -3.5, -5, -2.5, 0);
+      ctx2d.bezierCurveTo(-3.5, 5, -halfW, 10, -halfW, topH);
+      ctx2d.moveTo(halfW, -topH);
+      ctx2d.bezierCurveTo(halfW, -10, 3.5, -5, 2.5, 0);
+      ctx2d.bezierCurveTo(3.5, 5, halfW, 10, halfW, topH);
+      ctx2d.stroke();
+
+      const upperFrac = Math.max(0.14, 1 - sandP * 0.78);
+      const upperY = -2 - upperFrac * 21;
+      const upperW = Math.max(3, halfW * 0.84 * upperFrac);
+      ctx2d.save();
       ctx2d.fillStyle = inkAccent;
+      ctx2d.globalAlpha = intro.alpha * 0.88;
       ctx2d.beginPath();
-      ctx2d.arc(0, lerp(-4, 18, sandP), 2.5, 0, Math.PI * 2);
-      ctx2d.fill();
-      ctx2d.beginPath();
-      ctx2d.moveTo(-12, 22);
-      ctx2d.lineTo(12, 22);
-      ctx2d.lineTo(0, 22 - 12 * sandP);
+      ctx2d.moveTo(-upperW, upperY);
+      ctx2d.lineTo(upperW, upperY);
+      ctx2d.lineTo(0, -1.5);
       ctx2d.closePath();
       ctx2d.fill();
+
+      const lowerH = 5 + sandP * 19;
+      const lowerW = Math.min(halfW - 2.5, 7 + sandP * 12);
+      ctx2d.beginPath();
+      ctx2d.moveTo(-lowerW, topH - 2);
+      ctx2d.quadraticCurveTo(0, topH - 2 - lowerH * 1.15, lowerW, topH - 2);
+      ctx2d.closePath();
+      ctx2d.fill();
+
+      ctx2d.strokeStyle = inkAccent;
+      ctx2d.lineWidth = sw(1.5);
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, 0);
+      ctx2d.lineTo(0, topH - 3 - lowerH * 0.65);
+      ctx2d.stroke();
+      for (let g = 0; g < 4; g++) {
+        const gPh = (tSec * 1.6 + g * 0.25) % 1;
+        const gy = lerp(1, topH - 4 - lowerH * 0.55, gPh);
+        const gx = Math.sin(g * 3.1 + tSec * 6) * 1.1;
+        ctx2d.beginPath();
+        ctx2d.arc(gx, gy, 1.45, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+      ctx2d.restore();
     } else {
-      const rad = 34;
+      const rad = 28;
       if (roughCanvas) {
         const dial = roughCanvas.generator.circle(0, 0, rad * 2, {
           stroke: inkMuted,
-          strokeWidth: 2,
+          strokeWidth: sw(2.2),
           roughness: 1.0,
           seed: _activeSceneSeed + 3251,
         });
-        drawOnDrawable(ctx2d, roughCanvas, dial, drawP, { stroke: inkMuted, strokeWidth: 2 });
+        drawOnDrawable(ctx2d, roughCanvas, dial, drawP, { stroke: inkMuted, strokeWidth: sw(2.2) });
       }
       const ang1 = -Math.PI / 2 + tSec * 0.55;
       const ang2 = -Math.PI / 2 + tSec * 0.12;
       ctx2d.strokeStyle = inkAccent;
-      ctx2d.lineWidth = 2.6;
+      ctx2d.lineWidth = sw(2.5);
       ctx2d.lineCap = 'round';
       ctx2d.beginPath();
       ctx2d.moveTo(0, 0);
       ctx2d.lineTo(Math.cos(ang1) * (rad * 0.68), Math.sin(ang1) * (rad * 0.68));
       ctx2d.stroke();
       ctx2d.strokeStyle = inkMuted;
-      ctx2d.lineWidth = 2.2;
+      ctx2d.lineWidth = sw(2.1);
       ctx2d.beginPath();
       ctx2d.moveTo(0, 0);
       ctx2d.lineTo(Math.cos(ang2) * (rad * 0.45), Math.sin(ang2) * (rad * 0.45));
       ctx2d.stroke();
       ctx2d.fillStyle = inkAccent;
       ctx2d.beginPath();
-      ctx2d.arc(0, 0, 3.5, 0, Math.PI * 2);
+      ctx2d.arc(0, 0, 3.2, 0, Math.PI * 2);
       ctx2d.fill();
     }
+    ctx2d.restore();
   } else if (mode === 'beat_dots') {
     const dotCount = 5;
     const gap = 28;
@@ -2236,8 +2361,9 @@ function drawRollingCounter(props, currentMs, durationMs) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Top minimal badge with spring pop
-  const topBadge = smartUpper(cleanDisplayText(props.topBadge || props.yearBadge || props.eyebrow || ''));
+  // Top minimal badge with spring pop (localized for TR/EN: TOTAL -> TOPLAM)
+  const rawTopBadge = cleanDisplayText(props.topBadge || props.yearBadge || props.eyebrow || '');
+  const topBadge = smartUpper(localizeLabel(rawTopBadge, props));
   const numBaseY = hasBottomElement ? 470 : topBadge ? 520 : 500;
   const pillBaseY = hasBottomElement ? 265 : 315;
   const barBaseY = numBaseY + 128;
@@ -3182,66 +3308,28 @@ function drawHeadlineCard(props, currentMs, durationMs) {
     const explicitLineIdx =
       Number.isInteger(props.highlightLine) ? props.highlightLine : null;
 
-    // Pass 1: Draw yellow highlighter UNDER the black ink (clean coreWord bounds, zero trailing punct overlap)
+    // Pass 1: Draw yellow highlighter UNDER the black ink (exact contiguous word-bounded spans across lines!)
     const hlSpans = [];
-    const hlWords = hlTargetLower ? hlTargetLower.split(/\s+/).filter(Boolean) : [];
-    let matchedExact = false;
-
-    lines.forEach((line, idx) => {
-      const ly = cursorY + idx * lineHeight;
-      let spanX = -1;
-      let spanW = 0;
-
-      if (hlTargetLower) {
-        const span = findHighlightSpanInLine(ctx, line, highlightTarget);
-        if (span) {
-          spanX = cardX + 64 + span.xOffset;
-          spanW = span.width;
-          matchedExact = true;
-        }
-      }
-      if (spanX < 0 && explicitLineIdx === idx) {
-        spanX = cardX + 64;
-        spanW = measureEditorialLine(ctx, line);
-      } else if (spanX < 0 && !hlTargetLower && explicitLineIdx === null && idx === lines.length - 1) {
-        spanX = cardX + 64;
-        spanW = measureEditorialLine(ctx, line);
-      }
-
-      if (spanX >= 0 && spanW > 0) {
+    if (hlTargetLower) {
+      const contiguous = findContiguousHighlightSpans(ctx, lines, highlightTarget);
+      for (const sp of contiguous) {
+        const ly = cursorY + sp.lineIdx * lineHeight;
         hlSpans.push({
-          hx: spanX,
+          hx: cardX + 64 + sp.xOffset,
           hy: ly + fontSize * 0.14,
-          sw: spanW,
+          sw: sp.width,
           hh: fontSize * 0.94,
           ulY: ly + fontSize * 1.06,
         });
       }
-    });
-
-    // If highlightText wrapped across 2 lines, match its constituent words across lines cleanly
-    if (hlTargetLower && !matchedExact && hlWords.length >= 2) {
-      lines.forEach((line, idx) => {
-        const ly = cursorY + idx * lineHeight;
-        let bestLeft = Infinity;
-        let bestRight = -1;
-        for (const w of hlWords) {
-          if (w.length < 2) continue;
-          const sp = findHighlightSpanInLine(ctx, line, w);
-          if (sp) {
-            if (sp.xOffset < bestLeft) bestLeft = sp.xOffset;
-            if (sp.xOffset + sp.width > bestRight) bestRight = sp.xOffset + sp.width;
-          }
-        }
-        if (bestRight > bestLeft) {
-          hlSpans.push({
-            hx: cardX + 64 + bestLeft,
-            hy: ly + fontSize * 0.14,
-            sw: bestRight - bestLeft,
-            hh: fontSize * 0.94,
-            ulY: ly + fontSize * 1.06,
-          });
-        }
+    } else if (explicitLineIdx !== null && lines[explicitLineIdx]) {
+      const ly = cursorY + explicitLineIdx * lineHeight;
+      hlSpans.push({
+        hx: cardX + 64,
+        hy: ly + fontSize * 0.14,
+        sw: measureEditorialLine(ctx, lines[explicitLineIdx]),
+        hh: fontSize * 0.94,
+        ulY: ly + fontSize * 1.06,
       });
     }
 
@@ -4737,18 +4825,45 @@ function drawCalloutZoom(props, currentMs, durationMs) {
   const blockH = lines.length * qLineH;
   const startTextY = stripY + (props.contextTop ? 142 : sourceLbl ? 114 : 96) + Math.max(0, (220 - blockH) / 2);
 
+  // V3.6.2: Highlight ONLY a focused 2-4 word phrase (<= 45% of quote), NEVER paint the entire quote yellow!
+  let calloutFocus = formatNumbersInText(cleanDisplayText(props.highlightWord || ''), _activeLang);
+  const maxFocusChars = Math.max(8, Math.floor(quote.length * 0.45));
+  if (!calloutFocus || calloutFocus.length > maxFocusChars || calloutFocus.split(/\s+/).length > 4) {
+    const qWords = quote.split(/\s+/).filter(Boolean);
+    if (qWords.length >= 4) {
+      const pickEnd = Math.max(2, qWords.length - 1);
+      let cand = qWords.slice(Math.max(0, pickEnd - 3), pickEnd).join(' ').replace(/[.,!?;:…"'”’)\]]+$/g, '').trim();
+      while (cand.length > maxFocusChars && cand.split(/\s+/).length > 1) {
+        cand = cand.split(/\s+/).slice(1).join(' ');
+      }
+      calloutFocus = cand;
+    } else {
+      calloutFocus = '';
+    }
+  }
+
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  lines.forEach((line, li) => {
-    const ly = startTextY + li * qLineH;
-    const lw = measureEditorialLine(ctx, line);
-    const lineHlP = clamp01(hlProgress * lines.length - li);
+  const calloutSpans = calloutFocus ? findContiguousHighlightSpans(ctx, lines, calloutFocus) : [];
+  const totalHlChars = calloutSpans.reduce((s, sp) => s + (sp.sliceText || '').length, 0);
+  if (typeof window !== 'undefined' && window.__v33Helpers) {
+    window.__v33Helpers.lastCalloutHighlight = {
+      focus: calloutFocus,
+      highlightedChars: totalHlChars,
+      quoteChars: quote.length,
+      ratio: quote.length > 0 ? totalHlChars / quote.length : 0,
+      spans: calloutSpans,
+    };
+  }
+  calloutSpans.forEach((sp, si) => {
+    const ly = startTextY + sp.lineIdx * qLineH;
+    const spanHlP = clamp01(hlProgress * Math.max(1, calloutSpans.length) - si);
     drawHighlighterStroke(
-      stripX + 64,
+      stripX + 64 + sp.xOffset,
       ly + qFontSize * 0.1,
-      lw + 10,
+      sp.width + 10,
       qFontSize * 0.96,
-      lineHlP,
+      spanHlP,
       'rgba(255, 224, 51, 0.78)'
     );
   });
@@ -5099,6 +5214,9 @@ function drawKineticBeat(props, currentMs, durationMs) {
   const hlLower = highlightWord.toLowerCase();
   const baseDisplayFont = fontSpec('display', fontSize, 700);
   const italicDisplayFont = fontSpec('display', fontSize, 700, 'italic');
+  ctx.font = baseDisplayFont;
+  const kineticContigSpans = hlLower ? findContiguousHighlightSpans(ctx, displayLines, highlightWord) : [];
+  const kineticSpanByLine = new Map(kineticContigSpans.map((sp) => [sp.lineIdx, sp]));
   let hlBox = null;
   let hlDelay = 480;
 
@@ -5116,17 +5234,18 @@ function drawKineticBeat(props, currentMs, durationMs) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
+    const lineTarget = kineticSpanByLine.get(idx)?.sliceText || '';
     const run = measureItalicHighlightRun(
       ctx,
       line,
-      hlLower && !hlBox ? highlightWord : '',
+      lineTarget,
       baseDisplayFont,
       italicDisplayFont
     );
     const lineLeft = WIDTH / 2 - run.totalWidth / 2;
 
-    if (run.matched && !hlBox) {
-      hlBox = {
+    if (run.matched) {
+      const boxForLine = {
         x: lineLeft + run.beforeW,
         y: ly - fontSize * 0.50,
         w: run.targetW,
@@ -5134,11 +5253,14 @@ function drawKineticBeat(props, currentMs, durationMs) {
         cx: lineLeft + run.beforeW + run.targetW / 2,
         cy: ly,
       };
-      hlDelay = delayMs + 220;
+      if (!hlBox) {
+        hlBox = boxForLine;
+        hlDelay = delayMs + 220;
+      }
 
       const styleChoice = props.accentStyle || (mood === 'neutral' ? 'underline' : 'highlighter');
       if (styleChoice === 'highlighter') {
-        const wipeP = drawStroke(currentMs / 1000, hlDelay / 1000, 0.42);
+        const wipeP = drawStroke(currentMs / 1000, (delayMs + 220) / 1000, 0.42);
         const wipeColor =
           mood === 'warning'
             ? th.isLight
@@ -5147,7 +5269,7 @@ function drawKineticBeat(props, currentMs, durationMs) {
             : th.isLight
               ? 'rgba(245, 198, 48, 0.62)'
               : 'rgba(229, 169, 60, 0.34)';
-        drawHighlighterStroke(hlBox.x - 8, hlBox.y + 4, hlBox.w + 16, hlBox.h - 4, wipeP, wipeColor);
+        drawHighlighterStroke(boxForLine.x - 8, boxForLine.y + 4, boxForLine.w + 16, boxForLine.h - 4, wipeP, wipeColor);
       }
     }
 
@@ -5822,9 +5944,9 @@ function drawQuoteCard(props, currentMs, durationMs) {
   const hlLower = highlightWord.toLowerCase();
   const baseQuoteFont = fontSpec('display', fontSize, 600);
   const italicQuoteFont = fontSpec('display', fontSize, 700, 'italic');
-  const hlExactAvailable = Boolean(hlLower && lines.some((l) => findHighlightSpanInLine(ctx, l, highlightWord)));
-  const hlFallbackWords = !hlExactAvailable && hlLower ? highlightWord.split(/\s+/).filter((w) => w.length >= 3) : [];
-  let hlFound = false;
+  ctx.font = baseQuoteFont;
+  const quoteContigSpans = hlLower ? findContiguousHighlightSpans(ctx, lines, highlightWord) : [];
+  const quoteSpanByLine = new Map(quoteContigSpans.map((sp) => [sp.lineIdx, sp]));
 
   lines.forEach((ln, idx) => {
     const st = staggerProgress(currentMs / 1000, idx, 0.08, 0.12, 0.34, 16);
@@ -5835,17 +5957,10 @@ function drawQuoteCard(props, currentMs, durationMs) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
 
-    let targetForLine = '';
-    if (hlExactAvailable && !hlFound) {
-      targetForLine = highlightWord;
-    } else if (hlFallbackWords.length > 0) {
-      targetForLine = hlFallbackWords.find((w) => findHighlightSpanInLine(ctx, ln, w)) || '';
-    }
-
+    const targetForLine = quoteSpanByLine.get(idx)?.sliceText || '';
     const run = measureItalicHighlightRun(ctx, ln, targetForLine, baseQuoteFont, italicQuoteFont);
 
     if (run.matched) {
-      if (hlExactAvailable) hlFound = true;
       const bx = cardX + 104 + run.beforeW;
       const bw = run.targetW;
       const wipeP = drawStroke(currentMs / 1000, 0.34, 0.44);
@@ -9022,6 +9137,11 @@ window.__v33Helpers = {
     ctx.font = font;
     return findHighlightSpanInLine(ctx, line, target);
   },
+  findContiguousHighlightSpans: (lines, target, font = fontSpec('display', 64, 700)) => {
+    ctx.font = font;
+    return findContiguousHighlightSpans(ctx, lines, target);
+  },
+  localizeLabel,
 };
 
 window.__V2_GRAPHICS_READY__ = true;

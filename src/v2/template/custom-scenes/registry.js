@@ -60,8 +60,17 @@ function fmtText(text, helpers) {
     : clean;
 }
 
+function capitalizeCaptionStart(text, isTr = false) {
+  const s = String(text || '').trim();
+  if (!s) return '';
+  return s.replace(/^([^a-zA-ZçğıöşüÇĞİÖŞÜ]*)([a-zçğıöşü])/, (_, pre, ch) => {
+    const loc = isTr || /[çğıöşüÇĞİÖŞÜ]/.test(s) ? 'tr-TR' : 'en-US';
+    return `${pre}${ch.toLocaleUpperCase(loc)}`;
+  });
+}
+
 function drawSceneCaption(ctx, caption, yPos, th, helpers, alpha = 1) {
-  const clean = fmtText(caption, helpers);
+  const clean = capitalizeCaptionStart(fmtText(caption, helpers), helpers.isTr);
   if (!clean || alpha <= 0.01) return;
   ctx.save();
   ctx.globalAlpha = alpha;

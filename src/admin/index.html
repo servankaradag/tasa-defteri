@@ -3214,6 +3214,14 @@
                       <option value="infographic">İnfografik Ağırlıklı</option>
                     </select>
                   </label>
+                  <label class="bt-density-wrap" for="btThemePolicySelect">
+                    <span>Tema Akışı</span>
+                    <select id="btThemePolicySelect">
+                      <option value="act_blocks" selected>Bölüm Blokları (Önerilen)</option>
+                      <option value="cohesive_light">Tek Dünya: Gazete Kâğıdı (Açık)</option>
+                      <option value="cohesive_dark">Tek Dünya: Koyu Antrasit</option>
+                    </select>
+                  </label>
                   <label class="bt-automascot-wrap" for="btAutoMascotCheck">
                     <input id="btAutoMascotCheck" type="checkbox" />
                     <span>Otomatik Maskot</span>
@@ -3740,6 +3748,10 @@
       ['Balanced Mix', 'Dengeli Karışım'],
       ['Story-Heavy (Paper-Cutout)', 'Hikâye Ağırlıklı (Kesme Kâğıt)'],
       ['Infographic-First', 'İnfografik Ağırlıklı'],
+      ['Theme Flow', 'Tema Akışı'],
+      ['Act Blocks (Recommended)', 'Bölüm Blokları (Önerilen)'],
+      ['Single World: Newsprint (Light)', 'Tek Dünya: Gazete Kâğıdı (Açık)'],
+      ['Single World: Dark Slate', 'Tek Dünya: Koyu Antrasit'],
       ['Auto-Mascot', 'Otomatik Maskot'],
       ['Custom Scene', 'Özel İllüstrasyon'],
       ['Scene Preset', 'İllüstrasyon Sahnesi'],
@@ -7322,6 +7334,7 @@ Fund Next Build | dollar | fund</textarea>
       densitySelect: document.getElementById('btDensitySelect'),
       toneSelect: document.getElementById('btToneSelect'),
       illustrativeMixSelect: document.getElementById('btIllustrativeMixSelect'),
+      themePolicySelect: document.getElementById('btThemePolicySelect'),
       autoMascotCheck: document.getElementById('btAutoMascotCheck'),
       syncScriptBtn: document.getElementById('btSyncScriptBtn'),
       dropzone: document.getElementById('btVoiceDropzone'),
@@ -9314,6 +9327,7 @@ Fund Next Build | dollar | fund</textarea>
               density: btEls.densitySelect?.value || 'full',
               tone: btEls.toneSelect?.value || 'auto',
               illustrativeMix: btEls.illustrativeMixSelect?.value || '',
+              themePolicy: btEls.themePolicySelect?.value || 'act_blocks',
               autoMascot: Boolean(btEls.autoMascotCheck?.checked),
             }),
           });
@@ -9365,6 +9379,7 @@ Fund Next Build | dollar | fund</textarea>
             density: btEls.densitySelect?.value || 'full',
             tone: btEls.toneSelect?.value || 'auto',
             illustrativeMix: btEls.illustrativeMixSelect?.value || '',
+            themePolicy: btEls.themePolicySelect?.value || 'act_blocks',
             autoMascot: Boolean(btEls.autoMascotCheck?.checked),
           }),
         });
@@ -9403,6 +9418,7 @@ Fund Next Build | dollar | fund</textarea>
             density: btEls.densitySelect?.value || 'full',
             tone: btEls.toneSelect?.value || 'auto',
             illustrativeMix: btEls.illustrativeMixSelect?.value || '',
+            themePolicy: btEls.themePolicySelect?.value || 'act_blocks',
             autoMascot: Boolean(btEls.autoMascotCheck?.checked),
           }),
         });
@@ -9557,6 +9573,10 @@ Fund Next Build | dollar | fund</textarea>
       } else if (btEls.illustrativeMixSelect && btEls.toneSelect?.value === 'story') {
         btEls.illustrativeMixSelect.value = 'story_heavy';
       }
+      const savedThemePolicy = localStorage.getItem('td_v2_theme_policy');
+      if (btEls.themePolicySelect && ['act_blocks', 'cohesive_light', 'cohesive_dark'].includes(savedThemePolicy)) {
+        btEls.themePolicySelect.value = savedThemePolicy;
+      }
       const savedAutoMascot = localStorage.getItem('td_v2_automascot');
       if (btEls.autoMascotCheck && savedAutoMascot !== null) {
         btEls.autoMascotCheck.checked = savedAutoMascot === '1';
@@ -9579,6 +9599,11 @@ Fund Next Build | dollar | fund</textarea>
     btEls.illustrativeMixSelect?.addEventListener('change', () => {
       try {
         localStorage.setItem('td_v2_illustrative_mix', btEls.illustrativeMixSelect.value);
+      } catch {}
+    });
+    btEls.themePolicySelect?.addEventListener('change', () => {
+      try {
+        localStorage.setItem('td_v2_theme_policy', btEls.themePolicySelect.value);
       } catch {}
     });
     btEls.autoMascotCheck?.addEventListener('change', () => {

@@ -15,6 +15,7 @@ import {
   buildEditGuideSrt,
   normalizeDensity,
   normalizeIllustrativeMix,
+  normalizeThemePolicy,
   normalizeTone,
   planBaseTrackWithDirector,
 } from './v2/auto-director.js';
@@ -2478,11 +2479,13 @@ app.post('/api/v2/basetracks/:id/script', async (req, res) => {
     const tone = normalizeTone(req.body?.tone ?? project.tone ?? 'auto');
     const rawMix = req.body?.illustrativeMix !== undefined ? String(req.body.illustrativeMix || '').trim() : String(project.illustrativeMix || '').trim();
     const illustrativeMix = rawMix ? normalizeIllustrativeMix(rawMix, tone) : '';
+    const themePolicy = normalizeThemePolicy(req.body?.themePolicy ?? project.themePolicy ?? 'act_blocks');
     const autoMascot = req.body?.autoMascot === true;
     project.uiLang = lang;
     project.density = density;
     project.tone = tone;
     project.illustrativeMix = illustrativeMix;
+    project.themePolicy = themePolicy;
     project.autoMascot = autoMascot;
     if (req.body?.title && String(req.body.title).trim()) {
       project.title = String(req.body.title).trim();
@@ -2509,6 +2512,7 @@ app.post('/api/v2/basetracks/:id/script', async (req, res) => {
         density,
         tone,
         illustrativeMix,
+        themePolicy,
         autoMascot,
         onLog: (text) => broadcast({ type: 'log', text }),
       });
@@ -2544,11 +2548,13 @@ app.post('/api/v2/basetracks/:id/auto-direct', async (req, res) => {
     const tone = normalizeTone(req.body?.tone ?? project.tone ?? 'auto');
     const rawMix = req.body?.illustrativeMix !== undefined ? String(req.body.illustrativeMix || '').trim() : String(project.illustrativeMix || '').trim();
     const illustrativeMix = rawMix ? normalizeIllustrativeMix(rawMix, tone) : '';
+    const themePolicy = normalizeThemePolicy(req.body?.themePolicy ?? project.themePolicy ?? 'act_blocks');
     const autoMascot = req.body?.autoMascot === true;
     project.uiLang = lang;
     project.density = density;
     project.tone = tone;
     project.illustrativeMix = illustrativeMix;
+    project.themePolicy = themePolicy;
     project.autoMascot = autoMascot;
 
     const absVoicePath = project.voicePath ? path.resolve(PROJECT_ROOT, project.voicePath) : '';
@@ -2582,6 +2588,7 @@ app.post('/api/v2/basetracks/:id/auto-direct', async (req, res) => {
       density,
       tone,
       illustrativeMix,
+      themePolicy,
       autoMascot,
       onLog: (text) => broadcast({ type: 'log', text }),
     });

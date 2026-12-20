@@ -271,6 +271,7 @@ export { ALLOWED_ICON_SET, ICON_NAMES, sanitizeIconName };
 export const ALLOWED_DENSITIES = new Set(['balanced', 'high', 'full']);
 export const ALLOWED_TONES = new Set(['auto', 'documentary', 'story', 'investigative']);
 export const ALLOWED_ILLUSTRATIVE_MIX = new Set(['infographic', 'balanced', 'story_heavy']);
+export const ALLOWED_THEME_POLICIES = new Set(['act_blocks', 'cohesive_light', 'cohesive_dark']);
 export const ALLOWED_HATCH_WIPES = new Set(['none', 'in', 'out', 'both']);
 export const ALLOWED_MICRO_SKETCHES = new Set([
   'journey', 'ripple', 'time', 'orbit',
@@ -379,6 +380,128 @@ export function normalizeIllustrativeMix(raw, tone = 'documentary') {
   return tone === 'story' ? 'story_heavy' : 'balanced';
 }
 
+export function normalizeThemePolicy(raw) {
+  const v = String(raw || '').trim().toLowerCase();
+  if (ALLOWED_THEME_POLICIES.has(v)) return v;
+  return 'act_blocks';
+}
+
+const DIRECTOR_TR_BADGE_MAP = {
+  TOTAL: 'TOPLAM',
+  SOURCE: 'KAYNAK',
+  'KEY POINT': 'ANA NOKTA',
+  'KEY TAKEAWAY': 'ÖZET NOT',
+  'KEY EXCERPT': 'ÖNE ÇIKAN',
+  'KEY METRICS': 'TEMEL VERİLER',
+  VERIFIED: 'DOĞRULANDI',
+  UNVERIFIED: 'DOĞRULANMADI',
+  FALSE: 'YANLIŞ',
+  BEFORE: 'ÖNCE',
+  AFTER: 'SONRA',
+  'BEFORE / AFTER': 'ÖNCE / SONRA',
+  COUNT: 'SAYI',
+  METRIC: 'VERİ',
+  AMOUNT: 'TUTAR',
+  RATE: 'ORAN',
+  TARGET: 'HEDEF',
+  GOAL: 'HEDEF',
+  FOCUS: 'ODAK',
+  ALERT: 'UYARI',
+  NOTE: 'NOT',
+  OUTRO: 'SONUÇ',
+  'EDITORIAL NOTE': 'NOT',
+  'DATA COMPARISON': 'VERİ KIYASI',
+  TIMELINE: 'ZAMAN ÇİZELGESİ',
+  WORKFLOW: 'AKIŞ',
+  TREND: 'EĞİLİM',
+  'RISK LEVEL': 'RİSK SEVİYESİ',
+};
+
+export function localizeDirectorBadge(text, lang = 'en') {
+  const clean = normalizeEditorialText(text);
+  if (!clean || lang !== 'tr') return clean;
+  const key = clean.toUpperCase();
+  return DIRECTOR_TR_BADGE_MAP[key] || clean;
+}
+
+/**
+ * Eliminates dark <-> light ping-pong strobe across scenes:
+ * - cohesive_light: 100% newsprint
+ * - cohesive_dark:  100% dark_slate
+ * - act_blocks:     keeps every theme act >= 3 consecutive scenes (<= 2 switches on 60-90s videos),
+ *                   story opens warm light (newsprint), investigative/documentary opens dark_slate.
+ */
+export function enforceThemeContinuity(scenes, { themePolicy = 'act_blocks', tone = 'documentary' } = {}) {
+  const policy = normalizeThemePolicy(themePolicy);
+  const gfxIndices = [];
+  for (let i = 0; i < scenes.length; i++) {
+    if (scenes[i] && scenes[i].template !== 'broll_placeholder') {
+      gfxIndices.push(i);
+    }
+  }
+  const gCount = gfxIndices.length;
+  if (gCount === 0) return scenes;
+
+  if (policy === 'cohesive_light' || policy === 'cohesive_dark') {
+    const fixed = policy === 'cohesive_light' ? 'newsprint' : 'dark_slate';
+    for (const idx of gfxIndices) {
+      scenes[idx].props = { ...(scenes[idx].props || {}), theme: fixed };
+    }
+    return scenes;
+  }
+
+  // act_blocks: story starts warm newsprint, investigative/documentary starts dark_slate
+  const opening = tone === 'story' ? 'newsprint' : 'dark_slate';
+  const opposite = opening === 'newsprint' ? 'dark_slate' : 'newsprint';
+  const assigned = new Array(gCount).fill(opening);
+
+  if (gCount >= 6 && gCount <= 9) {
+    const act1Len = Math.max(3, Math.ceil(gCount * 0.5));
+    for (let k = act1Len; k < gCount; k++) assigned[k] = opposite;
+  } else if (gCount >= 10) {
+    const act1Len = Math.max(3, Math.round(gCount * 0.34));
+    const act2Len = Math.max(4, Math.round(gCount * 0.38));
+    const act3Start = act1Len + act2Len;
+    const act3Len = gCount - act3Start;
+    for (let k = act1Len; k < Math.min(gCount, act3Start); k++) assigned[k] = opposite;
+    if (act3Len >= 3) {
+      for (let k = act3Start; k < gCount; k++) assigned[k] = opening;
+    } else {
+      // Absorb short tail (< 3) into Act 2 so ZERO 1-2 scene islands ever exist
+      for (let k = act3Start; k < gCount; k++) assigned[k] = opposite;
+    }
+  }
+
+  // Post-process island guard: absorb any run < 3 into its preceding neighbor
+  if (gCount >= 3) {
+    let changed = true;
+    let guard = 0;
+    while (changed && guard < 6) {
+      changed = false;
+      guard++;
+      let rStart = 0;
+      while (rStart < gCount) {
+        let rEnd = rStart + 1;
+        while (rEnd < gCount && assigned[rEnd] === assigned[rStart]) rEnd++;
+        const rLen = rEnd - rStart;
+        if (rLen < 3) {
+          const fillTheme = rStart > 0 ? assigned[rStart - 1] : assigned[rEnd] || opening;
+          for (let k = rStart; k < rEnd; k++) assigned[k] = fillTheme;
+          changed = true;
+          break;
+        }
+        rStart = rEnd;
+      }
+    }
+  }
+
+  for (let k = 0; k < gCount; k++) {
+    const idx = gfxIndices[k];
+    scenes[idx].props = { ...(scenes[idx].props || {}), theme: assigned[k] };
+  }
+  return scenes;
+}
+
 function isEmotionalOrPersonalTone(text = '') {
   const s = String(text || '').toLocaleLowerCase('tr-TR');
   return /\b(sevmek|sevgi|aşk|kalp|anı|anılar|hatıra|gözlerin|evim|yıllar|büyümek|özlem|hayatım|birlikte|tanımak|tanımakmış|seçtim|sensiz|seninle|hüzün|mutluluk|umut|eve|aitmiş|kırılınca|yorulunca|love|heart|memory|memories|growing up|together|home|forever|miss you|promise|feel|feeling|soul|tender|goodbye)\b/i.test(s);
@@ -423,15 +546,15 @@ export function formatLocaleNumberInText(text, lang = 'en') {
   });
 }
 
-function capitalizeSentenceStart(text = '') {
+export function capitalizeSentenceStart(text = '', lang = 'en') {
   const s = normalizeEditorialText(text);
   if (!s) return '';
   // Preserve code/CLI/URL/domain identifiers at start
   if (/^(https?:\/\/|www\.|npm\b|node\b|ffmpeg\b|[a-z0-9_-]+\.[a-z]{2,4}\b)/i.test(s)) return s;
-  if (/^[a-zçğıöşü]/.test(s)) {
-    return s.charAt(0).toLocaleUpperCase(/[çğıöşü]/.test(s) ? 'tr-TR' : 'en-US') + s.slice(1);
-  }
-  return s;
+  const isTr = lang === 'tr' || /[çğıöşüÇĞİÖŞÜ]/.test(s);
+  return s.replace(/^([^a-zA-ZçğıöşüÇĞİÖŞÜ]*)([a-zçğıöşü])/, (_, pre, ch) => {
+    return `${pre}${ch.toLocaleUpperCase(isTr ? 'tr-TR' : 'en-US')}`;
+  });
 }
 
 export function normalizeDensity(raw) {
@@ -1138,8 +1261,11 @@ export function sanitizeHighlightWord(highlightWord, sentence = '', lang = 'en')
     (isTrBareConjugatedVerb(cWords[cWords.length - 1]) ||
       (lastCandKey === lastSentenceKey && isTrBareConjugatedVerb(lastSentenceWord)));
   const exactCand = candidate ? findExactSentenceSlice(rawSentence, candidate) : '';
+  const candTooLong =
+    sWords.length >= 5 &&
+    (cWords.length > 4 || (exactCand && exactCand.length > Math.max(12, Math.floor(rawSentence.length * 0.45))));
 
-  if (candidate && exactCand && !singleWordIsVerb && !multiWordEndsInFinalVerb) {
+  if (candidate && exactCand && !singleWordIsVerb && !multiWordEndsInFinalVerb && !candTooLong) {
     return exactCand;
   }
 
@@ -1389,11 +1515,32 @@ export function pickMicroSketchForSentence(text, { tone = 'documentary', fallbac
   return pool[Math.abs(fallbackIndex) % pool.length];
 }
 
+function buildShortCustomCaption(text, lang = 'en') {
+  const clean = normalizeEditorialText(text);
+  if (!clean) return '';
+  const words = clean.split(/\s+/).filter(Boolean);
+  let distilled = clean;
+  if (words.length > 6) {
+    // Strip leading Turkish/English dangling conjunction fragments from mid-sentence Anti-Freeze splits
+    const stripped = clean
+      .replace(/^(?:ve|ama|fakat|ancak|çünkü|ki|de|da|ya da|and|but|so|because)\s+/i, '')
+      .trim();
+    const sWords = stripped.split(/\s+/).filter(Boolean);
+    if (sWords.length <= 6) {
+      distilled = stripped;
+    } else {
+      // Pick the punchiest 3-6 word core clause
+      distilled = buildDistilledHeadline(stripped, 6, 52);
+    }
+  }
+  return formatLocaleNumberInText(capitalizeSentenceStart(distilled, lang), lang);
+}
+
 function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 'none' } = {}) {
   const clean = normalizeEditorialText(text);
   const isTr = lang === 'tr';
   const safeId = ALLOWED_CUSTOM_SCENE_IDS.has(sceneId) ? sceneId : 'cutout_lantern_roots';
-  const caption = formatLocaleNumberInText(buildDistilledHeadline(clean, 8, 66), lang);
+  const caption = buildShortCustomCaption(clean, lang);
   let badgeText = '';
   let tagLeft = '';
   let tagRight = '';
@@ -3019,7 +3166,8 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
     }
     props.prefix = props.prefix || '';
     props.suffix = props.suffix || '';
-    props.topBadge = truncateAtWordBoundary(props.topBadge || '', 26, { maxWords: 3 });
+    const rawTopBadge = truncateAtWordBoundary(props.topBadge || '', 26, { maxWords: 3 });
+    props.topBadge = localizeDirectorBadge(rawTopBadge, lang);
     if (/^(19|20)\d{2}$/.test(props.topBadge)) {
       props.topBadge = sanitizeContextualDate(props.topBadge, cleanExcerpt, fullScript);
     }
@@ -3619,8 +3767,9 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
       : matched?.sceneId || (isStoryTone ? 'cutout_lantern_roots' : 'magnifying_glass_scan');
     const fb = buildCustomScenePropsForText(safeId, cleanExcerpt, { lang });
     props.sceneId = safeId;
+    const rawCap = props.caption !== undefined ? props.caption : fb.caption;
     props.caption = formatLocaleNumberInText(
-      truncateAtWordBoundary(props.caption !== undefined ? props.caption : fb.caption, 78, { maxWords: 10 }),
+      capitalizeSentenceStart(truncateAtWordBoundary(rawCap, 66, { maxWords: 8 }), lang),
       lang
     );
     props.badgeText = formatLocaleNumberInText(
@@ -3752,12 +3901,13 @@ function pickGroundedCooldownSafeGraphic(
 function enforceDirectorGuardrails(
   plannedScenes,
   evalsByIndex = [],
-  { fullScript = '', lang = 'en', density = 'full', tone = 'documentary', illustrativeMix = 'balanced', autoMascot = false } = {}
+  { fullScript = '', lang = 'en', density = 'full', tone = 'documentary', illustrativeMix = 'balanced', themePolicy = 'act_blocks', autoMascot = false } = {}
 ) {
   const isTr = lang === 'tr';
   const safeDensity = normalizeDensity(density);
   const safeTone = tone === 'story' || tone === 'investigative' ? tone : 'documentary';
   const safeMix = normalizeIllustrativeMix(illustrativeMix, safeTone);
+  const safeThemePolicy = normalizeThemePolicy(themePolicy);
   const total = plannedScenes.length;
   if (total === 0) return [];
   const totalDurSec = plannedScenes.reduce(
@@ -4134,9 +4284,8 @@ function enforceDirectorGuardrails(
   const cleaned = sanitized.map(({ _priorityScore, ...rest }) => rest);
   const paced = splitOverlongGraphicScenes(cleaned, 6.0, 5.0, { lang, density: safeDensity });
 
-  // Step 7: Alternate themes ("dark_slate" <-> "newsprint"), vary cameraMove, stamp lang/tone & final story-tone hygiene
+  // Step 7: Vary cameraMove, stamp lang/tone, enforce Theme Continuity (act_blocks / cohesive_light / cohesive_dark)
   const STORY_FOOTER_CYCLE = ['voice_wave', 'emblem_divider', 'micro_sketch', 'beat_dots'];
-  const STORY_SKETCH_CYCLE = ['journey', 'ripple', 'time'];
   let graphicCounter = 0;
   let storyFooterCounter = 0;
   let lastGfxCam = null;
@@ -4154,7 +4303,6 @@ function enforceDirectorGuardrails(
     sc.template = reSan.template;
     sc.props = { ...(reSan.props || {}) };
 
-    const assignedTheme = graphicCounter % 2 === 0 ? 'dark_slate' : 'newsprint';
     const defaultCam = CAMERA_MOVES[graphicCounter % CAMERA_MOVES.length];
     let cam = sc.props?.cameraMove && ALLOWED_CAMERA_MOVES.has(sc.props.cameraMove) ? sc.props.cameraMove : defaultCam;
     if (cam === lastGfxCam) {
@@ -4183,10 +4331,13 @@ function enforceDirectorGuardrails(
       }
     }
 
-    sc.props = { ...(sc.props || {}), theme: assignedTheme, cameraMove: cam, lang, tone: safeTone };
+    sc.props = { ...(sc.props || {}), cameraMove: cam, lang, tone: safeTone };
     lastGfxCam = cam;
     graphicCounter++;
   }
+
+  // Enforce cohesive or act-block theme continuity (eliminates per-scene dark/light ping-pong strobe!)
+  enforceThemeContinuity(paced, { themePolicy: safeThemePolicy, tone: safeTone });
 
   // Step 8: Mascot Default = "none" unless autoMascot === true
   if (autoMascot !== true) {
@@ -4219,10 +4370,11 @@ function enforceDirectorGuardrails(
 function runLocalAutoDirector(
   scenes,
   availableLogos = [],
-  { lang = 'en', density = 'full', tone = 'documentary', illustrativeMix = 'balanced', autoMascot = false } = {}
+  { lang = 'en', density = 'full', tone = 'documentary', illustrativeMix = 'balanced', themePolicy = 'act_blocks', autoMascot = false } = {}
 ) {
   const safeDensity = normalizeDensity(density);
   const safeMix = normalizeIllustrativeMix(illustrativeMix, tone);
+  const safeThemePolicy = normalizeThemePolicy(themePolicy);
   const fullScript = scenes.map((s) => s.scriptExcerpt || '').join(' ');
   const evals = scenes.map((sc, idx) =>
     evaluateSceneLocally(sc, availableLogos, {
@@ -4299,6 +4451,7 @@ function runLocalAutoDirector(
     density: safeDensity,
     tone,
     illustrativeMix: safeMix,
+    themePolicy: safeThemePolicy,
     autoMascot,
   });
 }
@@ -4549,12 +4702,13 @@ async function runGeminiAutoDirector(
   scenes,
   availableLogos = [],
   apiKey,
-  { lang = 'en', density = 'full', tone = 'documentary', illustrativeMix = 'balanced', autoMascot = false, onLog = () => {}, _mockChunkCaller = null } = {}
+  { lang = 'en', density = 'full', tone = 'documentary', illustrativeMix = 'balanced', themePolicy = 'act_blocks', autoMascot = false, onLog = () => {}, _mockChunkCaller = null } = {}
 ) {
   const isTr = lang === 'tr';
   const safeDensity = normalizeDensity(density);
   const safeTone = tone === 'story' || tone === 'investigative' ? tone : 'documentary';
   const safeMix = normalizeIllustrativeMix(illustrativeMix, safeTone);
+  const safeThemePolicy = normalizeThemePolicy(themePolicy);
   const indexedScenes = scenes.map((sc, idx) => ({
     ...sc,
     sceneIndex: idx,
@@ -4719,6 +4873,7 @@ async function runGeminiAutoDirector(
     density: safeDensity,
     tone: safeTone,
     illustrativeMix: safeMix,
+    themePolicy: safeThemePolicy,
     autoMascot,
   });
 
@@ -4833,6 +4988,7 @@ export async function planBaseTrackWithDirector({
   density = 'full',
   tone = 'auto',
   illustrativeMix = '',
+  themePolicy = 'act_blocks',
   autoMascot = false,
   forceLocal = false,
   onLog = () => {},
@@ -4845,6 +5001,7 @@ export async function planBaseTrackWithDirector({
   const fullScript = Array.isArray(scenes) ? scenes.map((s) => s.scriptExcerpt || '').join(' ') : '';
   const resolvedTone = requestedTone === 'auto' ? detectScriptTone(fullScript) : requestedTone;
   const resolvedMix = normalizeIllustrativeMix(illustrativeMix, resolvedTone);
+  const resolvedThemePolicy = normalizeThemePolicy(themePolicy);
   const enableMascot = autoMascot === true;
 
   if (!Array.isArray(scenes) || scenes.length === 0) {
@@ -4860,6 +5017,7 @@ export async function planBaseTrackWithDirector({
         tone: requestedTone,
         resolvedTone,
         illustrativeMix: resolvedMix,
+        themePolicy: resolvedThemePolicy,
         autoMascot: enableMascot,
         cooldown: TEMPLATE_COOLDOWN,
         chunkCount: 0,
@@ -4881,14 +5039,15 @@ export async function planBaseTrackWithDirector({
     try {
       onLog(
         isTr
-          ? `[AI Yönetmen V3.6] Gemini Flash ile paketli planlama (${scenes.length} sahne, yoğunluk: ${safeDensity}, ton: ${resolvedTone}, illüstrasyon: ${resolvedMix})...`
-          : `[AI Director V3.6] Chunked Gemini Flash planning (${scenes.length} scenes, density: ${safeDensity}, tone: ${resolvedTone}, illustrative: ${resolvedMix})...`
+          ? `[AI Yönetmen V3.6.2] Gemini Flash ile paketli planlama (${scenes.length} sahne, yoğunluk: ${safeDensity}, ton: ${resolvedTone}, illüstrasyon: ${resolvedMix}, tema: ${resolvedThemePolicy})...`
+          : `[AI Director V3.6.2] Chunked Gemini Flash planning (${scenes.length} scenes, density: ${safeDensity}, tone: ${resolvedTone}, illustrative: ${resolvedMix}, theme: ${resolvedThemePolicy})...`
       );
       const res = await runGeminiAutoDirector(scenes, availableLogos, apiKey, {
         lang: safeLang,
         density: safeDensity,
         tone: resolvedTone,
         illustrativeMix: resolvedMix,
+        themePolicy: resolvedThemePolicy,
         autoMascot: enableMascot,
         onLog,
         _mockChunkCaller,
@@ -4900,15 +5059,15 @@ export async function planBaseTrackWithDirector({
       engineLabel = `Gemini Flash (${res.model}${chunkCount > 1 ? ` · ${chunkCount} chunks` : ''})`;
       onLog(
         isTr
-          ? `[AI Yönetmen V3.6] ${engineLabel} planı başarıyla üretti.`
-          : `[AI Director V3.6] Plan generated successfully via ${engineLabel}.`
+          ? `[AI Yönetmen V3.6.2] ${engineLabel} planı başarıyla üretti.`
+          : `[AI Director V3.6.2] Plan generated successfully via ${engineLabel}.`
       );
     } catch (err) {
       fallbackReason = err.message;
       onLog(
         isTr
-          ? `[AI Yönetmen V3.6] Gemini erişilemedi (${err.message}) → Temiz Yerel Motor devreye alındı.`
-          : `[AI Director V3.6] Gemini unavailable (${err.message}) → Falling back to clean Local Engine.`
+          ? `[AI Yönetmen V3.6.2] Gemini erişilemedi (${err.message}) → Temiz Yerel Motor devreye alındı.`
+          : `[AI Director V3.6.2] Gemini unavailable (${err.message}) → Falling back to clean Local Engine.`
       );
     }
   }
@@ -4919,6 +5078,7 @@ export async function planBaseTrackWithDirector({
       density: safeDensity,
       tone: resolvedTone,
       illustrativeMix: resolvedMix,
+      themePolicy: resolvedThemePolicy,
       autoMascot: enableMascot,
     });
     engine = 'local';
@@ -4948,6 +5108,7 @@ export async function planBaseTrackWithDirector({
       tone: requestedTone,
       resolvedTone,
       illustrativeMix: resolvedMix,
+      themePolicy: resolvedThemePolicy,
       autoMascot: enableMascot,
       cooldown: TEMPLATE_COOLDOWN,
       chunkCount,
