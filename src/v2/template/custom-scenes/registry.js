@@ -10,17 +10,24 @@
  * All scenes support dark_slate & newsprint themes and ProRes 4444 transparent alpha [0,0,0,0].
  */
 
+import { V37_DOCUMENTARY_PACK } from './v37-documentary-pack.js';
+
 const SCENE_MAP = new Map();
 
 export function registerCustomScene(def) {
   if (!def || !def.id || typeof def.draw !== 'function') {
     throw new Error('Custom scene definition requires { id, draw(ctx, rc, fx, props, t, dur, th, helpers) }');
   }
+  const cat = def.category === 'documentary' ? 'documentary' : 'story';
+  const genres = Array.isArray(def.genres) && def.genres.length > 0
+    ? def.genres.map((g) => String(g).toLowerCase())
+    : [cat];
   SCENE_MAP.set(String(def.id).trim(), {
     id: String(def.id).trim(),
     label: String(def.label || def.id),
     labelTr: String(def.labelTr || def.label || def.id),
-    category: def.category === 'documentary' ? 'documentary' : 'story',
+    category: cat,
+    genres,
     defaultCaption: String(def.defaultCaption || ''),
     defaultCaptionTr: String(def.defaultCaptionTr || def.defaultCaption || ''),
     defaultBadge: String(def.defaultBadge || ''),
@@ -29,17 +36,30 @@ export function registerCustomScene(def) {
   });
 }
 
+export function registerCustomScenePack(packDefs = []) {
+  if (!Array.isArray(packDefs)) return 0;
+  let count = 0;
+  for (const def of packDefs) {
+    if (def && def.id && typeof def.draw === 'function') {
+      registerCustomScene(def);
+      count++;
+    }
+  }
+  return count;
+}
+
 export function getCustomScene(id) {
   return SCENE_MAP.get(String(id || '').trim()) || null;
 }
 
 export function listCustomScenes() {
   return Array.from(SCENE_MAP.values()).map(
-    ({ id, label, labelTr, category, defaultCaption, defaultCaptionTr, defaultBadge, defaultBadgeTr }) => ({
+    ({ id, label, labelTr, category, genres, defaultCaption, defaultCaptionTr, defaultBadge, defaultBadgeTr }) => ({
       id,
       label,
       labelTr,
       category,
+      genres,
       defaultCaption,
       defaultCaptionTr,
       defaultBadge,
@@ -1812,3 +1832,6 @@ registerCustomScene({
     drawSceneCaption(ctx, cap, 926, th, helpers, enterBlock(t, 0.25, 0.45, 12).alpha);
   },
 });
+
+// Register V3.7 Modular Documentary & Systems Pack (+18 scenes -> 30 total)
+registerCustomScenePack(V37_DOCUMENTARY_PACK);

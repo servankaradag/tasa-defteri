@@ -17,7 +17,7 @@ import {
   ambientMicroDrift,
 } from './motion-physics.js';
 import { drawHatchWipe, drawAmbientGlow, drawMicroLife } from './illustrative-fx.js';
-import { getCustomScene, listCustomScenes, registerCustomScene } from './custom-scenes/registry.js';
+import { getCustomScene, listCustomScenes, registerCustomScene, registerCustomScenePack } from './custom-scenes/registry.js';
 
 const WIDTH = 1920;
 const HEIGHT = 1080;
@@ -55,6 +55,11 @@ window.__V2_FONTS__ = FONTS;
 window.__V2_ICON_NAMES__ = ICON_NAMES;
 window.__V2_CUSTOM_SCENES__ = listCustomScenes();
 window.registerCustomScene = registerCustomScene;
+window.registerCustomScenePack = (packDefs) => {
+  const n = registerCustomScenePack(packDefs);
+  window.__V2_CUSTOM_SCENES__ = listCustomScenes();
+  return n;
+};
 window.__V2_GSAP_ACTIVE__ = isGsapActive();
 let _activeSceneSeed = 42;
 
@@ -1361,7 +1366,7 @@ const TR_BADGE_MAP = {
   TOTAL: 'TOPLAM',
   SOURCE: 'KAYNAK',
   'KEY POINT': 'ANA NOKTA',
-  'KEY TAKEAWAY': 'ÖZET NOT',
+  'KEY TAKEAWAY': 'KRİTİK NOKTA',
   'KEY EXCERPT': 'ÖNE ÇIKAN',
   'KEY METRICS': 'TEMEL VERİLER',
   'KEY INSIGHT': 'ANA FİKİR',
@@ -1386,7 +1391,36 @@ const TR_BADGE_MAP = {
   'BENEATH THE SURFACE': 'YÜZEYİN ALTINDA',
   'EDITORIAL NOTE': 'NOT',
   'DATA COMPARISON': 'VERİ KIYASI',
-  TIMELINE: 'ZAMAN ÇİZELGESİ',
+  'DATA BREAKDOWN': 'VERİ ANALİZİ',
+  CONTRAST: 'KARŞILAŞTIRMA',
+  'REALITY CHECK': 'GERÇEK TABLO',
+  'REALITY': 'GERÇEK TABLO',
+  FORENSIC: 'TEKNİK ANALİZ',
+  'FORENSIC NOTE': 'TEKNİK ANALİZ',
+  'DOCUMENT EXCERPT': 'BELGE KESİTİ',
+  'INTERNAL RECORD': 'KAYIT KESİTİ',
+  'SMS NOTIFICATION': 'SMS BİLDİRİMİ',
+  'SMS MESSAGE': 'SMS BİLDİRİMİ',
+  'MESSAGE': 'MESAJ',
+  'EMAIL': 'E-POSTA',
+  'REPORT': 'RAPOR',
+  'SYSTEM LOG': 'SİSTEM KAYDI',
+  'TERMS OF SERVICE': 'SÖZLEŞME',
+  'EVIDENCE': 'KANIT',
+  'EVIDENCE BOARD': 'KANIT PANOSU',
+  'SYSTEM MAP': 'SİSTEM AKIŞI',
+  'FEEDBACK LOOP': 'DÖNGÜ',
+  'TRANSFORMATION': 'DÖNÜŞÜM',
+  'DOMINO EFFECT': 'ZİNCİRLEME ETKİ',
+  'THE RULES': 'KURALLAR',
+  'THE PLAN': 'PLAN',
+  'THE GOAL': 'HEDEF',
+  'PROGRESS': 'İLERLEME',
+  'TARGET PROGRESS': 'HEDEF İLERLEMESİ',
+  'PSYCHOLOGY': 'PSİKOLOJİ',
+  'PROTECTION': 'KORUNMA',
+  'SCALE': 'ÖLÇEK',
+  'TIMELINE': 'ZAMAN ÇİZELGESİ',
   WORKFLOW: 'AKIŞ',
   TREND: 'EĞİLİM',
   'RISK LEVEL': 'RİSK SEVİYESİ',
@@ -1401,6 +1435,13 @@ const TR_BADGE_MAP = {
   RATE: 'ORAN',
   TARGET: 'HEDEF',
   CURRENT: 'MEVCUT',
+  'VS': 'KARŞILAŞTIRMA',
+  'MYTH': 'EFSANE',
+  'FACT': 'GERÇEK',
+  'STEP': 'ADIM',
+  'SUMMARY': 'KRİTİK NOKTA',
+  'INSIGHT': 'PERDE ARKASI',
+  'ANALYSIS': 'TEKNİK DETAY',
 };
 
 function localizeLabel(text, props = {}) {
@@ -2325,7 +2366,7 @@ function drawRollingCounter(props, currentMs, durationMs) {
   const badgeSpring = easeOutBack(clamp01(currentMs / 500), 1.55);
   const numSpring = easeOutBack(clamp01((currentMs - 60) / 560), 1.35);
   const spinDurMs =
-    Number(props.countDurationMs) || Math.min(3200, Math.max(900, durationMs * 0.75));
+    Number(props.countDurationMs) || Math.min(2200, Math.max(650, durationMs * 0.62));
   const countProgress = easeOutExpo(clamp01(currentMs / spinDurMs));
   const pulse = 0.5 + 0.5 * Math.sin(currentMs / 240);
 
@@ -2338,7 +2379,8 @@ function drawRollingCounter(props, currentMs, durationMs) {
     props.decimals !== undefined && props.decimals !== null && props.decimals !== ''
       ? Math.max(0, Math.min(4, Math.floor(Number(props.decimals) || 0)))
       : 0;
-  const rawVal = isStaticTarget ? toVal : lerp(fromVal, toVal, countProgress);
+  // V3.7: Lock solidly onto exact toVal once count reaches >= 99.2% (never stop at an intermediate value like 498)
+  const rawVal = isStaticTarget || countProgress >= 0.992 ? toVal : lerp(fromVal, toVal, countProgress);
   const currentVal = decimals === 0 ? Math.round(rawVal) : Number(rawVal.toFixed(decimals));
   const useCommas = props.format !== 'plain';
   const formatted = formatMetricNumber(currentVal, {
@@ -5893,7 +5935,7 @@ function drawQuoteCard(props, currentMs, durationMs) {
   const highlightWord = formatNumbersInText(cleanDisplayText(props.highlightWord || ''), _activeLang);
 
   const cardW = 1380;
-  const maxTextW = cardW - 260;
+  const maxTextW = cardW - 280;
   let fontSize = quote.length > 105 ? 48 : quote.length > 76 ? 54 : quote.length > 48 ? 64 : 76;
   ctx.font = fontSpec('display', fontSize, 600);
   let lines = wrapTextLines(quote, maxTextW);
@@ -5904,7 +5946,7 @@ function drawQuoteCard(props, currentMs, durationMs) {
   }
   lines = lines.slice(0, 4);
   const lineH = Math.round(fontSize * 1.3);
-  const cardH = Math.max(460, Math.min(680, 250 + lines.length * lineH));
+  const cardH = Math.max(480, Math.min(680, 260 + lines.length * lineH));
   const cardX = (WIDTH - cardW) / 2;
   const cardY = Math.max(96, (HEIGHT - cardH) / 2 - 44) + intro.y;
 
@@ -5926,17 +5968,13 @@ function drawQuoteCard(props, currentMs, durationMs) {
   ctx.fill();
 
   // Subtle decorative quotation mark (Newsreader Display)
-  // V3.6.3: When a kicker label sits top-left, anchor the decorative “ cleanly top-right so it NEVER overlaps kicker text!
-  ctx.fillStyle = th.isLight ? 'rgba(196, 129, 18, 0.16)' : 'rgba(229, 169, 60, 0.18)';
-  ctx.font = fontSpec('display', kicker ? 156 : 180, 700);
+  // V3.7: Always anchor decorative “ cleanly top-right with >= 42px horizontal and >= 24px vertical clearance
+  // so it NEVER collides with either the kicker label OR the first letter of the quote in dark or light themes!
+  ctx.fillStyle = th.isLight ? 'rgba(196, 129, 18, 0.16)' : 'rgba(229, 169, 60, 0.17)';
+  ctx.font = fontSpec('display', 142, 700);
   ctx.textBaseline = 'top';
-  if (kicker) {
-    ctx.textAlign = 'right';
-    ctx.fillText('“', cardX + cardW - 64, cardY + 22);
-  } else {
-    ctx.textAlign = 'left';
-    ctx.fillText('“', cardX + 64, cardY + 28);
-  }
+  ctx.textAlign = 'right';
+  ctx.fillText('“', cardX + cardW - 56, cardY + 20);
 
   if (kicker) {
     ctx.font = fontSpec('mono', 20, 600);
@@ -5950,7 +5988,7 @@ function drawQuoteCard(props, currentMs, durationMs) {
     ctx.fillRect(cardX + 104, cardY + 90, kw, 2);
   }
 
-  const textStartY = cardY + (kicker ? 148 : 118) + Math.max(0, (cardH - 250 - lines.length * lineH) / 2);
+  const textStartY = cardY + (kicker ? 156 : 138) + Math.max(0, (cardH - 260 - lines.length * lineH) / 2);
   const hlLower = highlightWord.toLowerCase();
   const baseQuoteFont = fontSpec('display', fontSize, 600);
   const italicQuoteFont = fontSpec('display', fontSize, 700, 'italic');
@@ -6484,8 +6522,14 @@ function drawDocumentForensics(props, currentMs, durationMs) {
   const tSec = currentMs / 1000;
   const durSec = Math.max(0.4, durationMs / 1000);
 
-  const docType = cleanDisplayText(props.docType || 'DOCUMENT EXCERPT').toUpperCase();
-  const title = cleanDisplayText(clipTextAtWord(props.title || 'Internal Record', 52));
+  const isTrDoc = isTurkishProps(props);
+  let rawDocType = cleanDisplayText(props.docType || (isTrDoc ? 'BELGE KESİTİ' : 'DOCUMENT EXCERPT'));
+  const combinedDocContext = `${props.title || ''} ${Array.isArray(props.lines) ? props.lines.join(' ') : ''}`;
+  if (/^email$/i.test(rawDocType) && /(sms|mesaj|bildirim|kargo|link|telefon|whatsapp)/iu.test(combinedDocContext)) {
+    rawDocType = isTrDoc ? 'SMS BİLDİRİMİ' : 'SMS MESSAGE';
+  }
+  const docType = smartUpper(localizeLabel(rawDocType, props));
+  const title = cleanDisplayText(clipTextAtWord(props.title || (isTrDoc ? 'Kayıt Kesiti' : 'Internal Record'), 52));
   const lines =
     Array.isArray(props.lines) && props.lines.length > 0
       ? props.lines.slice(0, 6).map((l) => cleanDisplayText(clipTextAtWord(l, 72)))
@@ -6497,8 +6541,8 @@ function drawDocumentForensics(props, currentMs, durationMs) {
   const rawMarks =
     Array.isArray(props.marks) && props.marks.length > 0
       ? props.marks.slice(0, 3)
-      : [{ lineIndex: 0, type: 'highlight', note: 'Key clause' }];
-  const stamp = cleanDisplayText(props.stamp || '');
+      : [{ lineIndex: 0, type: 'highlight', note: isTrDoc ? 'Kritik madde' : 'Key clause' }];
+  const stamp = smartUpper(localizeLabel(cleanDisplayText(props.stamp || ''), props));
 
   const markBeats = rawMarks.map((m, idx) =>
     resolveBeatTime(props, m?.at, 0.20 + idx * (0.50 / Math.max(1, rawMarks.length)), durSec)
@@ -9001,10 +9045,14 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
 
   ctx.restore();
 
-  // Optional Hatch Wipe overlay for custom_scene (in / out / both, alpha-safe in ProRes transparent mode)
-  if (template === 'custom_scene') {
-    const wipeMode = String(p.hatchWipe || 'none').trim().toLowerCase();
-    const wipeWindow = Math.min(0.55, durSec * 0.32);
+  // Optional Hatch Wipe overlay — V3.7: supported globally across ALL templates (used by act_blocks theme transitions & custom_scene, alpha-safe)
+  const wipeMode = String(p.hatchWipe || 'none').trim().toLowerCase();
+  if (wipeMode && wipeMode !== 'none') {
+    const customWipeDur = Number(p.hatchWipeDurSec);
+    const defaultWipeDur = template === 'custom_scene' ? Math.min(0.55, durSec * 0.32) : 0.28;
+    const wipeWindow = Number.isFinite(customWipeDur) && customWipeDur > 0.05
+      ? Math.min(0.6, customWipeDur, durSec * 0.4)
+      : Math.min(defaultWipeDur, durSec * 0.35);
     if ((wipeMode === 'in' || wipeMode === 'both') && tSec < wipeWindow) {
       drawHatchWipe(ctx, rc, clamp01(tSec / Math.max(0.05, wipeWindow)), {
         direction: 'in',

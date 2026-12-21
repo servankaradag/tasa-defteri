@@ -28,7 +28,7 @@ import {
   getWhisperProviderConfig,
   smartSplitSentences,
 } from './v2/audio-aligner.js';
-import { getRenderConcurrency } from './v2/graphics-renderer.js';
+import { getRenderConcurrency, renderSinglePreviewFrame } from './v2/graphics-renderer.js';
 import { listCustomScenes } from './v2/template/custom-scenes/registry.js';
 import {
   executePublishJob,
@@ -2065,6 +2065,51 @@ const ALLOWED_BASETRACK_TEMPLATES = new Set([
 
 app.get('/api/v2/custom-scenes', (_req, res) => {
   res.json({ ok: true, scenes: listCustomScenes() });
+});
+
+// V3.7 One-Click Live Frame Preview (~150-350ms on warm Playwright page)
+app.post('/api/v2/preview-frame', async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const template = String(body.template || 'kinetic_beat').trim();
+    if (!ALLOWED_BASETRACK_TEMPLATES.has(template)) {
+      return res.status(400).json({ ok: false, error: `Desteklenmeyen şablon: ${template}` });
+    }
+    const rawProps = body.props && typeof body.props === 'object' ? { ...body.props } : {};
+    if (body.theme && !rawProps.theme) rawProps.theme = String(body.theme);
+    if (body.lang && !rawProps.lang) rawProps.lang = String(body.lang);
+    const format = String(body.format || req.query.format || 'jpeg').toLowerCase() === 'png' ? 'png' : 'jpeg';
+    const result = await renderSinglePreviewFrame({
+      template,
+      props: rawProps,
+      durationSec: Number(body.durationSec) || 4.5,
+      timeRatio: body.timeRatio !== undefined ? Number(body.timeRatio) : 0.65,
+      format,
+      sceneIndex: Number(body.sceneIndex) || 0,
+      lang: String(body.lang || rawProps.lang || ''),
+      tone: String(body.tone || rawProps.tone || ''),
+      words: Array.isArray(body.words) ? body.words : [],
+    });
+
+    if (String(req.query.raw || '') === '1') {
+      res.setHeader('Content-Type', result.mimeType);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.send(result.buffer);
+    }
+
+    const dataUrl = `data:${result.mimeType};base64,${result.buffer.toString('base64')}`;
+    return res.json({
+      ok: true,
+      dataUrl,
+      mimeType: result.mimeType,
+      elapsedMs: result.elapsedMs,
+      width: result.width,
+      height: result.height,
+    });
+  } catch (err) {
+    console.error('[Preview Frame Hatasi]', err);
+    return res.status(500).json({ ok: false, error: err?.message || 'Önizleme karesi üretilemedi.' });
+  }
 });
 
 async function writeBaseTrackEditGuides(project, lang = null) {

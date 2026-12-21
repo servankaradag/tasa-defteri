@@ -122,7 +122,7 @@ function hashSegment(seg, width, height, fps) {
     .createHash('sha256')
     .update(
       JSON.stringify({
-        engineRev: 'v3.6.4-audio-merger',
+        engineRev: 'v3.7.0-doc-pack-a',
         template: seg.template,
         props: seg.props,
         transparent: isTransparentSegment(seg),
@@ -1527,4 +1527,153 @@ export async function renderBaseTrackVideo({
     await fs.unlink(silentVideoPath).catch(() => {});
     await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
+}
+
+// ============================================================================
+// V3.7 WARM SINGLE-FRAME LIVE PREVIEW RUNNER (POST /api/v2/preview-frame)
+// ============================================================================
+let _previewState = {
+  server: null,
+  port: 0,
+  browser: null,
+  context: null,
+  page: null,
+  idleTimer: null,
+  readyPromise: null,
+};
+let _previewQueue = Promise.resolve();
+const PREVIEW_IDLE_TTL_MS = 5 * 60 * 1000;
+
+export async function closePreviewRunner() {
+  if (_previewState.idleTimer) {
+    clearTimeout(_previewState.idleTimer);
+    _previewState.idleTimer = null;
+  }
+  const { page, context, browser, server } = _previewState;
+  _previewState = { server: null, port: 0, browser: null, context: null, page: null, idleTimer: null, readyPromise: null };
+  if (page) await page.close().catch(() => {});
+  if (context) await context.close().catch(() => {});
+  if (browser) await browser.close().catch(() => {});
+  if (server) await new Promise((resolve) => server.close(resolve));
+}
+
+async function ensurePreviewPage() {
+  if (_previewState.page && !_previewState.page.isClosed() && _previewState.browser?.isConnected()) {
+    return _previewState.page;
+  }
+  if (_previewState.readyPromise) return _previewState.readyPromise;
+
+  const initPromise = (async () => {
+    await closePreviewRunner();
+    const { server, port } = await startGraphicsServer();
+    const browser = await chromium.launch({ headless: true, args: CHROMIUM_LINUX_ARGS });
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    page.on('pageerror', (err) => {
+      console.error(`[Preview Frame Browser Hatasi] ${err.message}`);
+    });
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__V2_GRAPHICS_READY__ === true, { timeout: 15000 });
+    await ensureLocalFontsLoaded(page);
+    _previewState = { server, port, browser, context, page, idleTimer: null, readyPromise: null };
+    return page;
+  })();
+  _previewState.readyPromise = initPromise;
+
+  try {
+    return await initPromise;
+  } catch (err) {
+    _previewState.readyPromise = null;
+    await closePreviewRunner();
+    throw err;
+  }
+}
+
+function bumpPreviewIdleTimer() {
+  if (_previewState.idleTimer) clearTimeout(_previewState.idleTimer);
+  _previewState.idleTimer = setTimeout(() => {
+    closePreviewRunner().catch(() => {});
+  }, PREVIEW_IDLE_TTL_MS);
+  if (typeof _previewState.idleTimer.unref === 'function') {
+    _previewState.idleTimer.unref();
+  }
+}
+
+/**
+ * Renders a single 16:9 preview frame of any V2 template/scene using a warm lazy Playwright page (~150-350ms).
+ * Supports JPEG (default, fast) and PNG (lossless / transparent).
+ */
+export function renderSinglePreviewFrame({
+  template = 'kinetic_beat',
+  props = {},
+  durationSec = 4.5,
+  timeRatio = 0.65,
+  format = 'jpeg',
+  sceneIndex = 0,
+  lang = '',
+  tone = '',
+  words = [],
+} = {}) {
+  const run = async () => {
+    const t0 = Date.now();
+    const page = await ensurePreviewPage();
+    bumpPreviewIdleTimer();
+
+    const safeProps = props && typeof props === 'object' ? { ...props } : {};
+    const safeDurSec = Math.max(0.6, Math.min(30, Number(durationSec) || 4.5));
+    const safeRatio = Math.max(0, Math.min(1, Number.isFinite(Number(timeRatio)) ? Number(timeRatio) : 0.65));
+    const durMs = Math.round(safeDurSec * 1000);
+    const ms = Math.round(durMs * safeRatio);
+    const isPng = String(format || 'jpeg').toLowerCase() === 'png';
+    const isTransparent = Boolean(safeProps.transparent || safeProps.backgroundMode === 'capcut_overlay');
+
+    // Preload any referenced logos or mascot pose
+    const logoIds = new Set();
+    if (Array.isArray(safeProps.items)) {
+      for (const it of safeProps.items) {
+        if (it?.logo || it?.brand) logoIds.add(String(it.logo || it.brand).toLowerCase());
+      }
+    }
+    if (safeProps.left?.logo) logoIds.add(String(safeProps.left.logo).toLowerCase());
+    if (safeProps.right?.logo) logoIds.add(String(safeProps.right.logo).toLowerCase());
+    if (logoIds.size > 0) {
+      await page.evaluate((ids) => window.preloadLogos?.(ids), Array.from(logoIds));
+    }
+    if (safeProps.mascot?.pose && safeProps.mascot.pose !== 'none') {
+      await page.evaluate((poses) => window.preloadMascots?.(poses), [safeProps.mascot.pose]);
+    }
+
+    const effectiveProps = {
+      ...safeProps,
+      _sceneSeedKey: safeProps._sceneSeedKey || `preview|${template}|${safeProps.sceneId || ''}|${sceneIndex}`,
+      _sceneIndex: Number(sceneIndex) || 0,
+      _lang: safeProps._lang || safeProps.lang || lang || '',
+      _tone: safeProps._tone || safeProps.tone || tone || '',
+      _sceneWords: Array.isArray(words) ? words : [],
+      transparent: isTransparent,
+      backgroundMode: isTransparent ? 'capcut_overlay' : safeProps.backgroundMode || 'mp4_full',
+    };
+
+    await page.evaluate(
+      ({ tpl, p, m, d }) => window.renderGraphic(tpl, p, m, d),
+      { tpl: String(template || 'kinetic_beat'), p: effectiveProps, m: ms, d: durMs }
+    );
+
+    const buffer = isPng || isTransparent
+      ? await page.screenshot({ type: 'png', omitBackground: isTransparent })
+      : await page.screenshot({ type: 'jpeg', quality: 86 });
+
+    const mimeType = isPng || isTransparent ? 'image/png' : 'image/jpeg';
+    return {
+      buffer,
+      mimeType,
+      elapsedMs: Date.now() - t0,
+      width: 1920,
+      height: 1080,
+    };
+  };
+
+  const next = _previewQueue.then(run, run);
+  _previewQueue = next.catch(() => {});
+  return next;
 }

@@ -10,6 +10,7 @@
     "build-video": "node src/render.js",
     "build-v2": "node src/v2/render-v2.js",
     "admin": "node src/server.js",
+    "test": "node tests/regression.test.mjs",
     "auth:youtube": "node src/services/social/auth-youtube.js"
   },
   "dependencies": {
