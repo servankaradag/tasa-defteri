@@ -1,9 +1,12 @@
 import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -51,6 +54,7 @@ const OUTPUT_DIR = path.join(PROJECT_ROOT, 'output');
 const VIDEOS_DIR = path.join(OUTPUT_DIR, 'videos');
 const CAPCUT_CLIPS_DIR = path.join(OUTPUT_DIR, 'capcut_clips');
 const BASE_TRACKS_OUT_DIR = path.join(OUTPUT_DIR, 'base_tracks');
+const MERGED_AUDIO_DIR = path.join(OUTPUT_DIR, 'merged_audio');
 const DEFAULT_VIDEO_PATH = path.join(VIDEOS_DIR, 'episode_01.mp4');
 const AUDIO_DIR = path.join(PROJECT_ROOT, 'assets', 'audio');
 const VOICE_DIR = path.join(PROJECT_ROOT, 'assets', 'voice');
@@ -64,6 +68,7 @@ fs.mkdirSync(BASE_TRACK_PROJECTS_DIR, { recursive: true });
 fs.mkdirSync(VIDEOS_DIR, { recursive: true });
 fs.mkdirSync(CAPCUT_CLIPS_DIR, { recursive: true });
 fs.mkdirSync(BASE_TRACKS_OUT_DIR, { recursive: true });
+fs.mkdirSync(MERGED_AUDIO_DIR, { recursive: true });
 fs.mkdirSync(VOICE_DIR, { recursive: true });
 fs.mkdirSync(BROLL_DIR, { recursive: true });
 fs.mkdirSync(MEMES_DIR, { recursive: true });
@@ -2930,6 +2935,321 @@ app.post('/api/social/publish', async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================================
+// STANDALONE AUDIO MERGER API (V3.6.4 — Zero-dependency binary multipart + FFmpeg)
+// ============================================================================
+
+const execFileAsync = promisify(execFile);
+const ALLOWED_MERGE_AUDIO_EXTS = new Set(['.mp3', '.m4a', '.wav', '.ogg', '.aac', '.flac']);
+
+function parseMultipartFormData(rawBuf, contentType = '') {
+  const bMatch = String(contentType || '').match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
+  if (!bMatch) {
+    throw new Error('Gecersiz multipart/form-data basligi (boundary bulunamadi).');
+  }
+  const boundary = (bMatch[1] || bMatch[2] || '').trim();
+  const delim = Buffer.from(`--${boundary}`);
+  const headerSep = Buffer.from('\r\n\r\n');
+  const fields = {};
+  const files = [];
+
+  let pos = rawBuf.indexOf(delim);
+  while (pos !== -1) {
+    pos += delim.length;
+    // Check final boundary "--"
+    if (rawBuf[pos] === 0x2d && rawBuf[pos + 1] === 0x2d) break;
+    if (rawBuf[pos] === 0x0d && rawBuf[pos + 1] === 0x0a) pos += 2;
+
+    const nextPos = rawBuf.indexOf(delim, pos);
+    if (nextPos === -1) break;
+
+    let partEnd = nextPos;
+    if (rawBuf[partEnd - 2] === 0x0d && rawBuf[partEnd - 1] === 0x0a) {
+      partEnd -= 2;
+    }
+
+    const sepIdx = rawBuf.indexOf(headerSep, pos);
+    if (sepIdx !== -1 && sepIdx < partEnd) {
+      const headerStr = rawBuf.subarray(pos, sepIdx).toString('utf8');
+      const bodyBuf = rawBuf.subarray(sepIdx + 4, partEnd);
+      const dispLine = headerStr
+        .split(/\r\n/)
+        .find((l) => /^content-disposition:/i.test(l));
+      if (dispLine) {
+        const nameMatch = dispLine.match(/\bname="([^"]+)"/i);
+        const fieldName = nameMatch ? nameMatch[1] : '';
+        const fnStarMatch = dispLine.match(/\bfilename\*=UTF-8''([^;\r\n]+)/i);
+        const fnMatch = dispLine.match(/\bfilename="([^"]*)"/i);
+        if (fnStarMatch || fnMatch) {
+          let originalName = fnMatch ? fnMatch[1] : '';
+          if (fnStarMatch) {
+            try {
+              originalName = decodeURIComponent(fnStarMatch[1].trim());
+            } catch {
+              originalName = fnStarMatch[1].trim();
+            }
+          }
+          files.push({
+            fieldName,
+            originalName: originalName || `track_${files.length + 1}.mp3`,
+            buffer: bodyBuf,
+          });
+        } else if (fieldName) {
+          fields[fieldName] = bodyBuf.toString('utf8');
+        }
+      }
+    }
+    pos = nextPos;
+  }
+
+  return { fields, files };
+}
+
+function sanitizeMergedAudioFilename(rawName) {
+  const raw = String(rawName || '')
+    .trim()
+    .replace(/\.mp3$/i, '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
+    .replace(/İ/g, 'i')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 72);
+  const slug = raw || `birlesik_ses_${Date.now()}`;
+  return `${slug}.mp3`;
+}
+
+async function listMergedAudioFiles() {
+  await fsp.mkdir(MERGED_AUDIO_DIR, { recursive: true });
+  const entries = await fsp.readdir(MERGED_AUDIO_DIR);
+  const items = [];
+  for (const name of entries) {
+    if (!/\.mp3$/i.test(name)) continue;
+    const absPath = path.join(MERGED_AUDIO_DIR, name);
+    const st = await fsp.stat(absPath).catch(() => null);
+    if (!st || !st.isFile()) continue;
+
+    const base = name.replace(/\.mp3$/i, '');
+    const metaPath = path.join(MERGED_AUDIO_DIR, `${base}.meta.json`);
+    let meta = null;
+    if (fs.existsSync(metaPath)) {
+      try {
+        meta = JSON.parse(await fsp.readFile(metaPath, 'utf-8'));
+      } catch {
+        meta = null;
+      }
+    }
+
+    let durationSec = Number(meta?.durationSec);
+    if (!Number.isFinite(durationSec) || durationSec <= 0) {
+      durationSec = Number((await getAudioDurationSec(absPath).catch(() => 0)).toFixed(3));
+    }
+
+    const encoded = encodeURIComponent(name);
+    items.push({
+      filename: name,
+      sizeBytes: st.size,
+      durationSec: Number(durationSec.toFixed(3)),
+      trackCount: Number(meta?.trackCount) || null,
+      gapSeconds: meta?.gapSeconds !== undefined ? Number(meta.gapSeconds) : null,
+      normalizeLufs: meta?.normalizeLufs !== undefined ? Boolean(meta.normalizeLufs) : true,
+      createdAt: meta?.createdAt || st.mtime.toISOString(),
+      url: `/api/audio/merged/${encoded}`,
+      downloadUrl: `/api/audio/merged/${encoded}?download=1`,
+    });
+  }
+  items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  return items;
+}
+
+app.post(
+  '/api/audio/merge',
+  express.raw({ type: 'multipart/form-data', limit: '300mb' }),
+  async (req, res) => {
+    let tmpDir = '';
+    try {
+      const rawBuf = req.body;
+      if (!Buffer.isBuffer(rawBuf) || rawBuf.length < 64) {
+        return res.status(400).json({ ok: false, error: 'Birlestirilecek ses dosyalari gonderilmedi.' });
+      }
+
+      const { fields, files } = parseMultipartFormData(rawBuf, req.headers['content-type'] || '');
+      if (!Array.isArray(files) || files.length < 2) {
+        return res.status(400).json({ ok: false, error: 'En az 2 ses dosyasi secmelisiniz.' });
+      }
+
+      const parsedGap = Number(fields.gapSeconds);
+      const gapSeconds = Number.isFinite(parsedGap) ? Math.max(0, Math.min(3.0, Number(parsedGap.toFixed(3)))) : 0.35;
+      const rawNorm = String(fields.normalizeLufs ?? 'true').trim().toLowerCase();
+      const normalizeLufs = !(rawNorm === 'false' || rawNorm === '0' || rawNorm === 'no');
+
+      let filename = sanitizeMergedAudioFilename(fields.outputName || '');
+      await fsp.mkdir(MERGED_AUDIO_DIR, { recursive: true });
+      if (fs.existsSync(path.join(MERGED_AUDIO_DIR, filename))) {
+        const stem = filename.replace(/\.mp3$/i, '');
+        filename = `${stem}_${Date.now().toString().slice(-4)}.mp3`;
+      }
+
+      tmpDir = path.join(os.tmpdir(), `td_audio_merge_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`);
+      await fsp.mkdir(tmpDir, { recursive: true });
+
+      const inputPaths = [];
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        const ext = path.extname(f.originalName || '').toLowerCase() || '.mp3';
+        if (!ALLOWED_MERGE_AUDIO_EXTS.has(ext)) {
+          return res.status(400).json({
+            ok: false,
+            error: `Desteklenmeyen ses uzantisi (${f.originalName}). Desteklenenler: .mp3, .m4a, .wav, .ogg, .aac, .flac`,
+          });
+        }
+        if (!Buffer.isBuffer(f.buffer) || f.buffer.length < 64) {
+          return res.status(400).json({ ok: false, error: `Bos veya bozuk ses dosyasi: ${f.originalName}` });
+        }
+        const tmpFile = path.join(tmpDir, `part_${String(i + 1).padStart(3, '0')}${ext}`);
+        await fsp.writeFile(tmpFile, f.buffer);
+        inputPaths.push(tmpFile);
+      }
+
+      const filterParts = [];
+      const concatInputs = [];
+      for (let i = 0; i < inputPaths.length; i++) {
+        filterParts.push(
+          `[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[a${i}]`
+        );
+        concatInputs.push(`[a${i}]`);
+        if (gapSeconds > 0 && i < inputPaths.length - 1) {
+          filterParts.push(
+            `anullsrc=r=48000:cl=stereo,atrim=0:${gapSeconds},asetpts=PTS-STARTPTS[g${i}]`
+          );
+          concatInputs.push(`[g${i}]`);
+        }
+      }
+
+      filterParts.push(`${concatInputs.join('')}concat=n=${concatInputs.length}:v=0:a=1[merged]`);
+      let finalMapLabel = '[merged]';
+      if (normalizeLufs) {
+        filterParts.push('[merged]loudnorm=I=-14:TP=-1.5:LRA=11[out]');
+        finalMapLabel = '[out]';
+      }
+
+      const outputPath = path.join(MERGED_AUDIO_DIR, filename);
+      const ffmpegArgs = ['-y'];
+      for (const p of inputPaths) {
+        ffmpegArgs.push('-i', p);
+      }
+      ffmpegArgs.push(
+        '-filter_complex',
+        filterParts.join(';'),
+        '-map',
+        finalMapLabel,
+        '-c:a',
+        'libmp3lame',
+        '-b:a',
+        '192k',
+        '-ar',
+        '48000',
+        '-ac',
+        '2',
+        outputPath
+      );
+
+      await execFileAsync('ffmpeg', ffmpegArgs, { maxBuffer: 20 * 1024 * 1024 });
+
+      const st = await fsp.stat(outputPath);
+      const durationSec = Number((await getAudioDurationSec(outputPath)).toFixed(3));
+      const encoded = encodeURIComponent(filename);
+      const meta = {
+        filename,
+        trackCount: inputPaths.length,
+        gapSeconds,
+        normalizeLufs,
+        durationSec,
+        sizeBytes: st.size,
+        createdAt: new Date().toISOString(),
+      };
+      await fsp.writeFile(
+        path.join(MERGED_AUDIO_DIR, `${filename.replace(/\.mp3$/i, '')}.meta.json`),
+        JSON.stringify(meta, null, 2),
+        'utf-8'
+      );
+
+      broadcast({
+        type: 'log',
+        text: `[Ses Birlestirici] ${inputPaths.length} parca birlestirildi -> ${filename} (${durationSec.toFixed(2)}s, ${(st.size / 1024).toFixed(0)} KB)`,
+      });
+
+      res.status(201).json({
+        ok: true,
+        filename,
+        url: `/api/audio/merged/${encoded}`,
+        downloadUrl: `/api/audio/merged/${encoded}?download=1`,
+        durationSec,
+        sizeBytes: st.size,
+        trackCount: inputPaths.length,
+        gapSeconds,
+        normalizeLufs,
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err?.stderr ? String(err.stderr).slice(-280) : err.message });
+    } finally {
+      if (tmpDir) {
+        await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+      }
+    }
+  }
+);
+
+app.get('/api/audio/merged', async (_req, res) => {
+  try {
+    const files = await listMergedAudioFiles();
+    res.json({ ok: true, files, folderPath: MERGED_AUDIO_DIR });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/audio/merged/:filename', (req, res) => {
+  try {
+    const safeName = path.basename(String(req.params.filename || ''));
+    if (!safeName || !/\.mp3$/i.test(safeName)) {
+      return res.status(400).json({ ok: false, error: 'Gecersiz ses dosya adi.' });
+    }
+    const target = path.resolve(MERGED_AUDIO_DIR, safeName);
+    if (!target.startsWith(MERGED_AUDIO_DIR) || !fs.existsSync(target)) {
+      return res.status(404).json({ ok: false, error: 'Birlesik ses dosyasi bulunamadi.' });
+    }
+    res.setHeader('Content-Type', 'audio/mpeg');
+    if (String(req.query.download || '') === '1') {
+      res.setHeader('Content-Disposition', `attachment; filename="${safeName.replace(/"/g, '')}"`);
+    }
+    res.sendFile(target);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/audio/merged/:filename', async (req, res) => {
+  try {
+    const safeName = path.basename(String(req.params.filename || ''));
+    if (!safeName || !/\.mp3$/i.test(safeName)) {
+      return res.status(400).json({ ok: false, error: 'Gecersiz ses dosya adi.' });
+    }
+    const target = path.resolve(MERGED_AUDIO_DIR, safeName);
+    if (!target.startsWith(MERGED_AUDIO_DIR) || !fs.existsSync(target)) {
+      return res.status(404).json({ ok: false, error: 'Birlesik ses dosyasi bulunamadi.' });
+    }
+    await fsp.unlink(target);
+    await fsp.unlink(path.join(MERGED_AUDIO_DIR, `${safeName.replace(/\.mp3$/i, '')}.meta.json`)).catch(() => {});
+    const files = await listMergedAudioFiles();
+    res.json({ ok: true, deleted: safeName, files });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
   }
 });
 

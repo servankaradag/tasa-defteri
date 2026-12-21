@@ -2108,6 +2108,156 @@
       display: block;
     }
 
+    /* --- Audio Merger Studio --- */
+    .am-track-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 370px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .am-track-row {
+      display: grid;
+      grid-template-columns: 30px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .am-track-row:hover {
+      border-color: #3f4550;
+    }
+
+    .am-track-row.playing {
+      border-color: rgba(255, 170, 0, 0.55);
+      background: rgba(255, 170, 0, 0.06);
+    }
+
+    .am-track-row.drag-over {
+      border-color: var(--amber);
+      background: rgba(255, 170, 0, 0.12);
+    }
+
+    .am-track-idx {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: rgba(255, 170, 0, 0.12);
+      border: 1px solid rgba(255, 170, 0, 0.3);
+      color: var(--amber);
+      font-size: 11.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      user-select: none;
+    }
+
+    .am-track-meta {
+      min-width: 0;
+    }
+
+    .am-track-name {
+      font-size: 12.8px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .am-track-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .am-track-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .am-icon-btn {
+      padding: 4px 8px;
+      font-size: 12px;
+      border-radius: 7px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+      line-height: 1.2;
+      transition: border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .am-icon-btn:hover:not(:disabled) {
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    .am-icon-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .am-icon-btn.danger:hover:not(:disabled) {
+      border-color: rgba(239, 68, 68, 0.6);
+      color: #fca5a5;
+    }
+
+    .am-gap-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .am-gap-pill {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .am-gap-pill.active,
+    .am-gap-pill:hover {
+      border-color: rgba(255, 170, 0, 0.55);
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .am-preview-box {
+      padding: 16px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .am-action-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .am-action-row > * {
+      flex: 1 1 180px;
+      justify-content: center;
+    }
+
     /* --- Base Track Studio Cards --- */
     .bt-proj-bar {
       display: flex;
@@ -2825,6 +2975,10 @@
           <span>🎙️</span>
           <span>Sese Senkronlu Ana Video (Base Track)</span>
         </button>
+        <button id="v2SubTabBtnAudioMerger" class="v2-subtab-btn" type="button" data-subtab="audiomerger">
+          <span>🎙️</span>
+          <span>Ses Birleştirici</span>
+        </button>
       </div>
     </div>
 
@@ -3398,6 +3552,132 @@
       </div>
     </div>
 
+    <!-- ALT SEKME 3: SES BİRLEŞTİRİCİ (AUDIO MERGER) -->
+    <div id="v2SubAudioMerger" class="v2-subpanel">
+      <div class="cf-layout">
+        <!-- SOL PANEL: Parça Yükleme, Sıralama & Birleştirme Ayarları -->
+        <div class="stack">
+          <section class="card">
+            <div class="card-header" style="margin-bottom: 12px;">
+              <div>
+                <div class="card-title">1. Ses Parçalarını Ekle &amp; Sırala</div>
+                <div class="card-sub">Çoklu ses parçalarını doğal sırada birleştir, nefes boşluğu ekle ve -14 LUFS dengele</div>
+              </div>
+              <span class="mini-pill" style="margin: 0;">48 kHz · 192k MP3</span>
+            </div>
+
+            <div id="amDropzone" class="v2-dropzone" role="button" tabindex="0" style="padding: 20px;">
+              <div class="v2-drop-icon" style="width: 46px; height: 46px; font-size: 22px;">🎵</div>
+              <div id="amDropTitle" class="v2-drop-title" style="font-size: 15px;">Ses parçalarını buraya sürükleyip bırak</div>
+              <div id="amDropSub" class="v2-drop-sub">veya birden fazla dosya seç · <strong>.mp3, .m4a, .wav, .ogg, .aac, .flac</strong></div>
+              <input id="amFileInput" type="file" multiple accept=".mp3,.m4a,.wav,.ogg,.aac,.flac,audio/*" style="display: none;" />
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; margin-bottom: 8px;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <strong style="font-size: 13px;">Seçili Parçalar</strong>
+                <span id="amTrackCountBadge" class="mini-pill" style="margin: 0;">0 parça</span>
+              </div>
+              <button id="amClearAllBtn" class="btn" type="button" style="padding: 5px 10px; font-size: 11.5px;" disabled>
+                Tümünü Temizle
+              </button>
+            </div>
+
+            <div id="amTrackList" class="am-track-list">
+              <div class="card-sub" style="padding: 10px 2px;">Henüz parça eklenmedi. Birleştirmek için en az 2 ses dosyası bırak.</div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header" style="margin-bottom: 12px;">
+              <div>
+                <div class="card-title">2. Birleştirme Ayarları</div>
+                <div class="card-sub">Parçalar arası nefes boşluğu ve ses seviyesi dengeleme</div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="amOutputNameInput">Çıktı Adı (Opsiyonel)</label>
+              <input id="amOutputNameInput" type="text" placeholder="Örn: otopsi_01_ses" />
+            </div>
+
+            <div class="field">
+              <label for="amGapInput">Parçalar Arası Boşluk (sn)</label>
+              <div class="am-gap-pills">
+                <button type="button" class="am-gap-pill" data-am-gap="0">0 sn</button>
+                <button type="button" class="am-gap-pill" data-am-gap="0.25">0.25 sn</button>
+                <button type="button" class="am-gap-pill active" data-am-gap="0.35">0.35 sn</button>
+                <button type="button" class="am-gap-pill" data-am-gap="0.5">0.5 sn</button>
+                <button type="button" class="am-gap-pill" data-am-gap="1.0">1.0 sn</button>
+                <input id="amGapInput" type="number" min="0" max="3" step="0.05" value="0.35" style="width: 82px; padding: 6px 8px;" />
+              </div>
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 8px;">
+              <label class="checkbox-label" for="amNormalizeCheck" style="margin: 0;">
+                <input id="amNormalizeCheck" type="checkbox" checked />
+                <span><strong>Ses Eşitleme (-14 LUFS)</strong></span>
+              </label>
+
+              <button id="amMergeBtn" class="btn btn-primary" type="button" disabled style="padding: 12px 20px; font-size: 14px;">
+                🎙️ Sesleri Birleştir
+              </button>
+            </div>
+
+            <div id="amStatusMsg" class="card-sub" style="margin-top: 10px;">
+              En az 2 parça ekleyip birleştirmeye başlayabilirsin.
+            </div>
+          </section>
+        </div>
+
+        <!-- SAĞ PANEL: Önizleme, İndirme, Base Track'e Aktar & Geçmiş -->
+        <aside class="stack">
+          <section class="card">
+            <div class="card-header" style="margin-bottom: 12px;">
+              <div>
+                <div class="card-title">Birleşik Ses Önizleme</div>
+                <div id="amPreviewMeta" class="card-sub">Henüz birleştirilmiş ses seçilmedi</div>
+              </div>
+              <span id="amPreviewStatsBadge" class="mini-pill" style="margin: 0; display: none;">0.0s</span>
+            </div>
+
+            <div class="am-preview-box">
+              <div id="amEmptyPreview" class="card-sub" style="text-align: center; padding: 18px 8px;">
+                Parçalarını birleştirdikten sonra burada dinleyebilir, MP3 olarak indirebilir veya tek tıkla <strong>Base Track</strong> sekmesine aktarabilirsin.
+              </div>
+              <div id="amActivePreviewWrap" style="display: none; flex-direction: column; gap: 12px;">
+                <div id="amPreviewFileName" style="font-size: 13.5px; font-weight: 700; color: var(--amber); word-break: break-all;"></div>
+                <audio id="amPreviewAudio" controls style="width: 100%; height: 42px;"></audio>
+                <div class="am-action-row">
+                  <a id="amDownloadBtn" class="btn" href="#" download>⬇️ MP3 İndir</a>
+                  <button id="amTransferToBtBtn" class="btn btn-primary" type="button">⚡ Base Track'e Aktar</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header" style="margin-bottom: 10px;">
+              <div>
+                <div class="card-title">
+                  Birleştirilen Sesler
+                  <span id="amHistoryCountBadge" class="mini-pill" style="margin: 0;">0 ses</span>
+                </div>
+                <div class="card-sub" style="margin-top: 2px;">output/merged_audio/ içindeki son birleşik MP3 kayıtları</div>
+              </div>
+              <button id="amRefreshHistoryBtn" class="btn" type="button" style="padding: 6px 11px; font-size: 12px;">
+                ↻ Yenile
+              </button>
+            </div>
+
+            <div id="amHistoryList" class="cf-clip-list">
+              <div class="card-sub">Henüz birleştirilmiş ses kaydı yok.</div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+
     <!-- Opsiyonel Medya İndirici Çekmecesi (Giphy + Pixabay) -->
     <div id="v2MediaDrawerBackdrop" class="v2-drawer-backdrop" aria-hidden="true">
       <div class="v2-drawer" role="dialog" aria-modal="true" aria-labelledby="v2DrawerTitle">
@@ -3759,6 +4039,29 @@
       ['Auto-Mascot', 'Otomatik Maskot'],
       ['Transition SFX', 'Geçiş SFX'],
       ['Clean Audio', 'Temiz Ses'],
+      // V2 Audio Merger
+      ['Audio Merger', 'Ses Birleştirici'],
+      ['1. Add & Order Audio Tracks', '1. Ses Parçalarını Ekle & Sırala'],
+      ['Merge multiple voice clips in natural order, add breathing pauses, and level to -14 LUFS', 'Çoklu ses parçalarını doğal sırada birleştir, nefes boşluğu ekle ve -14 LUFS dengele'],
+      ['Drag & drop audio tracks here', 'Ses parçalarını buraya sürükleyip bırak'],
+      ['Selected Tracks', 'Seçili Parçalar'],
+      ['Clear All', 'Tümünü Temizle'],
+      ['No tracks added yet. Drop at least 2 audio files to merge.', 'Henüz parça eklenmedi. Birleştirmek için en az 2 ses dosyası bırak.'],
+      ['2. Merge Settings', '2. Birleştirme Ayarları'],
+      ['Pause gap between tracks and loudness leveling', 'Parçalar arası nefes boşluğu ve ses seviyesi dengeleme'],
+      ['Output Name (Optional)', 'Çıktı Adı (Opsiyonel)'],
+      ['e.g. autopsy_01_voice', 'Örn: otopsi_01_ses'],
+      ['Gap Between Tracks (sec)', 'Parçalar Arası Boşluk (sn)'],
+      ['Loudness Leveling (-14 LUFS)', 'Ses Eşitleme (-14 LUFS)'],
+      ['🎙️ Merge Audio Tracks', '🎙️ Sesleri Birleştir'],
+      ['Add at least 2 tracks to start merging.', 'En az 2 parça ekleyip birleştirmeye başlayabilirsin.'],
+      ['Merged Audio Preview', 'Birleşik Ses Önizleme'],
+      ['No merged audio selected yet', 'Henüz birleştirilmiş ses seçilmedi'],
+      ['⬇️ Download MP3', '⬇️ MP3 İndir'],
+      ['⚡ Send to Base Track', "⚡ Base Track'e Aktar"],
+      ['Merged Audio History', 'Birleştirilen Sesler'],
+      ['Recent merged MP3 files inside output/merged_audio/', 'output/merged_audio/ içindeki son birleşik MP3 kayıtları'],
+      ['No merged audio files yet.', 'Henüz birleştirilmiş ses kaydı yok.'],
       ['Custom Scene', 'Özel İllüstrasyon'],
       ['Scene Preset', 'İllüstrasyon Sahnesi'],
       ['Badge Text', 'Rozet Metni'],
@@ -3896,6 +4199,20 @@
             ? 'Henüz üretilmiş ana video seçilmedi.<br />Sesini yükle, grafiklerini seç ve <strong>Sese Senkronlu Ana Videoyu Üret</strong> butonuna bas.'
             : 'No Base Track generated yet.<br />Upload audio, pick graphics, and click <strong>Generate Voice-Synced Base Track</strong>.';
       }
+      const amDropSub = document.getElementById('amDropSub');
+      if (amDropSub) {
+        amDropSub.innerHTML =
+          target === 'tr'
+            ? 'veya birden fazla dosya seç · <strong>.mp3, .m4a, .wav, .ogg, .aac, .flac</strong>'
+            : 'or select multiple files · <strong>.mp3, .m4a, .wav, .ogg, .aac, .flac</strong>';
+      }
+      const amEmpty = document.getElementById('amEmptyPreview');
+      if (amEmpty) {
+        amEmpty.innerHTML =
+          target === 'tr'
+            ? 'Parçalarını birleştirdikten sonra burada dinleyebilir, MP3 olarak indirebilir veya tek tıkla <strong>Base Track</strong> sekmesine aktarabilirsin.'
+            : 'After merging your tracks, preview here, download as MP3, or send straight to the <strong>Base Track</strong> tab in one click.';
+      }
     }
 
     function setUiLang(nextLang) {
@@ -3908,6 +4225,9 @@
       if (typeof renderCapcutClipList === 'function') renderCapcutClipList();
       if (typeof renderBtProjectAndScenes === 'function') renderBtProjectAndScenes();
       if (typeof renderBtOutputsList === 'function') renderBtOutputsList();
+      if (typeof renderAmTrackList === 'function') renderAmTrackList();
+      if (typeof renderAmHistoryList === 'function') renderAmHistoryList();
+      if (typeof showAmPreview === 'function' && amSelectedItem) showAmPreview(amSelectedItem, false);
       if (typeof showClipPreview === 'function') {
         const curClip = (cfClips || []).find((c) => c.fileName === cfSelectedFileName) || cfClips?.[0] || null;
         if (curClip) showClipPreview(curClip, false);
@@ -4820,6 +5140,8 @@
       try { cfEls?.cfPreviewVideo?.pause(); } catch {}
       try { btEls?.previewVideo?.pause(); } catch {}
       try { btEls?.voicePlayer?.pause(); } catch {}
+      try { amEls?.previewAudio?.pause(); } catch {}
+      try { stopAmPartPreview(); } catch {}
       try { els?.previewVideo?.pause(); } catch {}
       try { stopAudioAudition(); } catch {}
     }
@@ -7331,8 +7653,10 @@ Fund Next Build | dollar | fund</textarea>
     const btEls = {
       subBtnClips: document.getElementById('v2SubTabBtnClips'),
       subBtnBaseTrack: document.getElementById('v2SubTabBtnBaseTrack'),
+      subBtnAudioMerger: document.getElementById('v2SubTabBtnAudioMerger'),
       subPanelClips: document.getElementById('v2SubClipFactory'),
       subPanelBaseTrack: document.getElementById('v2SubBaseTrack'),
+      subPanelAudioMerger: document.getElementById('v2SubAudioMerger'),
 
       titleInput: document.getElementById('btProjectTitleInput'),
       scriptInput: document.getElementById('btScriptInput'),
@@ -7436,17 +7760,23 @@ Fund Next Build | dollar | fund</textarea>
 
     function switchV2SubTab(sub) {
       pauseAllPreviewMedia();
-      const isBt = sub === 'basetrack';
-      btEls.subBtnClips.classList.toggle('active', !isBt);
-      btEls.subBtnBaseTrack.classList.toggle('active', isBt);
-      btEls.subPanelClips.classList.toggle('active', !isBt);
-      btEls.subPanelBaseTrack.classList.toggle('active', isBt);
+      const targetSub = sub === 'basetrack' ? 'basetrack' : sub === 'audiomerger' ? 'audiomerger' : 'clips';
+      btEls.subBtnClips.classList.toggle('active', targetSub === 'clips');
+      btEls.subBtnBaseTrack.classList.toggle('active', targetSub === 'basetrack');
+      btEls.subBtnAudioMerger?.classList.toggle('active', targetSub === 'audiomerger');
+      btEls.subPanelClips.classList.toggle('active', targetSub === 'clips');
+      btEls.subPanelBaseTrack.classList.toggle('active', targetSub === 'basetrack');
+      btEls.subPanelAudioMerger?.classList.toggle('active', targetSub === 'audiomerger');
       try {
-        localStorage.setItem('td_v2_subtab', isBt ? 'basetrack' : 'clips');
+        localStorage.setItem('td_v2_subtab', targetSub);
       } catch {}
-      if (isBt) {
+      if (targetSub === 'basetrack') {
         refreshBaseTracks(btActiveProjectId, btSelectedOutputFile).catch((e) =>
           appendConsoleLine(`[Ana Video Hatası] ${e.message}`, 'error')
+        );
+      } else if (targetSub === 'audiomerger') {
+        refreshAmHistory().catch((e) =>
+          appendConsoleLine(`[Ses Birleştirici Hatası] ${e.message}`, 'error')
         );
       }
     }
@@ -9565,6 +9895,409 @@ Fund Next Build | dollar | fund</textarea>
     // Sub-tab bindings
     btEls.subBtnClips.addEventListener('click', () => switchV2SubTab('clips'));
     btEls.subBtnBaseTrack.addEventListener('click', () => switchV2SubTab('basetrack'));
+    btEls.subBtnAudioMerger?.addEventListener('click', () => switchV2SubTab('audiomerger'));
+
+    // =========================================================================
+    // AUDIO MERGER STUDIO LOGIC (V3.6.4 — Independent FFmpeg Multi-Track Merger)
+    // =========================================================================
+    const amEls = {
+      dropzone: document.getElementById('amDropzone'),
+      fileInput: document.getElementById('amFileInput'),
+      trackCountBadge: document.getElementById('amTrackCountBadge'),
+      clearAllBtn: document.getElementById('amClearAllBtn'),
+      trackList: document.getElementById('amTrackList'),
+      outputNameInput: document.getElementById('amOutputNameInput'),
+      gapInput: document.getElementById('amGapInput'),
+      normalizeCheck: document.getElementById('amNormalizeCheck'),
+      mergeBtn: document.getElementById('amMergeBtn'),
+      statusMsg: document.getElementById('amStatusMsg'),
+      previewMeta: document.getElementById('amPreviewMeta'),
+      previewStatsBadge: document.getElementById('amPreviewStatsBadge'),
+      emptyPreview: document.getElementById('amEmptyPreview'),
+      activePreviewWrap: document.getElementById('amActivePreviewWrap'),
+      previewFileName: document.getElementById('amPreviewFileName'),
+      previewAudio: document.getElementById('amPreviewAudio'),
+      downloadBtn: document.getElementById('amDownloadBtn'),
+      transferToBtBtn: document.getElementById('amTransferToBtBtn'),
+      historyCountBadge: document.getElementById('amHistoryCountBadge'),
+      refreshHistoryBtn: document.getElementById('amRefreshHistoryBtn'),
+      historyList: document.getElementById('amHistoryList'),
+    };
+
+    const amNaturalCollator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' });
+    let amTracks = []; // [{ id, file, url }]
+    let amHistory = [];
+    let amSelectedItem = null;
+    let amIsMerging = false;
+    let amPlayingTrackId = null;
+    let amPartAudio = new Audio();
+    let amDragSrcIdx = -1;
+
+    function stopAmPartPreview() {
+      try {
+        amPartAudio.pause();
+        amPartAudio.currentTime = 0;
+      } catch {}
+      if (amPlayingTrackId !== null) {
+        amPlayingTrackId = null;
+        renderAmTrackList();
+      }
+    }
+    amPartAudio.addEventListener('ended', () => {
+      amPlayingTrackId = null;
+      renderAmTrackList();
+    });
+
+    function addAmFiles(fileList) {
+      const allowedRx = /\.(mp3|m4a|wav|ogg|aac|flac)$/i;
+      const incoming = Array.from(fileList || []).filter((f) => allowedRx.test(f.name || '') || String(f.type || '').startsWith('audio/'));
+      if (incoming.length === 0) return;
+      incoming.sort((a, b) => amNaturalCollator.compare(a.name || '', b.name || ''));
+      for (const file of incoming) {
+        amTracks.push({
+          id: `am_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          file,
+          url: URL.createObjectURL(file),
+        });
+      }
+      renderAmTrackList();
+    }
+
+    function renderAmTrackList() {
+      if (!amEls.trackList) return;
+      amEls.trackCountBadge.textContent = `${amTracks.length} ${L(amTracks.length === 1 ? 'track' : 'tracks', 'parça')}`;
+      amEls.clearAllBtn.disabled = amTracks.length === 0 || amIsMerging;
+      amEls.mergeBtn.disabled = amTracks.length < 2 || amIsMerging;
+
+      if (amTracks.length === 0) {
+        amEls.trackList.innerHTML = `<div class="card-sub" style="padding: 10px 2px;">${L('No tracks added yet. Drop at least 2 audio files to merge.', 'Henüz parça eklenmedi. Birleştirmek için en az 2 ses dosyası bırak.')}</div>`;
+        return;
+      }
+
+      amEls.trackList.innerHTML = amTracks
+        .map((tr, idx) => {
+          const isPlay = amPlayingTrackId === tr.id;
+          return `
+            <div class="am-track-row ${isPlay ? 'playing' : ''}" draggable="true" data-am-idx="${idx}" data-am-id="${escapeHtml(tr.id)}">
+              <span class="am-track-idx" title="${L('Drag to reorder', 'Sıralamak için sürükle')}">${idx + 1}</span>
+              <div class="am-track-meta">
+                <div class="am-track-name" title="${escapeHtml(tr.file.name)}">${escapeHtml(tr.file.name)}</div>
+                <div class="am-track-sub">${formatBytes(tr.file.size)}</div>
+              </div>
+              <div class="am-track-actions">
+                <button type="button" class="am-icon-btn" data-am-action="play" data-am-id="${escapeHtml(tr.id)}" title="${L('Preview', 'Dinle')}">${isPlay ? '⏹' : '▶'}</button>
+                <button type="button" class="am-icon-btn" data-am-action="up" data-am-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="${L('Move up', 'Yukarı taşı')}">↑</button>
+                <button type="button" class="am-icon-btn" data-am-action="down" data-am-idx="${idx}" ${idx === amTracks.length - 1 ? 'disabled' : ''} title="${L('Move down', 'Aşağı taşı')}">↓</button>
+                <button type="button" class="am-icon-btn danger" data-am-action="remove" data-am-idx="${idx}" title="${L('Remove', 'Kaldır')}">×</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function showAmPreview(item, forceReload = false) {
+      amSelectedItem = item || null;
+      if (!item) {
+        amEls.previewMeta.textContent = L('No merged audio selected yet', 'Henüz birleştirilmiş ses seçilmedi');
+        amEls.previewStatsBadge.style.display = 'none';
+        amEls.emptyPreview.style.display = 'block';
+        amEls.activePreviewWrap.style.display = 'none';
+        try { amEls.previewAudio.pause(); } catch {}
+        return;
+      }
+
+      const durTxt = `${Number(item.durationSec || 0).toFixed(2)}s`;
+      const partsTxt = item.trackCount ? ` · ${item.trackCount} ${L('tracks', 'parça')}` : '';
+      const lufsTxt = item.normalizeLufs ? ' · -14 LUFS' : '';
+      amEls.previewMeta.textContent = `${durTxt}${partsTxt}${lufsTxt} · ${formatBytes(item.sizeBytes)}`;
+      amEls.previewStatsBadge.textContent = `${durTxt} · ${formatBytes(item.sizeBytes)}`;
+      amEls.previewStatsBadge.style.display = 'inline-flex';
+      amEls.emptyPreview.style.display = 'none';
+      amEls.activePreviewWrap.style.display = 'flex';
+      amEls.previewFileName.textContent = item.filename;
+      amEls.downloadBtn.href = item.downloadUrl || `${item.url}?download=1`;
+      amEls.downloadBtn.download = item.filename;
+
+      const srcUrl = forceReload ? `${item.url}?t=${Date.now()}` : item.url;
+      if (forceReload || !amEls.previewAudio.src.includes(item.url)) {
+        amEls.previewAudio.src = srcUrl;
+        amEls.previewAudio.load();
+      }
+
+      amEls.historyList?.querySelectorAll('.cf-clip-item').forEach((el) => {
+        el.classList.toggle('active', el.dataset.amFile === item.filename);
+      });
+    }
+
+    function renderAmHistoryList() {
+      if (!amEls.historyList) return;
+      amEls.historyCountBadge.textContent = `${amHistory.length} ${L(amHistory.length === 1 ? 'file' : 'files', 'ses')}`;
+      if (amHistory.length === 0) {
+        amEls.historyList.innerHTML = `<div class="card-sub" style="padding: 8px 2px;">${L('No merged audio files yet.', 'Henüz birleştirilmiş ses kaydı yok.')}</div>`;
+        return;
+      }
+
+      amEls.historyList.innerHTML = amHistory
+        .map((item) => {
+          const isSel = amSelectedItem && amSelectedItem.filename === item.filename;
+          return `
+            <div class="cf-clip-item ${isSel ? 'active' : ''}" data-am-file="${escapeHtml(item.filename)}">
+              <div class="cf-clip-thumb" style="font-size: 20px;">🎵</div>
+              <div class="cf-clip-info">
+                <div class="cf-clip-name" title="${escapeHtml(item.filename)}">${escapeHtml(item.filename)}</div>
+                <div class="cf-clip-meta">
+                  <span class="cf-badge mp4">MP3</span>
+                  <span>${Number(item.durationSec || 0).toFixed(1)}s</span>
+                  <span>${formatBytes(item.sizeBytes)}</span>
+                  ${item.normalizeLufs ? '<span class="cf-badge" style="background:rgba(34,197,94,0.12);color:#86efac;border-color:rgba(34,197,94,0.28);">-14 LUFS</span>' : ''}
+                </div>
+              </div>
+              <div class="cf-clip-actions">
+                <button class="btn" type="button" data-am-hist-act="transfer" data-am-file="${escapeHtml(item.filename)}" title="${L('Send to Base Track', "Base Track'e Aktar")}" style="padding:6px 9px;font-size:12px;color:var(--amber);">⚡</button>
+                <a class="btn" href="${escapeHtml(item.downloadUrl || `${item.url}?download=1`)}" download="${escapeHtml(item.filename)}" title="${L('Download MP3', 'MP3 İndir')}" style="padding:6px 9px;font-size:12px;" onclick="event.stopPropagation()">⬇</a>
+                <button class="btn" type="button" data-am-hist-act="delete" data-am-file="${escapeHtml(item.filename)}" title="${L('Delete', 'Sil')}" style="padding:6px 9px;font-size:12px;color:#fca5a5;">🗑</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    async function refreshAmHistory(selectFilename = null, forceReloadPreview = false) {
+      const res = await fetch('/api/audio/merged');
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Birleştirilmiş sesler alınamadı.');
+      amHistory = Array.isArray(data.files) ? data.files : [];
+      renderAmHistoryList();
+      if (selectFilename) {
+        const target = amHistory.find((f) => f.filename === selectFilename) || amHistory[0] || null;
+        showAmPreview(target, forceReloadPreview);
+      } else if (amSelectedItem) {
+        const stillExists = amHistory.find((f) => f.filename === amSelectedItem.filename) || amHistory[0] || null;
+        showAmPreview(stillExists, false);
+      } else if (amHistory.length > 0) {
+        showAmPreview(amHistory[0], false);
+      } else {
+        showAmPreview(null, false);
+      }
+    }
+
+    async function transferMergedAudioToBaseTrack(item) {
+      if (!item || !item.url) return;
+      try {
+        amEls.statusMsg.style.color = 'var(--amber)';
+        amEls.statusMsg.textContent = L(`Sending "${item.filename}" to Base Track...`, `"${item.filename}" Base Track sekmesine aktarılıyor...`);
+        const res = await fetch(item.url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const fileObj = new File([blob], item.filename, { type: 'audio/mpeg' });
+        switchV2SubTab('basetrack');
+        if (btEls.titleInput && !btEls.titleInput.value.trim()) {
+          btEls.titleInput.value = item.filename.replace(/\.mp3$/i, '');
+        }
+        await handleBtVoiceUpload(fileObj);
+      } catch (err) {
+        amEls.statusMsg.style.color = '#fca5a5';
+        amEls.statusMsg.textContent = `${L('Transfer failed', 'Aktarım hatası')}: ${err.message}`;
+      }
+    }
+
+    async function runAmMerge() {
+      if (amIsMerging || amTracks.length < 2) return;
+      stopAmPartPreview();
+      amIsMerging = true;
+      amEls.mergeBtn.disabled = true;
+      amEls.clearAllBtn.disabled = true;
+      amEls.mergeBtn.textContent = L('⏳ Merging Audio...', '⏳ Birleştiriliyor...');
+      amEls.statusMsg.style.color = 'var(--amber)';
+      amEls.statusMsg.textContent = L(
+        `Merging ${amTracks.length} audio tracks with FFmpeg...`,
+        `${amTracks.length} ses parçası FFmpeg ile birleştiriliyor...`
+      );
+
+      try {
+        const fd = new FormData();
+        for (const tr of amTracks) {
+          fd.append('files', tr.file, tr.file.name);
+        }
+        fd.append('gapSeconds', String(Math.max(0, Math.min(3, Number(amEls.gapInput.value) || 0))));
+        fd.append('normalizeLufs', amEls.normalizeCheck.checked ? 'true' : 'false');
+        if (amEls.outputNameInput.value.trim()) {
+          fd.append('outputName', amEls.outputNameInput.value.trim());
+        }
+
+        const res = await fetch('/api/audio/merge', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || L('Merge failed.', 'Birleştirme başarısız.'));
+
+        await refreshAmHistory(data.filename, true);
+        amEls.statusMsg.style.color = '#4ade80';
+        amEls.statusMsg.textContent = L(
+          `✓ Merged ${data.trackCount} tracks -> ${data.filename} (${Number(data.durationSec).toFixed(2)}s, ${formatBytes(data.sizeBytes)})`,
+          `✓ ${data.trackCount} parça birleştirildi -> ${data.filename} (${Number(data.durationSec).toFixed(2)} sn, ${formatBytes(data.sizeBytes)})`
+        );
+      } catch (err) {
+        amEls.statusMsg.style.color = '#fca5a5';
+        amEls.statusMsg.textContent = `${L('Error', 'Hata')}: ${err.message}`;
+      } finally {
+        amIsMerging = false;
+        amEls.mergeBtn.textContent = L('🎙️ Merge Audio Tracks', '🎙️ Sesleri Birleştir');
+        renderAmTrackList();
+      }
+    }
+
+    amEls.dropzone?.addEventListener('click', () => {
+      if (!amIsMerging) amEls.fileInput?.click();
+    });
+    amEls.dropzone?.addEventListener('keydown', (e) => {
+      if (!amIsMerging && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        amEls.fileInput?.click();
+      }
+    });
+    amEls.dropzone?.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      amEls.dropzone.classList.add('dragover');
+    });
+    amEls.dropzone?.addEventListener('dragleave', () => amEls.dropzone.classList.remove('dragover'));
+    amEls.dropzone?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      amEls.dropzone.classList.remove('dragover');
+      if (!amIsMerging && e.dataTransfer?.files?.length) addAmFiles(e.dataTransfer.files);
+    });
+    amEls.fileInput?.addEventListener('change', () => {
+      if (amEls.fileInput.files?.length) addAmFiles(amEls.fileInput.files);
+      amEls.fileInput.value = '';
+    });
+
+    amEls.clearAllBtn?.addEventListener('click', () => {
+      stopAmPartPreview();
+      for (const tr of amTracks) {
+        try { URL.revokeObjectURL(tr.url); } catch {}
+      }
+      amTracks = [];
+      renderAmTrackList();
+    });
+
+    amEls.trackList?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-am-action]');
+      if (!btn) return;
+      const act = btn.dataset.amAction;
+      if (act === 'play') {
+        const id = btn.dataset.amId;
+        if (amPlayingTrackId === id) {
+          stopAmPartPreview();
+          return;
+        }
+        const found = amTracks.find((t) => t.id === id);
+        if (!found) return;
+        pauseAllPreviewMedia();
+        amPartAudio.src = found.url;
+        amPlayingTrackId = id;
+        amPartAudio.play().catch(() => stopAmPartPreview());
+        renderAmTrackList();
+        return;
+      }
+      const idx = Number(btn.dataset.amIdx);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= amTracks.length) return;
+      if (act === 'up' && idx > 0) {
+        [amTracks[idx - 1], amTracks[idx]] = [amTracks[idx], amTracks[idx - 1]];
+        renderAmTrackList();
+      } else if (act === 'down' && idx < amTracks.length - 1) {
+        [amTracks[idx + 1], amTracks[idx]] = [amTracks[idx], amTracks[idx + 1]];
+        renderAmTrackList();
+      } else if (act === 'remove') {
+        const [removed] = amTracks.splice(idx, 1);
+        if (removed) {
+          if (amPlayingTrackId === removed.id) stopAmPartPreview();
+          try { URL.revokeObjectURL(removed.url); } catch {}
+        }
+        renderAmTrackList();
+      }
+    });
+
+    amEls.trackList?.addEventListener('dragstart', (e) => {
+      const row = e.target.closest('.am-track-row');
+      if (!row) return;
+      amDragSrcIdx = Number(row.dataset.amIdx);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    amEls.trackList?.addEventListener('dragover', (e) => {
+      const row = e.target.closest('.am-track-row');
+      if (!row || amDragSrcIdx < 0) return;
+      e.preventDefault();
+      amEls.trackList.querySelectorAll('.am-track-row.drag-over').forEach((el) => el.classList.remove('drag-over'));
+      row.classList.add('drag-over');
+    });
+    amEls.trackList?.addEventListener('drop', (e) => {
+      const row = e.target.closest('.am-track-row');
+      amEls.trackList.querySelectorAll('.am-track-row.drag-over').forEach((el) => el.classList.remove('drag-over'));
+      if (!row || amDragSrcIdx < 0) return;
+      e.preventDefault();
+      const targetIdx = Number(row.dataset.amIdx);
+      if (Number.isInteger(targetIdx) && targetIdx !== amDragSrcIdx && targetIdx >= 0 && targetIdx < amTracks.length) {
+        const [moved] = amTracks.splice(amDragSrcIdx, 1);
+        amTracks.splice(targetIdx, 0, moved);
+        renderAmTrackList();
+      }
+      amDragSrcIdx = -1;
+    });
+    amEls.trackList?.addEventListener('dragend', () => {
+      amDragSrcIdx = -1;
+      amEls.trackList.querySelectorAll('.am-track-row.drag-over').forEach((el) => el.classList.remove('drag-over'));
+    });
+
+    document.querySelectorAll('[data-am-gap]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.amGap;
+        if (amEls.gapInput) amEls.gapInput.value = val;
+        document.querySelectorAll('[data-am-gap]').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+    amEls.gapInput?.addEventListener('input', () => {
+      const v = Number(amEls.gapInput.value);
+      document.querySelectorAll('[data-am-gap]').forEach((b) => {
+        b.classList.toggle('active', Math.abs(Number(b.dataset.amGap) - v) < 0.001);
+      });
+    });
+
+    amEls.mergeBtn?.addEventListener('click', runAmMerge);
+    amEls.refreshHistoryBtn?.addEventListener('click', () => refreshAmHistory().catch(() => {}));
+    amEls.transferToBtBtn?.addEventListener('click', () => {
+      if (amSelectedItem) transferMergedAudioToBaseTrack(amSelectedItem);
+    });
+
+    amEls.historyList?.addEventListener('click', async (e) => {
+      const actBtn = e.target.closest('[data-am-hist-act]');
+      if (actBtn) {
+        e.stopPropagation();
+        const act = actBtn.dataset.amHistAct;
+        const fname = actBtn.dataset.amFile;
+        const found = amHistory.find((f) => f.filename === fname);
+        if (act === 'transfer' && found) {
+          transferMergedAudioToBaseTrack(found);
+          return;
+        }
+        if (act === 'delete' && fname) {
+          if (!window.confirm(L(`Delete "${fname}"?`, `"${fname}" silinsin mi?`))) return;
+          try {
+            const res = await fetch(`/api/audio/merged/${encodeURIComponent(fname)}`, { method: 'DELETE' });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || 'Silinemedi.');
+            if (amSelectedItem?.filename === fname) amSelectedItem = null;
+            await refreshAmHistory();
+          } catch (err) {
+            window.alert(err.message);
+          }
+          return;
+        }
+      }
+      const row = e.target.closest('.cf-clip-item');
+      if (!row) return;
+      const found = amHistory.find((f) => f.filename === row.dataset.amFile);
+      if (found) showAmPreview(found, false);
+    });
 
     // Persist Visual Density (default 'full'), Video Tone (default 'auto') and Auto-Mascot (default false) in localStorage
     try {
@@ -10148,6 +10881,8 @@ Fund Next Build | dollar | fund</textarea>
         })();
         if (savedSub === 'basetrack') {
           switchV2SubTab('basetrack');
+        } else if (savedSub === 'audiomerger') {
+          switchV2SubTab('audiomerger');
         }
         if (window.location.hash === '#v2' || savedTab === 'v2') {
           switchStudioTab('v2');
