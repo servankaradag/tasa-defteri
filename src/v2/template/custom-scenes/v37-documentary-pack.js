@@ -611,8 +611,8 @@ export const V37_DOCUMENTARY_PACK = [
     defaultBadgeTr: 'DÖNÜŞÜM ÖLÇEĞİ',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
-      const stages = Array.isArray(props.stages) && props.stages.length >= 2
-        ? props.stages.slice(0, 4)
+      const rawStages = Array.isArray(props.stages) && props.stages.length >= 2
+        ? props.stages.slice(0, 4).map((s) => ({ ...s }))
         : isTr
           ? [
               { label: 'GÖNDERİLEN SMS', value: '100.000', pct: '%100', highlight: false },
@@ -624,6 +624,16 @@ export const V37_DOCUMENTARY_PACK = [
               { label: 'IGNORED / DELETED', value: '99,500', pct: '99.5%', highlight: false },
               { label: 'CLICKED LINK', value: '500', pct: '0.5%', highlight: true },
             ];
+      // V3.8.1 Guard: Bottom trapped stage must NEVER duplicate the middle eliminated stage!
+      if (rawStages.length === 3 && String(rawStages[1].value).trim() === String(rawStages[2].value).trim()) {
+        const n0 = Number(String(rawStages[0].value || '').replace(/[^\d]/g, ''));
+        const n1 = Number(String(rawStages[1].value || '').replace(/[^\d]/g, ''));
+        if (Number.isFinite(n0) && Number.isFinite(n1) && n0 > n1) {
+          const diff = n0 - n1;
+          rawStages[2].value = isTr ? diff.toLocaleString('tr-TR') : diff.toLocaleString('en-US');
+        }
+      }
+      const stages = rawStages;
 
       const intro = h.enterBlock(t, 0.04, 0.34, 18);
       drawBadge(ctx, props.badgeText || (isTr ? 'ÖLÇEK ANALİZİ' : 'FUNNEL SCALE'), 960, 128, th, h, th.accent, intro.alpha);

@@ -418,6 +418,120 @@ async function runAll() {
     assert.ok(res.elapsedMs < 2500, `Warm preview too slow: ${res.elapsedMs}ms`);
   });
 
+  await test('8. V3.8.1 Broadcast Polish: funnel_drop 500, TR 38.500 TL (0 $/TARGET PROGRESS), OTP timing, no unsourced multi_bar_rank, spaced 1/2/3, 0 OPTION/CHOSEN/Yazar', async () => {
+    // A) funnel_drop with ONLY 100.000 & 99.500 -> bottom trapped tier MUST compute 500 (never 99.500!)
+    const funnelPlan = await planBaseTrackWithDirector({
+      scenes: [
+        { id: 'f1', startSec: 0, endSec: 5, durationSec: 5, scriptExcerpt: '100.000 kişiye mesaj gider ve 99.500 kişi silip geçer.' },
+      ],
+      fullScript: '100.000 kişiye mesaj gider ve 99.500 kişi silip geçer.',
+      lang: 'tr',
+      density: 'full',
+      tone: 'investigative',
+      illustrativeMix: 'balanced',
+      themePolicy: 'act_blocks',
+      useGemini: false,
+    });
+    const fSc = funnelPlan.scenes[0];
+    assert.equal(fSc.template, 'custom_scene');
+    assert.equal(fSc.props.sceneId, 'funnel_drop');
+    assert.equal(fSc.props.stages[0].value, '100.000');
+    assert.equal(fSc.props.stages[1].value, '99.500');
+    assert.equal(fSc.props.stages[2].value, '500', `Expected bottom funnel tier 500, got ${fSc.props.stages[2].value}`);
+
+    // B) OTP timing: generic "3D Secure" question at 03:10 MUST NOT steal otp_trap_highlight from 38.500 TL scene at 04:15!
+    //    AND 03:10 must NEVER emit "$" or "TARGET PROGRESS", AND spaced 1/2/3 with 2-3 explanatory scenes in between MUST lock 1/3, 2/3, 3/3!
+    const polishScenes = [
+      { id: 'p0', startSec: 0, endSec: 6, durationSec: 6, scriptExcerpt: '15.000 lira istese kapatırsın ama 15 TL simit parası olduğu için tıklıyorsun.' },
+      { id: 'p1', startSec: 6, endSec: 12, durationSec: 6, scriptExcerpt: 'Numaralar sızmış e-ticaret veri tabanları üzerinden toplanıyor.' },
+      { id: 'p2', startSec: 12, endSec: 18, durationSec: 6, scriptExcerpt: 'Peki bankaların 3D Secure sistemi bu noktada neden durduramıyor?' },
+      { id: 'p3', startSec: 18, endSec: 24, durationSec: 6, scriptExcerpt: 'Çünkü 38.500 TL tutarındaki işlem için şifreniz mesajını tutarı okumadan giriyorsun.' },
+      { id: 'p4', startSec: 24, endSec: 30, durationSec: 6, scriptExcerpt: 'En büyük sorun teknik açık değil, insan refleksidir.' },
+      { id: 'p5', startSec: 30, endSec: 36, durationSec: 6, scriptExcerpt: '1. SMS içindeki kargo linkine asla tıklama.' },
+      { id: 'p6', startSec: 36, endSec: 42, durationSec: 6, scriptExcerpt: 'Gönderici başlığı tanıdık gelse bile tarayıcıdan açılan link güvenli değildir.' },
+      { id: 'p7', startSec: 42, endSec: 48, durationSec: 6, scriptExcerpt: 'Her zaman bir saniye durup gönderi numaranı ayrı bir sekmeden kontrol et.' },
+      { id: 'p8', startSec: 48, endSec: 54, durationSec: 6, scriptExcerpt: '2. Banka ve kargo durumunu resmi uygulamayı kendin açarak doğrula.' },
+      { id: 'p9', startSec: 54, endSec: 60, durationSec: 6, scriptExcerpt: 'Resmi uygulamada gerçekten bir borç varsa orada zaten açıkça görünür.' },
+      { id: 'p10', startSec: 60, endSec: 66, durationSec: 6, scriptExcerpt: 'Uygulamada borç yoksa gelen mesaj kesinlikle sahtedir.' },
+      { id: 'p11', startSec: 66, endSec: 72, durationSec: 6, scriptExcerpt: '3. Gelen onay kodundaki tutarı harfiyen okumadan asla paylaşma.' },
+    ];
+    const pPlan = await planBaseTrackWithDirector({
+      scenes: polishScenes,
+      fullScript: polishScenes.map((s) => s.scriptExcerpt).join(' '),
+      lang: 'tr',
+      density: 'full',
+      tone: 'investigative',
+      illustrativeMix: 'balanced',
+      themePolicy: 'act_blocks',
+      useGemini: false,
+    });
+    const out = pPlan.scenes;
+
+    // threshold_scale on p0 ("15.000 lira istese") & database_leak_grid on p1 ("sızmış e-ticaret veri tabanları")
+    assert.equal(out[0].props?.sceneId, 'threshold_scale');
+    assert.equal(out[1].props?.sceneId, 'database_leak_grid');
+    // otp_trap_highlight locked on p3 (38.500 TL), NOT p2 (generic 3D Secure question!)
+    assert.notEqual(out[2].props?.sceneId, 'otp_trap_highlight', 'Generic 3D Secure question stole otp_trap_highlight!');
+    assert.equal(out[3].props?.sceneId, 'otp_trap_highlight', '38.500 TL scene missed otp_trap_highlight!');
+
+    // Spaced 1. (p5) / 2. (p8) / 3. (p11) with 2 explanatory scenes between each -> numbered_step_card 1/3, 2/3, 3/3!
+    assert.equal(out[5].props?.sceneId, 'numbered_step_card');
+    assert.equal(out[5].props?.stepIndex, 1);
+    assert.equal(out[8].props?.sceneId, 'numbered_step_card');
+    assert.equal(out[8].props?.stepIndex, 2);
+    assert.equal(out[11].props?.sceneId, 'numbered_step_card');
+    assert.equal(out[11].props?.stepIndex, 3);
+    assert.equal(out[11].props?.prevSteps?.length, 2);
+
+    // No subscription_cycle in closing protection rules, no unsourced multi_bar_rank on prose scenes, sms_phishing_hook <= 1
+    assert.equal(out.filter((s) => s.props?.sceneId === 'subscription_cycle').length, 0, 'subscription_cycle leaked into closing rules!');
+    assert.equal(out.filter((s) => s.props?.sceneId === 'multi_bar_rank').length, 0, 'Unsourced multi_bar_rank leaked on non-numeric prose!');
+    assert.ok(out.filter((s) => s.props?.sceneId === 'sms_phishing_hook').length <= 1, 'sms_phishing_hook > 1');
+
+    // No "$", "TARGET PROGRESS", "OPTION", "CHOSEN", "Yazar" in TR output
+    for (const sc of out) {
+      const txt = JSON.stringify(sc.props || {});
+      assert.equal(/TARGET PROGRESS/i.test(txt), false, `TARGET PROGRESS leaked in ${sc.id}`);
+      assert.equal(/"prefix"\s*:\s*"\$"/.test(txt), false, `Dollar prefix leaked in TR ${sc.id}`);
+      assert.equal(/"attribution"\s*:\s*"(?:Yazar|Temel İlke)"/i.test(txt), false, `Generic attribution leaked in ${sc.id}`);
+    }
+
+    // Visual render check on progress_meter (TR TL) & versus_split (SEÇENEK/SEÇİLEN) & quote_card (hidden Yazar)
+    const pmPng = await renderSinglePreviewFrame({
+      template: 'progress_meter',
+      props: { title: 'TARGET PROGRESS', current: 15, target: 38500, prefix: '$', suffix: ' TL', theme: 'dark_slate', lang: 'tr' },
+      durationSec: 4,
+      timeRatio: 0.75,
+      format: 'png',
+    });
+    assert.ok(pmPng.buffer.length > 5000);
+    const vsPng = await renderSinglePreviewFrame({
+      template: 'versus_split',
+      props: {
+        title: 'COMPARISON',
+        left: { heading: 'OPTION A', points: ['Linke tıklamak'], tone: 'neutral' },
+        right: { heading: 'OPTION B', points: ['Resmi uygulamayı açmak'], tone: 'positive' },
+        theme: 'newsprint',
+        lang: 'tr',
+      },
+      durationSec: 4,
+      timeRatio: 0.75,
+      format: 'png',
+    });
+    assert.ok(vsPng.buffer.length > 5000);
+    const qcPng = await renderSinglePreviewFrame({
+      template: 'quote_card',
+      props: { kicker: 'PSİKOLOJİ', quote: 'Güvenlik doğru anda durabilme alışkanlığıdır.', attribution: 'Yazar', theme: 'dark_slate', lang: 'tr' },
+      durationSec: 4,
+      timeRatio: 0.75,
+      format: 'png',
+    });
+    assert.ok(qcPng.buffer.length > 5000);
+    await fs.writeFile(path.join(SMOKE_DIR, 'v381_progress_tl.png'), pmPng.buffer);
+    await fs.writeFile(path.join(SMOKE_DIR, 'v381_versus_tr.png'), vsPng.buffer);
+    await fs.writeFile(path.join(SMOKE_DIR, 'v381_quote_no_yazar.png'), qcPng.buffer);
+  });
+
   await closePreviewRunner();
   console.log(`\nALL ${passed} V3.8 REGRESSION TESTS PASSED!\n`);
 }

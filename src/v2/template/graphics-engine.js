@@ -1436,7 +1436,10 @@ const TR_BADGE_MAP = {
   'THE PLAN': 'PLAN',
   'THE GOAL': 'HEDEF',
   'PROGRESS': 'İLERLEME',
-  'TARGET PROGRESS': 'HEDEF İLERLEMESİ',
+  'TARGET PROGRESS': 'HEDEF İLERLEME',
+  'FUND PROGRESS': 'HEDEF İLERLEME',
+  'STARTING AT ZERO': 'SIFIRDAN BAŞLIYOR',
+  AVOID: 'RİSKLİ',
   'PSYCHOLOGY': 'PSİKOLOJİ',
   'PROTECTION': 'KORUNMA',
   'SCALE': 'ÖLÇEK',
@@ -4045,10 +4048,17 @@ function drawProgressMeter(props, currentMs, durationMs) {
   const introAlpha = easeOutCubic(clamp01(currentMs / 320));
   const cardSpring = easeSpring(clamp01(currentMs / 540), 1.15);
 
+  const isTrPm = isTurkishProps(props);
   const currentVal = Math.max(0, Number(props.current) || 0);
   const targetVal = Math.max(1, Number(props.target) || 10000);
-  const prefix = props.prefix ?? '$';
-  const suffix = props.suffix || '';
+  const pmCtx = `${props.title || ''} ${props.subtitle || ''} ${props.suffix || ''}`;
+  const isTlCtx = /\b(tl|lira)\b|₺/iu.test(pmCtx) || (isTrPm && props.prefix === '$' && !/dolar|usd|\$/i.test(props.subtitle || ''));
+  let prefix = props.prefix !== undefined && props.prefix !== null ? String(props.prefix) : (isTrPm ? '' : '$');
+  let suffix = String(props.suffix || '');
+  if (isTrPm && prefix === '$' && (isTlCtx || /\btl\b/i.test(suffix))) {
+    prefix = '';
+    if (!suffix) suffix = ' TL';
+  }
   const rawRatio = clamp01(currentVal / targetVal);
   const isZero = currentVal === 0;
   const fillAnim = isZero ? 0 : easeSpring(clamp01((currentMs - 260) / Math.min(1400, durationMs * 0.52)), 1.05);
@@ -4059,7 +4069,8 @@ function drawProgressMeter(props, currentMs, durationMs) {
     ? 0
     : Math.round(rawRatio * 100 * easeOutCubic(clamp01((currentMs - 200) / Math.min(1300, durationMs * 0.48))));
 
-  drawEditorialHeader(props.title || 'FUND PROGRESS', th, introAlpha, 160);
+  const pmTitle = localizeLabel(props.title || (isTrPm ? 'HEDEF İLERLEME' : 'FUND PROGRESS'), props);
+  drawEditorialHeader(pmTitle, th, introAlpha, 160);
 
   const panelW = 1480;
   const panelH = 560;
@@ -4303,7 +4314,9 @@ function drawVersusSplit(props, currentMs, durationMs) {
     ctx.fillStyle = color;
     ctx.fill();
 
-    const badgeLabel = toneNorm === 'negative' ? 'AVOID' : toneNorm === 'positive' ? 'CHOSEN' : 'OPTION';
+    const badgeLabel = isTrVs
+      ? (toneNorm === 'negative' ? 'RİSKLİ' : toneNorm === 'positive' ? 'SEÇİLEN' : 'SEÇENEK')
+      : (toneNorm === 'negative' ? 'AVOID' : toneNorm === 'positive' ? 'CHOSEN' : 'OPTION');
     ctx.font = fontSpec('mono', 18, 800);
     const bw = ctx.measureText(badgeLabel).width + 32;
     drawRoundedRect(cx + cardW - 46 - bw, cardY + 30, bw, 32, 999);
@@ -5955,7 +5968,9 @@ function drawQuoteCard(props, currentMs, durationMs) {
   const rawKicker = cleanDisplayText(props.kicker || '');
   const localizedKicker = rawKicker ? localizeLabel(rawKicker, props) : '';
   const kicker = isStoryToneProps(props) && isCorporateBadgeForStory(localizedKicker) ? '' : localizedKicker;
-  const attribution = cleanDisplayText(props.attribution || '');
+  const rawAttr = cleanDisplayText(props.attribution || '');
+  const GENERIC_ATTRS = new Set(['yazar', 'author', 'temel ilke', 'core principle', 'anonim', 'anonymous', 'unknown', 'editör', 'editor', 'kaynak', 'source', 'not', 'note']);
+  const attribution = GENERIC_ATTRS.has(rawAttr.toLocaleLowerCase('tr-TR')) ? '' : rawAttr;
   const highlightWord = formatNumbersInText(cleanDisplayText(props.highlightWord || ''), _activeLang);
 
   const cardW = 1380;

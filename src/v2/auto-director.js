@@ -370,7 +370,7 @@ export const PASS1_RESERVED_TOPIC_SCENES = new Set([
   'sms_phishing_hook',
   'split_screen_compare',
 ]);
-// V3.8 Pass 2 isolated neutral filler pool (safe adaptable documentary visuals for rhythm relief)
+// V3.8.1 Pass 2 isolated neutral filler pool (NO unsourced percentage charts like multi_bar_rank/donut_breakdown and NO topic-locked subscription_cycle!)
 export const NEUTRAL_FILLER_SCENES = [
   'verdict_stamp_card',
   'decision_branch',
@@ -381,10 +381,7 @@ export const NEUTRAL_FILLER_SCENES = [
   'balance_ledger',
   'notification_flood',
   'trust_badge_illusion',
-  'donut_breakdown',
-  'multi_bar_rank',
   'hidden_cost_stack',
-  'subscription_cycle',
   'magnifying_glass_scan',
   'iceberg_hidden_layers',
   'domino_chain_trigger',
@@ -539,7 +536,10 @@ const DIRECTOR_TR_BADGE_MAP = {
   'THE PLAN': 'PLAN',
   'THE GOAL': 'HEDEF',
   PROGRESS: 'İLERLEME',
-  'TARGET PROGRESS': 'HEDEF İLERLEMESİ',
+  'TARGET PROGRESS': 'HEDEF İLERLEME',
+  'FUND PROGRESS': 'HEDEF İLERLEME',
+  'STARTING AT ZERO': 'SIFIRDAN BAŞLIYOR',
+  AVOID: 'RİSKLİ',
   PSYCHOLOGY: 'PSİKOLOJİ',
   PROTECTION: 'KORUNMA',
   SCALE: 'ÖLÇEK',
@@ -2154,6 +2154,7 @@ const FRAGMENT_TRAILING_INCOMPLETE = new Set([
   've', 'veya', 'ya', 'ama', 'fakat', 'ancak', 'ile', 'için', 'gibi', 'kadar', 'de', 'da', 'ki',
   'bir', 'bu', 'şu', 'o', 'daha', 'en', 'çok', 'her', 'hiç', 'içinde', 'üzerinde', 'üstünde', 'altında',
   'yeni', 'acemi', 'olduğu', 'linkin', 'kartı', 'kartın', 'mesajın', 'sitenin', 'bankanın',
+  'referans', '7/24', 'kargo', 'hatalı',
   'üretilen', 'olmuş', 'olan', 'edilen', 'yapılan', 'gelen', 'giden', 'kalan', 'verilen', 'alan',
   'gönderilen', 'bekleyen', 'çalışan', 'görünen', 'bin', 'milyon', 'milyar', 'canlı', 'rastgele',
   'sadece', 'yalnızca', 'bile', 'ise', 'diye', 'göre', 'karşı', 'sonra', 'önce', 'doğru',
@@ -2220,8 +2221,11 @@ export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, max
   while (outWords.length > 3 && tailGuard < 6) {
     const rawLast = outWords[outWords.length - 1];
     const normLast = rawLast.replace(/[.,!?;:…)"'”’]+$/g, '').toLocaleLowerCase('tr-TR');
-    // Keep "50 bin TL" if followed by currency, but drop bare dangling "50 bin" ONLY if preceded by preposition ("içinde 50 bin" -> keep "50 bin" if it's the core number? No: "50 bin" alone is a bare scale tail!)
-    if (FRAGMENT_TRAILING_INCOMPLETE.has(normLast)) {
+    const prevWord = (outWords[outWords.length - 2] || '').replace(/[.,!?;:…)"'”’]+$/g, '').toLocaleLowerCase('tr-TR');
+    const isDanglingNonNumericKisi = normLast === 'kişi' && !/\d/.test(prevWord);
+    const isDanglingHataliSifre = normLast === 'şifre' && prevWord === 'hatalı';
+    // Keep "50 bin TL" if followed by currency, but drop bare dangling tails
+    if (FRAGMENT_TRAILING_INCOMPLETE.has(normLast) || isDanglingNonNumericKisi || isDanglingHataliSifre) {
       // If we're about to drop "bin"/"milyon" preceded by a number, drop the orphan number only if there are >= 4 other words, otherwise keep the number+scale intact
       if ((normLast === 'bin' || normLast === 'milyon' || normLast === 'milyar') && /^\d/.test(outWords[outWords.length - 2] || '')) {
         if (lang === 'tr') {
@@ -2284,14 +2288,25 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
     tagLeft = isTr ? 'TETİK' : 'TRIGGER';
     tagRight = isTr ? 'SONUÇ' : 'IMPACT';
   } else if (safeId === 'funnel_drop') {
-    const sorted = [...metrics].map((x) => x.toValue).filter((v) => v >= 10).sort((a, b) => b - a);
+    const uniqSorted = [...new Set(metrics.map((x) => Math.round(x.toValue)).filter((v) => v >= 10))].sort((a, b) => b - a);
     const fmtN = (v) => (isTr ? Math.round(v).toLocaleString('tr-TR') : Math.round(v).toLocaleString('en-US'));
     badgeText = isTr ? 'ÖLÇEK ANALİZİ' : 'FUNNEL DROP';
-    if (sorted.length >= 2) {
+    if (uniqSorted.length >= 3) {
       extra.stages = [
-        { label: isTr ? 'Gönderilen SMS' : 'Total Sent', value: fmtN(sorted[0]) },
-        { label: isTr ? 'Silen / Görmeyen' : 'Ignored / Deleted', value: fmtN(sorted.length >= 3 ? sorted[1] : Math.round(sorted[0] * 0.995)) },
-        { label: isTr ? 'Tuzağa Düşen' : 'Trapped', value: fmtN(sorted[sorted.length - 1]), highlight: true },
+        { label: isTr ? 'Gönderilen SMS' : 'Total Sent', value: fmtN(uniqSorted[0]) },
+        { label: isTr ? 'Silen / Görmeyen' : 'Ignored / Deleted', value: fmtN(uniqSorted[1]) },
+        { label: isTr ? 'Tuzağa Düşen' : 'Trapped', value: fmtN(uniqSorted[2]), highlight: true },
+      ];
+    } else if (uniqSorted.length === 2) {
+      const totalV = uniqSorted[0];
+      const secondV = uniqSorted[1];
+      // If secondV > 50% of total (e.g. 99.500 out of 100.000), it's the eliminated/ignored tier -> trapped = total - second!
+      const ignoredV = secondV > totalV * 0.5 ? secondV : Math.max(1, totalV - secondV);
+      const trappedV = secondV > totalV * 0.5 ? Math.max(1, totalV - secondV) : secondV;
+      extra.stages = [
+        { label: isTr ? 'Gönderilen SMS' : 'Total Sent', value: fmtN(totalV) },
+        { label: isTr ? 'Silen / Görmeyen' : 'Ignored / Deleted', value: fmtN(ignoredV) },
+        { label: isTr ? 'Tuzağa Düşen' : 'Trapped', value: fmtN(trappedV), highlight: true },
       ];
     }
   } else if (safeId === 'threshold_scale') {
@@ -2365,6 +2380,17 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
     badgeText = isTr ? 'DAĞILIM ANALİZİ' : 'BREAKDOWN';
   } else if (safeId === 'multi_bar_rank') {
     badgeText = isTr ? 'KARŞILAŞTIRMA SIRALAMASI' : 'RANKING';
+    if (metrics.length >= 2) {
+      extra.items = [...metrics]
+        .sort((a, b) => b.toValue - a.toValue)
+        .slice(0, 4)
+        .map((m, idx) => ({
+          label: localizeDirectorBadge(m.badge || (isTr ? `KALEM ${idx + 1}` : `ITEM ${idx + 1}`), lang),
+          value: Math.max(1, m.toValue),
+          display: m.shortLabel,
+          highlight: idx === 0,
+        }));
+    }
   } else if (safeId === 'hidden_cost_stack') {
     badgeText = isTr ? 'GİZLİ MALİYET YIĞINI' : 'HIDDEN COST';
   } else if (safeId === 'subscription_cycle') {
@@ -2427,6 +2453,10 @@ export function pickCustomSceneForText(
     if (isStrictDocTone && rule.category !== 'documentary') continue;
     // numbered_step_card is managed exclusively by detectAndAssignNumberedSteps for real 1-2-3 sequences
     if (rule.id === 'numbered_step_card') continue;
+    // V3.8.1: NEVER pick unsourced percentage charts (multi_bar_rank / donut_breakdown) unless sentence has >= 2 real numeric/percent values!
+    if ((rule.id === 'multi_bar_rank' || rule.id === 'donut_breakdown') && extractMetricsFromSentence(clean).length < 2) continue;
+    // V3.8.1: subscription_cycle ONLY when subscription / monthly rent / renewal is explicitly discussed
+    if (rule.id === 'subscription_cycle' && !/(abonelik|aylık kira|otomatik yenilen|yenileme|subscription|monthly fee)/iu.test(clean)) continue;
 
     const concreteHit = Boolean(rule.concreteRx && rule.concreteRx.test(clean));
     const abstractHit = Boolean(rule.rx && rule.rx.test(clean));
@@ -3379,18 +3409,19 @@ function evaluateSceneLocally(
       const isZeroNow = currMetric?.toValue === 0 || /\b(still at zero|from scratch|at zero|sıfır)\b/i.test(lower);
       const targetAmt = targetMetric.toValue;
       const currentAmt = isZeroNow ? 0 : Math.min(targetAmt, currMetric?.toValue || 0);
+      const isTlMetric = Boolean(targetMetric.suffix && /tl|lira|₺/i.test(targetMetric.suffix)) || (isTr && /\b(tl|lira)\b|₺/iu.test(text));
       candidates.push({
         template: 'progress_meter',
         score: 88 - humorPenalty,
         metricKeys: [targetMetric.metricKey],
         aiReason: isTr ? 'Hedef ilerleme takibi → İlerleme Çubuğu' : 'Goal tracking → Progress Meter selected',
         props: {
-          title: 'TARGET PROGRESS',
+          title: isTr ? 'İŞLEM TUTARI' : 'TARGET PROGRESS',
           current: currentAmt,
           target: targetAmt,
-          prefix: targetMetric.prefix || '$',
-          suffix: '',
-          subtitle: isZeroNow ? 'STARTING AT ZERO' : '',
+          prefix: isTlMetric ? '' : (targetMetric.prefix || (isTr ? '' : '$')),
+          suffix: isTlMetric ? (targetMetric.suffix || ' TL') : (targetMetric.suffix || ''),
+          subtitle: isZeroNow ? (isTr ? 'SIFIRDAN BAŞLIYOR' : 'STARTING AT ZERO') : '',
           milestones: [],
         },
       });
@@ -4111,12 +4142,19 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
       overrideReason = 'Insufficient stats -> switched to Kinetic Beat';
     }
   } else if (template === 'progress_meter') {
-    props.title = truncateAtWordBoundary(props.title || 'PROGRESS', 36, { maxWords: 4 });
+    const rawPmTitle = truncateAtWordBoundary(props.title || (lang === 'tr' ? 'HEDEF İLERLEME' : 'PROGRESS'), 36, { maxWords: 4 });
+    props.title = localizeDirectorBadge(rawPmTitle, lang);
     props.current = Math.max(0, Number(props.current) || 0);
     props.target = Math.max(1, Number(props.target) || 100);
-    props.prefix = props.prefix ?? '';
-    props.suffix = props.suffix || '';
-    props.subtitle = truncateAtWordBoundary(props.subtitle || '', 42, { maxWords: 5 });
+    const isTrTl = lang === 'tr' && (/\b(tl|lira)\b|₺/iu.test(cleanExcerpt) || /\btl\b/i.test(String(props.suffix || '')) || !/dolar|usd|\$/i.test(cleanExcerpt));
+    if (isTrTl && (props.prefix === '$' || !props.prefix)) {
+      props.prefix = '';
+      props.suffix = props.suffix || (/\b(tl|lira)\b|₺/iu.test(cleanExcerpt) ? ' TL' : '');
+    } else {
+      props.prefix = props.prefix ?? '';
+      props.suffix = props.suffix || '';
+    }
+    props.subtitle = localizeDirectorBadge(truncateAtWordBoundary(props.subtitle || '', 42, { maxWords: 5 }), lang);
   } else if (template === 'versus_split') {
     const leftPts = Array.isArray(props.left?.points)
       ? props.left.points.map((x) => truncateAtWordBoundary(x, 28, { maxWords: 4 })).filter(Boolean).slice(0, 3)
@@ -4219,8 +4257,14 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
     props.quote = cleanMidSentenceFragment(props.quote || fb.quote, { lang, maxWords: 15, maxChars: 124 });
     const rawQhl = truncateAtWordBoundary(props.highlightWord || pickHighlightPhrase(props.quote, lang), 38, { maxWords: 4 });
     props.highlightWord = formatLocaleNumberInText(sanitizeHighlightWord(rawQhl, props.quote, lang), lang);
-    const attr = truncateAtWordBoundary(props.attribution || '', 28, { maxWords: 3 });
-    props.attribution = attr && attr.toUpperCase() !== props.kicker.toUpperCase() ? formatLocaleNumberInText(attr, lang) : '';
+    const rawAttr = truncateAtWordBoundary(props.attribution || '', 28, { maxWords: 3 });
+    const GENERIC_QUOTE_ATTRS = new Set(['yazar', 'author', 'temel ilke', 'core principle', 'anonim', 'anonymous', 'unknown', 'editör', 'editor', 'kaynak', 'source', 'not', 'note']);
+    props.attribution =
+      rawAttr &&
+      rawAttr.toUpperCase() !== props.kicker.toUpperCase() &&
+      !GENERIC_QUOTE_ATTRS.has(rawAttr.toLocaleLowerCase('tr-TR'))
+        ? formatLocaleNumberInText(rawAttr, lang)
+        : '';
     if (props.kicker) props.kicker = formatLocaleNumberInText(props.kicker, lang);
     props.icon = props.icon ? sanitizeIconName(props.icon, isStoryTone ? 'feather' : 'sparkles') : isStoryTone ? 'feather' : '';
   } else if (template === 'spectrum_gauge') {
@@ -4610,10 +4654,14 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
     const rawId = String(props.sceneId || '').trim();
     const isStrictDocTone = tone === 'investigative' || tone === 'documentary';
     const genreViolation = (isStrictDocTone && STORY_ONLY_SCENE_IDS.has(rawId)) || (isStoryTone && !STORY_ONLY_SCENE_IDS.has(rawId) && DOC_SAFE_SCENE_IDS.has(rawId));
+    // V3.8.1: Block unsourced multi_bar_rank / donut_breakdown when sentence has < 2 real numbers & no explicit items/slices
+    const unsourcedChartViolation =
+      (rawId === 'multi_bar_rank' && !Array.isArray(props.items) && extractMetricsFromSentence(cleanExcerpt).length < 2) ||
+      (rawId === 'donut_breakdown' && !Array.isArray(props.slices) && extractMetricsFromSentence(cleanExcerpt).length < 2);
     const matched = pickCustomSceneForText(cleanExcerpt, { lang, tone });
-    const safeId = ALLOWED_CUSTOM_SCENE_IDS.has(rawId) && !genreViolation
+    const safeId = ALLOWED_CUSTOM_SCENE_IDS.has(rawId) && !genreViolation && !unsourcedChartViolation
       ? rawId
-      : matched?.sceneId || (isStoryTone ? 'cutout_lantern_roots' : 'magnifying_glass_scan');
+      : matched?.sceneId || (isStoryTone ? 'cutout_lantern_roots' : 'verdict_stamp_card');
     const fb = buildCustomScenePropsForText(safeId, cleanExcerpt, { lang });
     // Merge V3.7 parametric defaults cleanly without overwriting caller-supplied fields (e.g. numbered_step_card stepIndex/prevSteps)
     props = { ...fb, ...props, sceneId: safeId };
@@ -4800,10 +4848,10 @@ function parseStepOpener(excerpt = '') {
 // V3.8 Global Post-Chunk Pass 1: High-confidence semantic reservation rules.
 // Runs ONCE globally across ALL merged scenes so early chunks can NEVER steal topic scenes!
 const PASS1_GLOBAL_RESERVATIONS = [
-  { sceneId: 'threshold_scale', rx: /(?:15\.000|15\s*tl).*(?:simit|15\.000|küçük|tutar|eşik)|simit.*(?:15|lira|tl)/iu, score: 135 },
+  { sceneId: 'threshold_scale', rx: /(?:15\.000|15\s*tl|15\s*lira).*(?:simit|15\.000|istese|küçük|tutar|eşik)|simit.*(?:15|lira|tl)/iu, score: 135 },
   { sceneId: 'cognitive_fatigue_meter', rx: /yorgun|tehlike alarmını kapat|dikkat dağınıklığı|zihinsel yorgun/iu, score: 134 },
   { sceneId: 'card_cvv_anatomy', rx: /(?:kredi kartı|kart numara|kart bilgi).*(?:son kullanma|3 haneli|üç haneli|cvv|güvenlik kodu)/iu, score: 135 },
-  { sceneId: 'database_leak_grid', rx: /sızmış.*(?:veri\s*taban|veritaban|numara list)|veri sızıntı|numara listeleri/iu, score: 134 },
+  { sceneId: 'database_leak_grid', rx: /sızmış.*(?:veri\s*taban|veritaban|e-ticaret|numara)|veri\s*sızıntı|numara\s*listeleri/iu, score: 134 },
   { sceneId: 'network_broadcast_blast', rx: /tek bir tuşla.*(?:yüz bin|binlerce)|toplu sms|yüz binlerce.*(?:numara|mesaj|gönder)/iu, score: 134 },
   { sceneId: 'funnel_drop', rx: /(?:100\.000|yüz bin).*(?:99\.500|500|binde beş)|99\.500|binde beş/iu, score: 136 },
   { sceneId: 'logistics_volume', rx: /milyonlarca.*(?:paket|kargo)|dağıtımda.*(?:kargo|paket)|günlük kargo/iu, score: 133 },
@@ -4813,7 +4861,13 @@ const PASS1_GLOBAL_RESERVATIONS = [
   { sceneId: 'live_keystroke_stream', rx: /websocket|klavyeden bastığın her tuş|tuşa bastığın anda|tuş vuruşu.*panel/iu, score: 136 },
   { sceneId: 'middleman_proxy', rx: /operatörün ekranına|canlı kumanda paneli|ortadaki.*aracı|proxy/iu, score: 134 },
   { sceneId: 'fake_loading_spinner', rx: /lütfen bekleyin|dönen.*(?:çark|çember)|yönlendiriliyorsunuz|sahte.*yükleniyor/iu, score: 135 },
-  { sceneId: 'otp_trap_highlight', rx: /(?:38\.500|3d\s*secure).*(?:tutarı okumadan|onay kodu|şifre|6 haneli|altı haneli)|38\.500.*3d\s*secure/iu, score: 138 },
+  // V3.8.1: Prefer real amount (38.500 / tutarı okumadan / işlem için şifreniz) over generic "3D Secure" questions!
+  {
+    sceneId: 'otp_trap_highlight',
+    rx: /(?:38\.500|\d{2,3}\.\d{3}\s*(?:tl|lira)|tutarı okumadan|işlem için şifreniz).*(?:3d\s*secure|onay kodu|şifre|6 haneli|altı haneli|doğrulama)|(?:3d\s*secure|onay kodu).*(?:38\.500|tutarı okumadan|işlem için şifreniz)/iu,
+    priorityBonusRx: /38\.500|tutarı okumadan|işlem için şifreniz/iu,
+    score: 138,
+  },
   { sceneId: 'key_handover', rx: /kendi elinle.*(?:anahtar|kapı)|kapısını açıp.*anahtar|anahtarı.*ver/iu, score: 135 },
   { sceneId: 'escalation_curve', rx: /(?:50 bin|100 bin).*(?:borca dönüş|borç|katlan|tırman)|borca dönüşmesi/iu, score: 133 },
   { sceneId: 'myth_vs_reality', rx: /kapüşonlu|karanlık oda.*dahi|dahi.*san|sadece.*yaşlılar/iu, score: 134 },
@@ -4861,7 +4915,8 @@ function applyGlobalPass1SemanticLock(scenes, lockedStepIndices, { lang = 'tr', 
       const low = normalizeEditorialText(sc.scriptExcerpt || '').toLocaleLowerCase('tr-TR');
       if (!rule.rx.test(low)) continue;
       const posBonus = rule.sceneId === 'shield_lock_rules' ? (i / Math.max(1, scenes.length)) * 12 : 0;
-      const scScore = rule.score + posBonus;
+      const priBonus = rule.priorityBonusRx && rule.priorityBonusRx.test(low) ? 25 : 0;
+      const scScore = rule.score + posBonus + priBonus;
       if (scScore > bestMatchScore) {
         bestMatchScore = scScore;
         bestIdx = i;
@@ -4898,7 +4953,8 @@ function detectAndAssignNumberedSteps(scenes, { lang = 'en', tone = 'documentary
     const seq = [{ idx: i, step: 1, body: first.body }];
     let expected = 2;
     let lastIdx = i;
-    for (let j = i + 1; j < scenes.length && j <= lastIdx + 3; j++) {
+    // V3.8.1: Spaced window (gap <= 5 scenes) so multi-sentence explanations between 1/2/3 still lock the full series!
+    for (let j = i + 1; j < scenes.length && j <= lastIdx + 5; j++) {
       const hit = parseStepOpener(scenes[j]?.scriptExcerpt);
       if (hit && hit.step === expected) {
         seq.push({ idx: j, step: expected, body: hit.body });
