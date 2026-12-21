@@ -11,6 +11,7 @@
  */
 
 import { V37_DOCUMENTARY_PACK } from './v37-documentary-pack.js';
+import { V38_PACK_B_EVERGREEN } from './v37-pack-b-evergreen.js';
 
 const SCENE_MAP = new Map();
 
@@ -1608,7 +1609,8 @@ registerCustomScene({
     ctx.fillRect(docX + 52, docY + 84, docW - 104, 2);
 
     const targetRow = 3;
-    const targetText = fmtText(props.tagRight || (isTr ? 'Madde 14.2: Otomatik yenileme ve ek kesinti' : 'Clause 14.2: Auto-renewal & hidden surcharge'), helpers);
+    const fallbackTarget = props.caption || (isTr ? 'Kritik kayıt satırı doğrulandı' : 'Critical record line flagged');
+    const targetText = fmtText(props.tagRight || fallbackTarget, helpers);
     for (let r = 0; r < 7; r++) {
       const ry = docY + 136 + r * 58;
       if (r === targetRow) {
@@ -1835,3 +1837,5 @@ registerCustomScene({
 
 // Register V3.7 Modular Documentary & Systems Pack (+18 scenes -> 30 total)
 registerCustomScenePack(V37_DOCUMENTARY_PACK);
+// Register V3.8 Modular Pack B Evergreen Documentary & Economy Pack (+21 scenes -> 51 total)
+registerCustomScenePack(V38_PACK_B_EVERGREEN);

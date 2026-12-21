@@ -163,7 +163,12 @@ function formatLocaleNumber(val, { prefix = '', suffix = '', decimals = null, us
       : dec > 0 && resolvedLang === 'tr'
         ? rounded.toFixed(dec).replace('.', ',')
         : rounded.toFixed(dec);
-  return `${prefix || ''}${numStr}${suffix || ''}`;
+  let cleanSuffix = String(suffix || '');
+  // V3.8: Guarantee single space before word units ("99.500 Kişi", "38.500 TL") while keeping tight %, x, +, K/M/B
+  if (cleanSuffix && !/^\s/.test(cleanSuffix) && /^[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}/.test(cleanSuffix)) {
+    cleanSuffix = ` ${cleanSuffix}`;
+  }
+  return `${prefix || ''}${numStr}${cleanSuffix}`;
 }
 
 /**
@@ -1386,7 +1391,22 @@ const TR_BADGE_MAP = {
   'BEFORE / AFTER': 'ÖNCE / SONRA',
   'BEFORE · BASELINE': 'ÖNCE · BAŞLANGIÇ',
   'AFTER · TRANSFORMATION': 'SONRA · DÖNÜŞÜM',
-  'THE CORE': 'ASIL GERÇEK',
+  'THE CORE': 'ÇEKİRDEK',
+  CORE: 'ÇEKİRDEK',
+  'THE REAL CORE': 'ASIL ÇEKİRDEK',
+  'LAYER 01': 'KATMAN 01',
+  'LAYER 02': 'KATMAN 02',
+  'LAYER 03': 'KATMAN 03',
+  'LAYER 04': 'KATMAN 04',
+  COMPARISON: 'KARŞILAŞTIRMA',
+  'OPTION A': 'SEÇENEK A',
+  'OPTION B': 'SEÇENEK B',
+  OPTION: 'SEÇENEK',
+  'OLD WAY': 'ESKİ YÖNTEM',
+  'NEW WAY': 'YENİ YÖNTEM',
+  CAUSE: 'NEDEN',
+  TWIST: 'KIRILMA',
+  EFFECT: 'SONUÇ',
   'CLAIM AUTOPSY': 'İDDİA OTOPSİSİ',
   'BENEATH THE SURFACE': 'YÜZEYİN ALTINDA',
   'EDITORIAL NOTE': 'NOT',
@@ -4232,12 +4252,16 @@ function drawVersusSplit(props, currentMs, durationMs) {
   const dividerP = easeOutCubic(clamp01((currentMs - 140) / 520));
   const vsPop = easeSpring(clamp01((currentMs - 300) / 480), 1.6);
 
-  const left = props.left || { heading: 'OLD WAY', points: ['Take A Loan', 'Beg Sponsors'], tone: 'negative' };
-  const right = props.right || { heading: 'NEW WAY', points: ['AI Tools', 'Small Web Apps'], tone: 'positive' };
+  const isTrVs = isTurkishProps(props);
+  const rawLeft = props.left || { heading: isTrVs ? 'ESKİ YÖNTEM' : 'OLD WAY', points: ['Take A Loan', 'Beg Sponsors'], tone: 'negative' };
+  const rawRight = props.right || { heading: isTrVs ? 'YENİ YÖNTEM' : 'NEW WAY', points: ['AI Tools', 'Small Web Apps'], tone: 'positive' };
+  const left = { ...rawLeft, heading: localizeLabel(rawLeft.heading || (isTrVs ? 'SEÇENEK A' : 'OPTION A'), props) };
+  const right = { ...rawRight, heading: localizeLabel(rawRight.heading || (isTrVs ? 'SEÇENEK B' : 'OPTION B'), props) };
+  const vsTitle = localizeLabel(props.title || '', props);
 
-  drawEditorialHeader(props.title || '', th, introAlpha, 138);
+  drawEditorialHeader(vsTitle, th, introAlpha, 138);
 
-  const hasTitle = Boolean(String(props.title || '').trim());
+  const hasTitle = Boolean(String(vsTitle || '').trim());
   const cardW = 735;
   const cardH = hasTitle ? 650 : 710;
   const cardY = hasTitle ? 245 : 185;
@@ -7106,11 +7130,12 @@ function drawCausalChain(props, currentMs, durationMs) {
   const startX = (WIDTH - totalRowW) / 2;
   const baseY = title || kicker ? 355 : 315;
 
+  const isTrChain = isTurkishProps(props);
   const KIND_META = {
-    cause: { color: th.accent, tag: 'CAUSE', defaultIcon: 'zap' },
-    step: { color: th.isLight ? '#4A5160' : '#8E96A8', tag: 'STEP', defaultIcon: 'layers' },
-    twist: { color: '#D93829', tag: 'TWIST', defaultIcon: 'alert' },
-    effect: { color: '#E5A93C', tag: 'EFFECT', defaultIcon: 'target' },
+    cause: { color: th.accent, tag: isTrChain ? 'NEDEN' : 'CAUSE', defaultIcon: 'zap' },
+    step: { color: th.isLight ? '#4A5160' : '#8E96A8', tag: isTrChain ? 'ADIM' : 'STEP', defaultIcon: 'layers' },
+    twist: { color: '#D93829', tag: isTrChain ? 'KIRILMA' : 'TWIST', defaultIcon: 'alert' },
+    effect: { color: '#E5A93C', tag: isTrChain ? 'SONUÇ' : 'EFFECT', defaultIcon: 'target' },
   };
 
   rawEvents.forEach((ev, idx) => {
@@ -8384,10 +8409,10 @@ function drawLayerPeel(props, currentMs, durationMs) {
       rc.draw(lBorder);
     }
 
-    // Layer pill top-left
-    const pillTxt = `LAYER 0${i + 1}`;
+    // Layer pill top-left (localized for TR: KATMAN 01, KATMAN 02...)
+    const pillTxt = isTurkishProps(props) ? `KATMAN 0${i + 1}` : `LAYER 0${i + 1}`;
     ctx.font = fontSpec('mono', 15, 800);
-    const pw = 112;
+    const pw = Math.max(118, ctx.measureText(pillTxt).width + 32);
     drawRoundedRect(-cardW / 2 + 32, -cardH / 2 + 30, pw, 30, 999);
     ctx.fillStyle = th.badgeFill;
     ctx.fill();
@@ -8438,7 +8463,8 @@ function drawLayerPeel(props, currentMs, durationMs) {
   for (let d = 0; d < totalDots; d++) {
     const isAct = d === activeDepth;
     const isDone = d < activeDepth;
-    const lbl = d === totalDots - 1 ? 'CORE' : `L0${d + 1}`;
+    const isTrLp = isTurkishProps(props);
+    const lbl = d === totalDots - 1 ? (isTrLp ? 'ÇEKİRDEK' : 'CORE') : isTrLp ? `K0${d + 1}` : `L0${d + 1}`;
     ctx.save();
     ctx.globalAlpha = isDone ? 0.38 : 1;
     ctx.fillStyle = isAct ? (d === totalDots - 1 ? '#D93829' : th.accent) : th.muted;

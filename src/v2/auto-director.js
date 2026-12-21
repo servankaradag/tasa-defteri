@@ -252,9 +252,9 @@ export const TEMPLATE_CATALOG = {
   custom_scene: {
     family: 'illustrative',
     requiresNumbers: false,
-    use_when: 'Hand-drawn editorial/documentary scenes or story cutouts (30 parametric scenes: story=[cutout_lantern_roots, cutout_two_cups_table, cutout_distance_bridge, cutout_heart_orbit, cutout_shared_umbrella, cutout_calendar_wind, cutout_home_window], documentary=[sms_phishing_hook, leaking_pipe_money, iceberg_hidden_layers, magnifying_glass_scan, domino_chain_trigger, numbered_step_card, progressive_checklist, split_screen_compare, myth_vs_reality, funnel_drop, threshold_scale, saas_pricing_card, countdown_respawn, escalation_curve, sms_thread_spoof, fake_loading_spinner, card_cvv_anatomy, otp_trap_highlight, live_keystroke_stream, database_leak_grid, network_broadcast_blast, browser_address_bar, shield_lock_rules]).',
+    use_when: 'Hand-drawn editorial/documentary scenes or story cutouts (51 parametric scenes: story=[7 cutout_*], documentary=[44 scenes incl. revenue_split_chain, donut_breakdown, multi_bar_rank, hidden_cost_stack, subscription_cycle, balance_ledger, horizontal_timeline, cross_border_route, decision_branch, middleman_proxy, cloud_pipeline, logistics_volume, cognitive_fatigue_meter, urgency_countdown, key_handover, notification_flood, trust_badge_illusion, redacted_dossier, contract_clause_zoom, verdict_stamp_card, pros_cons_matrix, plus V3.7 pack]).',
     not_when: 'STRICT GENRE LOCK: In investigative/documentary tone NEVER pick cutout_* story scenes. On <8 min videos each sceneId may be used AT MOST ONCE (except sequential numbered_step_card 1..N).',
-    schema: '{ "sceneId": "<one of 30 custom scene IDs>", "caption": "<short 2-6 word caption or empty>", "badgeText": "<short badge or empty>", "tagLeft": "<optional short left tag>", "tagRight": "<optional short right tag>", "hatchWipe": "none"|"in"|"out"|"both" }',
+    schema: '{ "sceneId": "<one of 51 custom scene IDs>", "caption": "<short 2-6 word caption or empty>", "badgeText": "<short badge or empty>", "tagLeft": "<optional short left tag>", "tagRight": "<optional short right tag>", "hatchWipe": "none"|"in"|"out"|"both" }',
   },
   // 8. visual_slot
   broll_placeholder: {
@@ -294,7 +294,7 @@ export const DOC_CUSTOM_SCENE_IDS = [
   'iceberg_hidden_layers',
   'magnifying_glass_scan',
   'domino_chain_trigger',
-  // V3.7 Documentary & Systems Pack (+18)
+  // V3.7 Documentary & Systems Pack A (+18)
   'numbered_step_card',
   'progressive_checklist',
   'split_screen_compare',
@@ -313,6 +313,28 @@ export const DOC_CUSTOM_SCENE_IDS = [
   'network_broadcast_blast',
   'browser_address_bar',
   'shield_lock_rules',
+  // V3.8 Evergreen Documentary, Economy & Systems Pack B (+21 -> 44 documentary + 7 story = 51 custom scenes)
+  'revenue_split_chain',
+  'donut_breakdown',
+  'multi_bar_rank',
+  'hidden_cost_stack',
+  'subscription_cycle',
+  'balance_ledger',
+  'horizontal_timeline',
+  'cross_border_route',
+  'decision_branch',
+  'middleman_proxy',
+  'cloud_pipeline',
+  'logistics_volume',
+  'cognitive_fatigue_meter',
+  'urgency_countdown',
+  'key_handover',
+  'notification_flood',
+  'trust_badge_illusion',
+  'redacted_dossier',
+  'contract_clause_zoom',
+  'verdict_stamp_card',
+  'pros_cons_matrix',
 ];
 export const STORY_ONLY_SCENE_IDS = new Set(STORY_CUSTOM_SCENE_IDS);
 export const DOC_SAFE_SCENE_IDS = new Set(DOC_CUSTOM_SCENE_IDS);
@@ -320,6 +342,56 @@ export const ALLOWED_CUSTOM_SCENE_IDS = new Set([
   ...STORY_CUSTOM_SCENE_IDS,
   ...DOC_CUSTOM_SCENE_IDS,
 ]);
+// V3.8 Pass 1 topic-specific scenes: NEVER spent as generic filler in Pass 2!
+export const PASS1_RESERVED_TOPIC_SCENES = new Set([
+  'sms_thread_spoof',
+  'otp_trap_highlight',
+  'myth_vs_reality',
+  'saas_pricing_card',
+  'fake_loading_spinner',
+  'threshold_scale',
+  'funnel_drop',
+  'escalation_curve',
+  'shield_lock_rules',
+  'progressive_checklist',
+  'countdown_respawn',
+  'numbered_step_card',
+  'key_handover',
+  'card_cvv_anatomy',
+  'revenue_split_chain',
+  'cross_border_route',
+  'cognitive_fatigue_meter',
+  'logistics_volume',
+  'database_leak_grid',
+  'network_broadcast_blast',
+  'live_keystroke_stream',
+  'horizontal_timeline',
+  'middleman_proxy',
+  'sms_phishing_hook',
+  'split_screen_compare',
+]);
+// V3.8 Pass 2 isolated neutral filler pool (safe adaptable documentary visuals for rhythm relief)
+export const NEUTRAL_FILLER_SCENES = [
+  'verdict_stamp_card',
+  'decision_branch',
+  'contract_clause_zoom',
+  'redacted_dossier',
+  'pros_cons_matrix',
+  'cloud_pipeline',
+  'balance_ledger',
+  'notification_flood',
+  'trust_badge_illusion',
+  'donut_breakdown',
+  'multi_bar_rank',
+  'hidden_cost_stack',
+  'subscription_cycle',
+  'magnifying_glass_scan',
+  'iceberg_hidden_layers',
+  'domino_chain_trigger',
+  'leaking_pipe_money',
+  'urgency_countdown',
+  'browser_address_bar',
+];
 const PLAIN_TEXT_TEMPLATES = new Set(['headline_card', 'quote_card', 'kinetic_beat', 'callout_zoom']);
 export const TEMPLATE_COOLDOWN = 3;
 export const GEMINI_CHUNK_SIZE = 14;
@@ -423,7 +495,23 @@ const DIRECTOR_TR_BADGE_MAP = {
   'BEFORE / AFTER': 'ÖNCE / SONRA',
   'BEFORE · BASELINE': 'ÖNCE · BAŞLANGIÇ',
   'AFTER · TRANSFORMATION': 'SONRA · DÖNÜŞÜM',
-  'THE CORE': 'ASIL GERÇEK',
+  'THE CORE': 'ÇEKİRDEK',
+  CORE: 'ÇEKİRDEK',
+  'THE REAL CORE': 'ASIL ÇEKİRDEK',
+  'LAYER 01': 'KATMAN 01',
+  'LAYER 02': 'KATMAN 02',
+  'LAYER 03': 'KATMAN 03',
+  'LAYER 04': 'KATMAN 04',
+  COMPARISON: 'KARŞILAŞTIRMA',
+  'OPTION A': 'SEÇENEK A',
+  'OPTION B': 'SEÇENEK B',
+  OPTION: 'SEÇENEK',
+  'OLD WAY': 'ESKİ YÖNTEM',
+  'NEW WAY': 'YENİ YÖNTEM',
+  CAUSE: 'NEDEN',
+  STEP: 'ADIM',
+  TWIST: 'KIRILMA',
+  EFFECT: 'SONUÇ',
   'CLAIM AUTOPSY': 'İDDİA OTOPSİSİ',
   'BENEATH THE SURFACE': 'YÜZEYİN ALTINDA',
   CONTRAST: 'KARŞILAŞTIRMA',
@@ -854,10 +942,14 @@ function extractContentWords(text) {
     .filter((w) => w.length >= 2 && !STOPWORDS.has(w));
 }
 
-function toTitlePhrase(text, maxWords = 4, maxChars = 28) {
+export function toTitlePhrase(text, maxWords = 4, maxChars = 28) {
   const clean = shortenLabel(text, maxWords, maxChars);
   if (!clean) return '';
-  return clean.replace(/\b([a-zA-Z])(\w*)/g, (_, first, rest) => `${first.toUpperCase()}${rest}`);
+  // V3.8 Bug 4 Fix: Turkish Unicode-safe word boundary (fixes SıRadan / NasıL bug caused by ASCII \b on ı/ş/ğ/ç/ö/ü!)
+  const isTr = /[çğıöşüÇĞİÖŞÜ]/.test(clean);
+  return clean.replace(/(^|[\s(\["'“‘—–-])([a-zçğıöşü])/gu, (_, pre, ch) =>
+    `${pre}${ch.toLocaleUpperCase(isTr ? 'tr-TR' : 'en-US')}`
+  );
 }
 
 /**
@@ -1845,6 +1937,196 @@ const CUSTOM_SCENE_RULES = [
     concreteWeight: 119,
     sketch: 'magnifier',
   },
+  // V3.8 Pack B Evergreen Documentary, Economy & Systems (+21)
+  {
+    id: 'revenue_split_chain',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(yazılımı yazan|riski almıyor|aylık kira|kâr payı|kar payı|gelir paylaş|komisyon payı|platform.*operatör)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(kira|komisyon|paylaşım|yazılımcı|saha)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 88,
+    concreteWeight: 124,
+    sketch: 'coins_flow',
+  },
+  {
+    id: 'donut_breakdown',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(dağılım|dilim|yüzde.*yüzde|payı|pasta grafiği|büyük çoğunluğu|azınlığı)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(oranı|kesim|bölüm|pay)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 84,
+    concreteWeight: 112,
+    sketch: 'coins_flow',
+  },
+  {
+    id: 'multi_bar_rank',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(en yüksek|en büyük pay|sıralama|ilk sırada|zirvede|en çok)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(kıyasla|lider|üst sırada|karşılaştır)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 84,
+    concreteWeight: 112,
+    sketch: 'coins_flow',
+  },
+  {
+    id: 'hidden_cost_stack',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(gizli maliyet|ek kesinti|üstüne binen|görünmeyen bedel|gerçek fatura|borç yükü)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(maliyet|fatura|bedel|katlanarak)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 85,
+    concreteWeight: 114,
+    sketch: 'coins_flow',
+  },
+  {
+    id: 'subscription_cycle',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(tekrarlayan|abonelik döngüsü|her ay|otomatik yenilen|sürekli gelir|döngü)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(abonelik|yenileme|periyodik|aylık)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 85,
+    concreteWeight: 114,
+    sketch: 'orbit',
+  },
+  {
+    id: 'balance_ledger',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(terazi|iki kefe|ağır bas|risk dengesi|küçük yem.*büyük|kazanç.*risk)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(denge|kefe|ağır|tartı)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 84,
+    concreteWeight: 114,
+    sketch: 'coins_flow',
+  },
+  {
+    id: 'horizontal_timeline',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(eskiden.*amatör|artık öyle çalışmıyor|eskiden.*bugün|zaman içinde.*dönüştü|eski yöntem|evrim)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(eskiden|geçmişte|bugün ise|dönüştü|evrildi)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 87,
+    concreteWeight: 122,
+    sketch: 'journey',
+  },
+  {
+    id: 'cross_border_route',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(yurt dışındaki|yurt dışı.*geçit|sms geçit|sınır ötesi|yabancı sunucu|denetimsiz geçit)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(yurt dışı|rota|geçit|operatör ağı|sınır)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 89,
+    concreteWeight: 125,
+    sketch: 'bridge_thread',
+  },
+  {
+    id: 'decision_branch',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(iki yol|iki seçenek|karar anı|tıklarsan|tıklamazsan|durup bakarsan)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(seçim|karar|yol ayrımı|tercih)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 84,
+    concreteWeight: 112,
+    sketch: 'journey',
+  },
+  {
+    id: 'middleman_proxy',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(ortadaki adam|aracı|proxy|canlı kumanda paneli|operatörün ekranına|seninle banka arasında)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(kumanda paneli|sahte arayüz|aktarım|araya gir)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 90,
+    concreteWeight: 124,
+    sketch: 'bridge_thread',
+  },
+  {
+    id: 'cloud_pipeline',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(otomasyon|boru hattı|otomatik işleme|pipeline|bot akışı|makine gibi)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(otomatik|sistem|işleme|dağıtım)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 85,
+    concreteWeight: 114,
+    sketch: 'journey',
+  },
+  {
+    id: 'logistics_volume',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(milyonlarca.*paket|milyonlarca.*kargo|dağıtımda|günlük kargo|kargo hacmi)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(paket|kargo.*yoğun|teslimat.*milyon)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 88,
+    concreteWeight: 124,
+    sketch: 'ripple',
+  },
+  {
+    id: 'cognitive_fatigue_meter',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(yorgun|tehlike alarmını kapat|dikkat dağınıklığı|zihinsel yorgun|dalgınlık|alarm sistemi.*kapat)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(yorgunluk|dalgın|dikkat|beyin|zihin)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 89,
+    concreteWeight: 125,
+    sketch: 'ripple',
+  },
+  {
+    id: 'urgency_countdown',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(aciliyet|süre doluyor|iade edilecek|son 24 saat|hemen işlem|zaman baskısı)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(acele|panik|hemen|süre|vakit)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 86,
+    concreteWeight: 116,
+    sketch: 'hourglass',
+  },
+  {
+    id: 'key_handover',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(kendi elinle.*anahtar|anahtarı.*ver|kapısını açıp|kasayı açıp|kendi ellerinle)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(anahtar|kilit.*aç|teslim et)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 90,
+    concreteWeight: 126,
+    sketch: 'magnifier',
+  },
+  {
+    id: 'notification_flood',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(bildirim yağmuru|gün boyu.*bildirim|onlarca bildirim|mesaj gürültüsü)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(bildirim|ekranına düşen|gürültü)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 84,
+    concreteWeight: 114,
+    sketch: 'ripple',
+  },
+  {
+    id: 'trust_badge_illusion',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(kilit simgesi|kilit ikonu|resmi logo|tanıdık arayüz|güvenli san|güven sinyali)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(taklit|logo|kilit|güven|resmi görün)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 86,
+    concreteWeight: 118,
+    sketch: 'magnifier',
+  },
+  {
+    id: 'redacted_dossier',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(dosya|deşifre|gizli kayıt|sansür|arka plan.*kayıt)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(bulgu|rapor|kayıt|gizli)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 82,
+    concreteWeight: 110,
+    sketch: 'magnifier',
+  },
+  {
+    id: 'contract_clause_zoom',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(küçük puntolu|küçük yazı|tek satır|gözden kaçan satır|tutarı okumadan)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(satır|detay|okumadan|gözden kaç)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 83,
+    concreteWeight: 112,
+    sketch: 'magnifier',
+  },
+  {
+    id: 'verdict_stamp_card',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(sonuç olarak|özetle|kanıtlandı|asıl gerçek şu|temel bulgu)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(gerçek|bulgu|sonuç|karar)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 80,
+    concreteWeight: 108,
+    sketch: 'magnifier',
+  },
+  {
+    id: 'pros_cons_matrix',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(görünen.*gerçek|risk.*önlem|artı.*eksi|iki yüzü)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(karşılaştırma|tablo|fark|iki taraf)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 82,
+    concreteWeight: 110,
+    sketch: 'bridge_thread',
+  },
 ];
 
 export function pickMicroSketchForSentence(text, { tone = 'documentary', fallbackIndex = 0 } = {}) {
@@ -1869,8 +2151,9 @@ const FRAGMENT_LEADING_CONNECTORS_RX =
   /^(?:veya|ve|ama|fakat|ancak|çünkü|ki|de|da|ya da|ile|hatta|oysa|üstelik|yani|and|or|but|so|because|while|which|that)\s+/iu;
 
 const FRAGMENT_TRAILING_INCOMPLETE = new Set([
-  've', 'veya', 'ama', 'fakat', 'ancak', 'ile', 'için', 'gibi', 'kadar', 'de', 'da', 'ki',
-  'bir', 'bu', 'şu', 'o', 'daha', 'en', 'çok', 'her', 'hiç', 'içinde', 'üzerinde', 'altında',
+  've', 'veya', 'ya', 'ama', 'fakat', 'ancak', 'ile', 'için', 'gibi', 'kadar', 'de', 'da', 'ki',
+  'bir', 'bu', 'şu', 'o', 'daha', 'en', 'çok', 'her', 'hiç', 'içinde', 'üzerinde', 'üstünde', 'altında',
+  'yeni', 'acemi', 'olduğu', 'linkin', 'kartı', 'kartın', 'mesajın', 'sitenin', 'bankanın',
   'üretilen', 'olmuş', 'olan', 'edilen', 'yapılan', 'gelen', 'giden', 'kalan', 'verilen', 'alan',
   'gönderilen', 'bekleyen', 'çalışan', 'görünen', 'bin', 'milyon', 'milyar', 'canlı', 'rastgele',
   'sadece', 'yalnızca', 'bile', 'ise', 'diye', 'göre', 'karşı', 'sonra', 'önce', 'doğru',
@@ -1878,11 +2161,27 @@ const FRAGMENT_TRAILING_INCOMPLETE = new Set([
 ]);
 
 /**
- * V3.7 Bug 2 Fix: Cleans mid-sentence split fragments ("...listeleri veya rastgele üretilen",
- * "...birkaç dakika içinde 50 bin") into complete, punchy 4-9 word editorial phrases without touching timestamps.
+ * V3.8 Bug 5: Strips stray unmatched double quotes (") so cards NEVER display a dangling open quote.
+ */
+export function balanceOrStripQuotes(text = '') {
+  let s = String(text || '');
+  const straightCount = (s.match(/"/g) || []).length;
+  if (straightCount % 2 === 1) {
+    s = s.replace(/"/g, '');
+  }
+  const openCurly = (s.match(/“/g) || []).length;
+  const closeCurly = (s.match(/”/g) || []).length;
+  if (openCurly !== closeCurly) {
+    s = s.replace(/[“”]/g, '');
+  }
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * V3.7/V3.8 Bug 2 & 5 Fix: Cleans mid-sentence split fragments and stray quotes into complete 4-9 word editorial phrases.
  */
 export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, maxChars = 76 } = {}) {
-  let s = normalizeEditorialText(text)
+  let s = balanceOrStripQuotes(normalizeEditorialText(text))
     .replace(/^[.,;:—–\-…\s]+/, '')
     .replace(/\.\.\.+$/, '')
     .trim();
@@ -1918,7 +2217,7 @@ export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, max
   // Strip dangling trailing modifiers / incomplete tails ("...rastgele üretilen", "...içinde 50 bin")
   const outWords = s.split(/\s+/).filter(Boolean);
   let tailGuard = 0;
-  while (outWords.length > 3 && tailGuard < 3) {
+  while (outWords.length > 3 && tailGuard < 6) {
     const rawLast = outWords[outWords.length - 1];
     const normLast = rawLast.replace(/[.,!?;:…)"'”’]+$/g, '').toLocaleLowerCase('tr-TR');
     // Keep "50 bin TL" if followed by currency, but drop bare dangling "50 bin" ONLY if preceded by preposition ("içinde 50 bin" -> keep "50 bin" if it's the core number? No: "50 bin" alone is a bare scale tail!)
@@ -1980,6 +2279,7 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
     tagRight = isTr ? 'ALTINDAKİ GERÇEK' : 'BENEATH';
   } else if (safeId === 'magnifying_glass_scan') {
     badgeText = isTr ? 'İNCELEME' : 'INSPECT';
+    tagRight = caption || (isTr ? 'Kritik kayıt satırı doğrulandı' : 'Critical record line flagged');
   } else if (safeId === 'domino_chain_trigger') {
     tagLeft = isTr ? 'TETİK' : 'TRIGGER';
     tagRight = isTr ? 'SONUÇ' : 'IMPACT';
@@ -2047,6 +2347,56 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
     badgeText = isTr ? 'KONTROL LİSTESİ' : 'CHECKLIST';
   } else if (safeId === 'numbered_step_card') {
     badgeText = isTr ? 'ADIM' : 'STEP';
+  } else if (safeId === 'revenue_split_chain') {
+    badgeText = isTr ? 'GELİR & RİSK PAYLAŞIMI' : 'REVENUE SPLIT';
+  } else if (safeId === 'cross_border_route') {
+    badgeText = isTr ? 'SINIR ÖTESİ ROTA' : 'CROSS-BORDER ROUTE';
+  } else if (safeId === 'cognitive_fatigue_meter') {
+    badgeText = isTr ? 'DİKKAT & YORGUNLUK KADRANI' : 'ATTENTION METER';
+  } else if (safeId === 'key_handover') {
+    badgeText = isTr ? 'KENDİ ELİNLE ANAHTAR TESLİMİ' : 'KEY HANDOVER';
+  } else if (safeId === 'middleman_proxy') {
+    badgeText = isTr ? 'ORTADAKİ ARACI (PROXY)' : 'LIVE RELAY PROXY';
+  } else if (safeId === 'horizontal_timeline') {
+    badgeText = isTr ? 'ZAMANSAL EVRİM' : 'EVOLUTION';
+  } else if (safeId === 'logistics_volume') {
+    badgeText = isTr ? 'GÜNLÜK KARGO HACMİ' : 'DAILY VOLUME';
+  } else if (safeId === 'donut_breakdown') {
+    badgeText = isTr ? 'DAĞILIM ANALİZİ' : 'BREAKDOWN';
+  } else if (safeId === 'multi_bar_rank') {
+    badgeText = isTr ? 'KARŞILAŞTIRMA SIRALAMASI' : 'RANKING';
+  } else if (safeId === 'hidden_cost_stack') {
+    badgeText = isTr ? 'GİZLİ MALİYET YIĞINI' : 'HIDDEN COST';
+  } else if (safeId === 'subscription_cycle') {
+    badgeText = isTr ? 'ABONELİK DÖNGÜSÜ' : 'SUBSCRIPTION CYCLE';
+  } else if (safeId === 'balance_ledger') {
+    badgeText = isTr ? 'RİSK TERAZİSİ' : 'RISK BALANCE';
+    const sorted = [...metrics].sort((a, b) => a.toValue - b.toValue);
+    if (sorted.length >= 2) {
+      extra.leftValue = sorted[0].shortLabel;
+      extra.rightValue = sorted[sorted.length - 1].shortLabel;
+    }
+  } else if (safeId === 'decision_branch') {
+    badgeText = isTr ? 'KARAR AĞACI' : 'DECISION TREE';
+  } else if (safeId === 'cloud_pipeline') {
+    badgeText = isTr ? 'OTOMASYON BORU HATTI' : 'AUTOMATION PIPELINE';
+  } else if (safeId === 'urgency_countdown') {
+    badgeText = isTr ? 'SÜRE DOLUYOR · ACİLİYET' : 'URGENCY PRESSURE';
+  } else if (safeId === 'notification_flood') {
+    badgeText = isTr ? 'BİLDİRİM GÜRÜLTÜSÜ' : 'NOTIFICATION FLOOD';
+  } else if (safeId === 'trust_badge_illusion') {
+    badgeText = isTr ? 'SAHTE GÜVEN SİNYALİ' : 'TRUST ILLUSION';
+  } else if (safeId === 'redacted_dossier') {
+    badgeText = isTr ? 'ARAŞTIRMA DOSYASI' : 'CASE DOSSIER';
+  } else if (safeId === 'contract_clause_zoom') {
+    badgeText = isTr ? 'KRİTİK SATIR ODAĞI' : 'CRITICAL LINE';
+    extra.focusLine = caption || (isTr ? 'Gözden kaçan kritik detay' : 'Overlooked critical detail');
+  } else if (safeId === 'verdict_stamp_card') {
+    badgeText = isTr ? 'OTOPSİ BULGUSU' : 'FINDING';
+    extra.title = caption || (isTr ? 'Temel bulgu doğrulandı.' : 'Core finding confirmed.');
+    extra.stamp = isDangerTone(clean) ? (isTr ? 'TUZAK' : 'TRAP') : (isTr ? 'KANITLANDI' : 'CONFIRMED');
+  } else if (safeId === 'pros_cons_matrix') {
+    badgeText = isTr ? 'GÖRÜNEN VS GERÇEK' : 'SURFACE VS REALITY';
   }
 
   return {
@@ -3779,14 +4129,17 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
       props = buildGroundedKineticBeat(cleanExcerpt);
       overrideReason = 'Incomplete contrast -> switched to Kinetic Beat';
     } else {
-      props.title = truncateAtWordBoundary(props.title || 'COMPARISON', 38, { maxWords: 5 });
+      const vsTitle = localizeDirectorBadge(truncateAtWordBoundary(props.title || (lang === 'tr' ? 'KARŞILAŞTIRMA' : 'COMPARISON'), 38, { maxWords: 5 }), lang);
+      const lHead = localizeDirectorBadge(truncateAtWordBoundary(props.left?.heading || (lang === 'tr' ? 'SEÇENEK A' : 'OLD WAY'), 22, { maxWords: 3 }), lang);
+      const rHead = localizeDirectorBadge(truncateAtWordBoundary(props.right?.heading || (lang === 'tr' ? 'SEÇENEK B' : 'NEW WAY'), 22, { maxWords: 3 }), lang);
+      props.title = vsTitle;
       props.left = {
-        heading: truncateAtWordBoundary(props.left?.heading || 'OLD WAY', 22, { maxWords: 3 }),
+        heading: lHead,
         points: leftPts,
         tone: ['negative', 'neutral', 'positive'].includes(String(props.left?.tone || '').toLowerCase()) ? String(props.left.tone).toLowerCase() : 'negative',
       };
       props.right = {
-        heading: truncateAtWordBoundary(props.right?.heading || 'NEW WAY', 22, { maxWords: 3 }),
+        heading: rHead,
         points: rightPts,
         tone: ['negative', 'neutral', 'positive'].includes(String(props.right?.tone || '').toLowerCase()) ? String(props.right.tone).toLowerCase() : 'positive',
       };
@@ -4282,6 +4635,13 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
     props.hatchWipe = ALLOWED_HATCH_WIPES.has(hw) ? hw : 'none';
   }
 
+  // V3.8 Bug 5: Strip unmatched stray quotes (") across all visible string props
+  for (const field of ['headline', 'quote', 'text', 'highlightQuote', 'caption', 'title', 'subtitle', 'claim', 'focusLine']) {
+    if (typeof props[field] === 'string' && props[field].includes('"')) {
+      props[field] = balanceOrStripQuotes(props[field]);
+    }
+  }
+
   // V3.7 Bug 3 Fix: Guarantee 0 English badge/kicker leakage in Turkish renders across ALL templates
   if (lang === 'tr') {
     for (const field of ['kicker', 'topBadge', 'badge', 'badgeText', 'source', 'sourceLabel', 'stamp', 'finalStamp', 'docType', 'tagLeft', 'tagRight']) {
@@ -4413,28 +4773,114 @@ function parseStepOpener(excerpt = '') {
   // Normalize Turkish dotted capital İ -> i before regex matching (JS /iu does NOT fold U+0130 to ASCII i!)
   const low = s.toLocaleLowerCase('tr-TR');
   const patterns = [
-    { step: 1, rx: /^(?:bir|1|birincisi|birinci\s+(?:adım|kural|refleks|nokta|madde)|ilk\s+(?:adım|kural|refleks|nokta|madde)|first(?:ly)?|step\s*1)\s*[:.)—–-]+\s*/u },
+    { step: 1, rx: /^(?:bir|1|birincisi|birinci\s+(?:adım|kural|refleks|nokta|madde)|ilk\s+(?:adım|kural|refleks|nokta|madde)|first(?:ly)?|step\s*1)\s*[,:.)—–-]+\s*/u },
     { step: 1, rx: /^(?:birincisi|birinci\s+(?:adım|kural|refleks|nokta|madde)|ilk\s+(?:adım|kural|refleks|nokta|madde))\s+/u },
-    { step: 2, rx: /^(?:iki|2|ikincisi|ikinci\s+(?:adım|kural|refleks|nokta|madde)|second(?:ly)?|step\s*2)\s*[:.)—–-]+\s*/u },
+    { step: 2, rx: /^(?:iki|2|ikincisi|ikinci\s+(?:adım|kural|refleks|nokta|madde)|second(?:ly)?|step\s*2)\s*[,:.)—–-]+\s*/u },
     { step: 2, rx: /^(?:ikincisi|ikinci\s+(?:adım|kural|refleks|nokta|madde))\s+/u },
-    { step: 3, rx: /^(?:üç|3|üçüncüsü|üçüncü\s+(?:adım|kural|refleks|nokta|madde)|third(?:ly)?|step\s*3)\s*[:.)—–-]+\s*/u },
+    { step: 3, rx: /^(?:üç|3|üçüncüsü|üçüncü\s+(?:adım|kural|refleks|nokta|madde)|third(?:ly)?|step\s*3)\s*[,:.)—–-]+\s*/u },
     { step: 3, rx: /^(?:üçüncüsü|üçüncü\s+(?:adım|kural|refleks|nokta|madde))\s+/u },
-    { step: 4, rx: /^(?:dört|4|dördüncüsü|dördüncü\s+(?:adım|kural|refleks|nokta|madde)|fourth(?:ly)?|step\s*4)\s*[:.)—–-]+\s*/u },
+    { step: 4, rx: /^(?:dört|4|dördüncüsü|dördüncü\s+(?:adım|kural|refleks|nokta|madde)|fourth(?:ly)?|step\s*4)\s*[,:.)—–-]+\s*/u },
     { step: 4, rx: /^(?:dördüncüsü|dördüncü\s+(?:adım|kural|refleks|nokta|madde))\s+/u },
-    { step: 5, rx: /^(?:beş|5|beşincisi|beşinci\s+(?:adım|kural|refleks|nokta|madde)|fifth(?:ly)?|step\s*5)\s*[:.)—–-]+\s*/u },
+    { step: 5, rx: /^(?:beş|5|beşincisi|beşinci\s+(?:adım|kural|refleks|nokta|madde)|fifth(?:ly)?|step\s*5)\s*[,:.)—–-]+\s*/u },
   ];
   for (const p of patterns) {
     const m = low.match(p.rx);
     if (m) {
-      // Slice body from original casing using length of matched prefix (accounting for İ->i length diff if any)
-      const sepMatch = s.match(/^[^:.)—–-]+[:.)—–-]+\s*/u);
-      const body = (sepMatch && m[0].includes(':') ? s.slice(sepMatch[0].length) : s.slice(m[0].length)).trim();
+      const sepMatch = s.match(/^[^,:.)—–-]+[,:.)—–-]+\s*/u);
+      const hasPunct = /[,:.)—–-]/.test(m[0]);
+      const body = (sepMatch && hasPunct ? s.slice(sepMatch[0].length) : s.slice(m[0].length)).trim();
       if (body.length >= 4) {
         return { step: p.step, body };
       }
     }
   }
   return null;
+}
+
+// V3.8 Global Post-Chunk Pass 1: High-confidence semantic reservation rules.
+// Runs ONCE globally across ALL merged scenes so early chunks can NEVER steal topic scenes!
+const PASS1_GLOBAL_RESERVATIONS = [
+  { sceneId: 'threshold_scale', rx: /(?:15\.000|15\s*tl).*(?:simit|15\.000|küçük|tutar|eşik)|simit.*(?:15|lira|tl)/iu, score: 135 },
+  { sceneId: 'cognitive_fatigue_meter', rx: /yorgun|tehlike alarmını kapat|dikkat dağınıklığı|zihinsel yorgun/iu, score: 134 },
+  { sceneId: 'card_cvv_anatomy', rx: /(?:kredi kartı|kart numara|kart bilgi).*(?:son kullanma|3 haneli|üç haneli|cvv|güvenlik kodu)/iu, score: 135 },
+  { sceneId: 'database_leak_grid', rx: /sızmış.*(?:veri\s*taban|veritaban|numara list)|veri sızıntı|numara listeleri/iu, score: 134 },
+  { sceneId: 'network_broadcast_blast', rx: /tek bir tuşla.*(?:yüz bin|binlerce)|toplu sms|yüz binlerce.*(?:numara|mesaj|gönder)/iu, score: 134 },
+  { sceneId: 'funnel_drop', rx: /(?:100\.000|yüz bin).*(?:99\.500|500|binde beş)|99\.500|binde beş/iu, score: 136 },
+  { sceneId: 'logistics_volume', rx: /milyonlarca.*(?:paket|kargo)|dağıtımda.*(?:kargo|paket)|günlük kargo/iu, score: 133 },
+  { sceneId: 'cross_border_route', rx: /yurt dışındaki.*(?:sms|geçit)|yurt dışı.*geçit|sınır ötesi/iu, score: 135 },
+  { sceneId: 'sms_thread_spoof', rx: /sms spoofing|gönderici başlığı|eski mesajların.*altına|aynı sohbet/iu, score: 136 },
+  { sceneId: 'horizontal_timeline', rx: /eskiden.*(?:amatör|elle)|artık öyle çalışmıyor|eskiden.*bugün/iu, score: 132 },
+  { sceneId: 'live_keystroke_stream', rx: /websocket|klavyeden bastığın her tuş|tuşa bastığın anda|tuş vuruşu.*panel/iu, score: 136 },
+  { sceneId: 'middleman_proxy', rx: /operatörün ekranına|canlı kumanda paneli|ortadaki.*aracı|proxy/iu, score: 134 },
+  { sceneId: 'fake_loading_spinner', rx: /lütfen bekleyin|dönen.*(?:çark|çember)|yönlendiriliyorsunuz|sahte.*yükleniyor/iu, score: 135 },
+  { sceneId: 'otp_trap_highlight', rx: /(?:38\.500|3d\s*secure).*(?:tutarı okumadan|onay kodu|şifre|6 haneli|altı haneli)|38\.500.*3d\s*secure/iu, score: 138 },
+  { sceneId: 'key_handover', rx: /kendi elinle.*(?:anahtar|kapı)|kapısını açıp.*anahtar|anahtarı.*ver/iu, score: 135 },
+  { sceneId: 'escalation_curve', rx: /(?:50 bin|100 bin).*(?:borca dönüş|borç|katlan|tırman)|borca dönüşmesi/iu, score: 133 },
+  { sceneId: 'myth_vs_reality', rx: /kapüşonlu|karanlık oda.*dahi|dahi.*san|sadece.*yaşlılar/iu, score: 134 },
+  { sceneId: 'saas_pricing_card', rx: /phishing-as-a-service|7\/24 teknik destek|hazır.*phishing kit|aylık abonelik.*kit/iu, score: 136 },
+  { sceneId: 'revenue_split_chain', rx: /yazılımı yazan kişi riski almıyor|aylık kira.*kâr payı|aylık kira.*kar payı|yazılımcı.*riski alm/iu, score: 136 },
+  { sceneId: 'countdown_respawn', rx: /kapatıldığı an|(?:3|üç) dakika içinde.*yenisi|kapatılsa bile.*yenisi/iu, score: 135 },
+  { sceneId: 'shield_lock_rules', rx: /(?:üç refleks|korunmak için|altın kural|kendini kalıcı olarak.*koru)/iu, score: 131 },
+];
+
+function applyGlobalPass1SemanticLock(scenes, lockedStepIndices, { lang = 'tr', tone = 'documentary' } = {}) {
+  const lockedPass1Indices = new Set();
+  if (tone === 'story' || !Array.isArray(scenes) || scenes.length === 0) return lockedPass1Indices;
+  const isTr = lang === 'tr';
+  const claimedSceneIndices = new Set(lockedStepIndices);
+  const claimedSceneIds = new Set();
+
+  // First: release any premature chunk assignment of a Pass 1 topic sceneId that does NOT genuinely match its rule
+  for (let i = 0; i < scenes.length; i++) {
+    const sc = scenes[i];
+    if (sc.template !== 'custom_scene') continue;
+    const sid = String(sc.props?.sceneId || '').trim();
+    if (sid === 'numbered_step_card' && !lockedStepIndices.has(i)) {
+      sc.template = 'kinetic_beat';
+      sc.props = buildGroundedKineticBeat(sc.scriptExcerpt || '');
+      sc.aiReason = isTr ? 'Tekil adım kartı temizlendi → Kinetik Tipografi' : 'Standalone step card cleared → Kinetic Beat';
+      continue;
+    }
+    const rule = PASS1_GLOBAL_RESERVATIONS.find((r) => r.sceneId === sid);
+    if (rule && !rule.rx.test(normalizeEditorialText(sc.scriptExcerpt || '').toLocaleLowerCase('tr-TR'))) {
+      sc.template = 'kinetic_beat';
+      sc.props = buildGroundedKineticBeat(sc.scriptExcerpt || '');
+      sc.aiReason = isTr ? 'Erken sahne serbest bırakıldı → Pass 1 kilidi' : 'Released premature topic scene for Pass 1';
+    }
+  }
+
+  // Second: scan ALL merged scenes globally for each Pass 1 reservation and lock the highest-scoring true match!
+  for (const rule of PASS1_GLOBAL_RESERVATIONS) {
+    if (claimedSceneIds.has(rule.sceneId)) continue;
+    let bestIdx = -1;
+    let bestMatchScore = -1;
+    for (let i = 0; i < scenes.length; i++) {
+      if (claimedSceneIndices.has(i)) continue;
+      const sc = scenes[i];
+      if (!sc || sc.template === 'broll_placeholder') continue;
+      const low = normalizeEditorialText(sc.scriptExcerpt || '').toLocaleLowerCase('tr-TR');
+      if (!rule.rx.test(low)) continue;
+      const posBonus = rule.sceneId === 'shield_lock_rules' ? (i / Math.max(1, scenes.length)) * 12 : 0;
+      const scScore = rule.score + posBonus;
+      if (scScore > bestMatchScore) {
+        bestMatchScore = scScore;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx >= 0) {
+      const sc = scenes[bestIdx];
+      const built = buildCustomScenePropsForText(rule.sceneId, sc.scriptExcerpt || '', { lang });
+      sc.template = 'custom_scene';
+      sc.props = { ...built, _lockedPass1: true };
+      sc.aiReason = isTr
+        ? `Global Pass 1 semantik kilidi (${rule.sceneId})`
+        : `Global Pass 1 semantic lock (${rule.sceneId})`;
+      claimedSceneIndices.add(bestIdx);
+      claimedSceneIds.add(rule.sceneId);
+      lockedPass1Indices.add(bestIdx);
+    }
+  }
+  return lockedPass1Indices;
 }
 
 function detectAndAssignNumberedSteps(scenes, { lang = 'en', tone = 'documentary' } = {}) {
@@ -4692,8 +5138,10 @@ function enforceDirectorGuardrails(
     sweepUsage.set(cur.template, (sweepUsage.get(cur.template) || 0) + 1);
   }
 
-  // Step 5B: Illustrative Mix Balance, Strict Genre Lock, Hard Cooldown & Auto 1-2-3 Step Sequences (V3.7)
+  // Step 5B: Global Post-Chunk 2-Pass Semantic Lock, Illustrative Mix Balance, Strict Genre Lock, Hard Cooldown & Auto 1-2-3 Steps (V3.8)
   const lockedStepIndices = detectAndAssignNumberedSteps(sanitized, { lang, tone: safeTone });
+  const lockedPass1Indices = applyGlobalPass1SemanticLock(sanitized, lockedStepIndices, { lang, tone: safeTone });
+  const allLockedIndices = new Set([...lockedStepIndices, ...lockedPass1Indices]);
   {
     const nonBrollIndices = sanitized
       .map((s, idx) => ({ idx, s }))
@@ -4703,10 +5151,10 @@ function enforceDirectorGuardrails(
     const poolCap = safeTone === 'story' ? STORY_CUSTOM_SCENE_IDS.length : DOC_CUSTOM_SCENE_IDS.length;
     const rawTarget =
       safeMix === 'story_heavy'
-        ? Math.min(isUnderEightMin ? poolCap : gfxTotal, Math.max(1, Math.round(gfxTotal * 0.62)))
+        ? Math.min(isUnderEightMin ? poolCap : gfxTotal, Math.max(allLockedIndices.size, Math.round(gfxTotal * 0.62)))
         : safeMix === 'balanced'
-          ? Math.min(isUnderEightMin ? poolCap : gfxTotal, gfxTotal >= 3 ? Math.max(1, Math.round(gfxTotal * 0.34)) : 0)
-          : Math.min(Math.max(1, lockedStepIndices.size), gfxTotal);
+          ? Math.min(isUnderEightMin ? poolCap : gfxTotal, Math.max(allLockedIndices.size, gfxTotal >= 3 ? Math.round(gfxTotal * 0.42) : 0))
+          : Math.min(Math.max(1, allLockedIndices.size), gfxTotal);
     const minTarget =
       safeMix === 'story_heavy'
         ? Math.min(isUnderEightMin ? poolCap : gfxTotal, gfxTotal >= 8 ? Math.max(5, Math.round(gfxTotal * 0.55)) : Math.max(1, Math.round(gfxTotal * 0.55)))
@@ -4714,22 +5162,22 @@ function enforceDirectorGuardrails(
           ? Math.min(isUnderEightMin ? poolCap : gfxTotal, gfxTotal >= 5 ? Math.max(2, Math.round(gfxTotal * 0.25)) : gfxTotal >= 3 ? 1 : 0)
           : 0;
     const maxAllowed = Math.max(
-      lockedStepIndices.size,
+      allLockedIndices.size,
       safeMix === 'story_heavy'
-        ? Math.min(isUnderEightMin ? poolCap + lockedStepIndices.size : gfxTotal, Math.max(minTarget, Math.ceil(gfxTotal * 0.70)))
+        ? Math.min(isUnderEightMin ? poolCap + lockedStepIndices.size : gfxTotal, Math.max(minTarget, Math.ceil(gfxTotal * 0.72)))
         : safeMix === 'balanced'
-          ? Math.min(isUnderEightMin ? poolCap + lockedStepIndices.size : gfxTotal, Math.max(minTarget, Math.ceil(gfxTotal * 0.44)))
-          : Math.max(2, lockedStepIndices.size)
+          ? Math.min(isUnderEightMin ? poolCap + lockedStepIndices.size : gfxTotal, Math.max(minTarget, Math.ceil(gfxTotal * 0.56)))
+          : Math.max(2, allLockedIndices.size)
     );
 
-    // 1) If too many custom_scenes for the selected mix, downgrade excess (NEVER downgrade locked 1-2-3 steps)
+    // 1) If too many custom_scenes for the selected mix, downgrade excess (NEVER downgrade Pass 1 locks or 1-2-3 steps!)
     let currentCustom = sanitized.filter((s) => s.template === 'custom_scene');
     if (currentCustom.length > maxAllowed) {
       const scored = sanitized
         .map((s, idx) => ({
           idx,
-          locked: lockedStepIndices.has(idx),
-          score: lockedStepIndices.has(idx)
+          locked: allLockedIndices.has(idx),
+          score: allLockedIndices.has(idx)
             ? 9999
             : pickCustomSceneForText(s.scriptExcerpt, { lang, tone: safeTone })?.score || 50,
         }))
@@ -4751,9 +5199,9 @@ function enforceDirectorGuardrails(
       }
     }
 
-    // 2) Ensure no more than 2 consecutive non-step custom_scene cards (breathing editorial card in between)
+    // 2) Ensure no more than 2 consecutive unlocked custom_scene cards (NEVER break locked Pass 1 or 1-2-3 steps!)
     for (let i = 2; i < sanitized.length; i++) {
-      if (lockedStepIndices.has(i)) continue;
+      if (allLockedIndices.has(i)) continue;
       if (
         sanitized[i].template === 'custom_scene' &&
         sanitized[i - 1].template === 'custom_scene' &&
@@ -4772,15 +5220,16 @@ function enforceDirectorGuardrails(
       }
     }
 
-    // 3) Promote top semantic candidates to custom_scene until reaching minTarget / rawTarget
+    // 3) Promote top semantic candidates to custom_scene until reaching minTarget / rawTarget (excluding reserved Pass 1 IDs!)
     let customCount = sanitized.filter((s) => s.template === 'custom_scene').length;
     if (customCount < minTarget) {
-      const usedNow = new Set(
-        sanitized.filter((s) => s.template === 'custom_scene').map((s) => s.props?.sceneId).filter(Boolean)
-      );
+      const usedNow = new Set([
+        ...sanitized.filter((s) => s.template === 'custom_scene').map((s) => s.props?.sceneId).filter(Boolean),
+        ...(isStrictDocTone ? PASS1_RESERVED_TOPIC_SCENES : []),
+      ]);
       const promotable = sanitized
         .map((s, idx) => {
-          if (s.template === 'custom_scene' || s.template === 'broll_placeholder') return null;
+          if (s.template === 'custom_scene' || s.template === 'broll_placeholder' || allLockedIndices.has(idx)) return null;
           const isDataHero = ['rolling_counter', 'bar_chart', 'stat_grid', 'line_chart', 'progress_meter', 'code_window', 'claim_autopsy', 'document_forensics', 'evidence_board'].includes(s.template);
           if (isDataHero && safeMix !== 'story_heavy') return null;
           const match = pickCustomSceneForText(s.scriptExcerpt, {
@@ -4827,21 +5276,21 @@ function enforceDirectorGuardrails(
       }
     }
 
-    // 4) V3.7 Hard Cooldown & Strict Genre Lock Sweep across ALL custom_scene cards:
+    // 4) V3.8 Hard Cooldown, Strict Genre Lock & Global Caps across ALL scenes:
     //    - < 8 min (< 480s): each non-step custom sceneId used AT MOST ONCE (max 1)
-    //    - >= 8 min: max 2 uses AND >= 180s gap between startSec
+    //    - layer_peel (depth_layers) <= 1 AND sms_phishing_hook (phishing_hook) <= 1 on < 8 min!
+    //    - numbered_step_card NEVER allowed standalone outside lockedStepIndices!
     //    - investigative/documentary: ZERO story-only cutout scenes allowed
     const sceneUseTimes = new Map();
     const usedIdsFinal = new Set();
     let lastCustomId = '';
-    let customSeqIdx = 0;
-    const totalCustomFinal = sanitized.filter((s) => s.template === 'custom_scene').length;
+    let layerPeelCount = 0;
 
     const canUseSceneIdAt = (sid, startSec, isLockedStep) => {
       if (!ALLOWED_CUSTOM_SCENE_IDS.has(sid)) return false;
       if (isStrictDocTone && STORY_ONLY_SCENE_IDS.has(sid)) return false;
       if (safeTone === 'story' && !STORY_ONLY_SCENE_IDS.has(sid)) return false;
-      if (isLockedStep && sid === 'numbered_step_card') return true;
+      if (sid === 'numbered_step_card') return Boolean(isLockedStep);
       if (sid === lastCustomId) return false;
       const times = sceneUseTimes.get(sid) || [];
       if (isUnderEightMin) return times.length < 1;
@@ -4849,6 +5298,19 @@ function enforceDirectorGuardrails(
       if (times.length === 1 && Math.abs(startSec - times[0]) < 180) return false;
       return true;
     };
+
+    // Global cap on layer_peel (depth_layers <= 1 on < 8 min!)
+    for (let i = 0; i < sanitized.length; i++) {
+      const sc = sanitized[i];
+      if (sc.template === 'layer_peel') {
+        layerPeelCount++;
+        if (isUnderEightMin && layerPeelCount > 1) {
+          sc.template = 'kinetic_beat';
+          sc.props = buildGroundedKineticBeat(sc.scriptExcerpt || '');
+          sc.aiReason = isTr ? 'Katman limiti (maks 1) → Kinetik Tipografi' : 'Layer Peel cap (max 1) → Kinetic Beat';
+        }
+      }
+    }
 
     for (let i = 0; i < sanitized.length; i++) {
       const sc = sanitized[i];
@@ -4858,8 +5320,7 @@ function enforceDirectorGuardrails(
       const isLockedStep = lockedStepIndices.has(i) || Boolean(sc.props?._lockedStepSequence);
 
       if (!canUseSceneIdAt(sid, curStartSec, isLockedStep)) {
-        // Build set of currently disallowed sceneIds at this timestamp
-        const blockedIds = new Set();
+        const blockedIds = new Set(isStrictDocTone ? PASS1_RESERVED_TOPIC_SCENES : []);
         for (const id of ALLOWED_CUSTOM_SCENE_IDS) {
           if (!canUseSceneIdAt(id, curStartSec, false)) blockedIds.add(id);
         }
@@ -4894,12 +5355,13 @@ function enforceDirectorGuardrails(
         usedIdsFinal.add(sid);
       }
       lastCustomId = sid;
-      customSeqIdx++;
     }
 
-    // 5) Step 5C — V3.7 Visual Rhythm Rule: AT MOST 2 CONSECUTIVE PLAIN TEXT CARDS
-    //    (headline_card / quote_card / kinetic_beat / callout_zoom). 3rd consecutive MUST become visual diagram / custom_scene!
+    // 5) Step 5C — V3.8 Pass 2 Isolated Neutral Filler Pool & Visual Rhythm Rule:
+    //    AT MOST 2 CONSECUTIVE PLAIN TEXT CARDS. 3rd consecutive MUST become a visual from NEUTRAL_FILLER_SCENES
+    //    or grounded diagram — NEVER stealing Pass 1 reserved topic scenes and NEVER exceeding layer_peel <= 1!
     let plainRun = 0;
+    let neutralCursor = 0;
     for (let i = 0; i < sanitized.length; i++) {
       const sc = sanitized[i];
       if (sc.template === 'broll_placeholder') {
@@ -4913,88 +5375,80 @@ function enforceDirectorGuardrails(
       plainRun++;
       if (plainRun >= 3) {
         const curStartSec = Number(sc.startSec) || i * 5;
-        // First try an unused visual diagram/data candidate from localEval
+        // First try an unused visual diagram/data candidate from localEval (respecting layer_peel <= 1!)
         const visualCand = (evalsByIndex[i]?.candidates || []).find(
           (c) =>
             c.template !== 'broll_placeholder' &&
             c.template !== 'custom_scene' &&
             !PLAIN_TEXT_TEMPLATES.has(c.template) &&
+            !(c.template === 'layer_peel' && isUnderEightMin && layerPeelCount >= 1) &&
             isCooldownSafe(sanitized, i, c.template) &&
             isSceneGroundedInContext(c.template, c.props, sc.scriptExcerpt, i > 0 ? sanitized[i - 1]?.scriptExcerpt : '').ok
         );
         if (visualCand) {
           sc.template = visualCand.template;
           sc.props = { ...visualCand.props };
+          if (visualCand.template === 'layer_peel') layerPeelCount++;
           sc.aiReason = isTr
             ? `${visualCand.aiReason} (görsel ritim)`
             : `${visualCand.aiReason} (visual rhythm)`;
           plainRun = 0;
           continue;
         }
-        // Otherwise try an unused genre-safe custom_scene respecting Hard Cooldown
-        const blockedNow = new Set();
-        for (const id of ALLOWED_CUSTOM_SCENE_IDS) {
-          if (!canUseSceneIdAt(id, curStartSec, false)) blockedNow.add(id);
+
+        // Pass 2 Isolated Neutral Filler Pool: pick an unused neutral documentary scene (NEVER Pass 1 topic scenes!)
+        if (isStrictDocTone) {
+          let chosenNeutral = null;
+          for (let offset = 0; offset < NEUTRAL_FILLER_SCENES.length; offset++) {
+            const candId = NEUTRAL_FILLER_SCENES[(neutralCursor + offset) % NEUTRAL_FILLER_SCENES.length];
+            if (!PASS1_RESERVED_TOPIC_SCENES.has(candId) && canUseSceneIdAt(candId, curStartSec, false)) {
+              chosenNeutral = candId;
+              neutralCursor = (neutralCursor + offset + 1) % NEUTRAL_FILLER_SCENES.length;
+              break;
+            }
+          }
+          if (chosenNeutral) {
+            sc.template = 'custom_scene';
+            sc.props = buildCustomScenePropsForText(chosenNeutral, sc.scriptExcerpt || '', { lang });
+            sc.aiReason = isTr
+              ? `Pass 2 nötr görsel ritim → ${chosenNeutral}`
+              : `Pass 2 neutral visual rhythm → ${chosenNeutral}`;
+            const times = sceneUseTimes.get(chosenNeutral) || [];
+            times.push(curStartSec);
+            sceneUseTimes.set(chosenNeutral, times);
+            usedIdsFinal.add(chosenNeutral);
+            lastCustomId = chosenNeutral;
+            plainRun = 0;
+            continue;
+          }
         }
-        const visScene = pickCustomSceneForText(sc.scriptExcerpt, {
-          lang,
-          tone: safeTone,
-          usedIds: blockedNow,
-          lastSceneId: lastCustomId,
-          shortVideo: true,
-        });
-        if (visScene && canUseSceneIdAt(visScene.sceneId, curStartSec, false)) {
-          sc.template = 'custom_scene';
-          sc.props = { ...visScene.props };
-          sc.aiReason = isTr
-            ? `Görsel ritim → ${visScene.sceneId}`
-            : `Visual rhythm → ${visScene.sceneId}`;
-          const times = sceneUseTimes.get(visScene.sceneId) || [];
-          times.push(curStartSec);
-          sceneUseTimes.set(visScene.sceneId, times);
-          usedIdsFinal.add(visScene.sceneId);
-          lastCustomId = visScene.sceneId;
-          plainRun = 0;
-          continue;
-        }
-        // Fallback: safe diagram template (checklist_card / causal_chain / process_flow / layer_peel)
-        const fallbackVisuals = safeTone === 'story' ? ['timeline_strip', 'before_after_wipe'] : ['layer_peel', 'causal_chain', 'checklist_card', 'evidence_board'];
+
+        // Story / pool-exhausted safe diagram fallback (NEVER repeat layer_peel > 1!)
+        const fallbackVisuals = safeTone === 'story'
+          ? ['timeline_strip', 'before_after_wipe']
+          : ['causal_chain', 'checklist_card', 'evidence_board', 'versus_split'];
         const chosenVis = fallbackVisuals.find((t) => isCooldownSafe(sanitized, i, t)) || fallbackVisuals[0];
-        if (chosenVis === 'layer_peel') {
-          const core = cleanMidSentenceFragment(sc.scriptExcerpt, { lang, maxWords: 6, maxChars: 44 });
-          sc.template = 'layer_peel';
-          sc.props = {
-            kicker: isTr ? 'YÜZEYİN ALTINDA' : 'BENEATH THE SURFACE',
-            layers: [
-              { label: isTr ? 'Görünen Yüzey' : 'Surface Layer', note: isTr ? 'İlk izlenim' : 'First glance', icon: 'eye' },
-              { label: isTr ? 'Gizli Mekanizma' : 'Hidden Layer', note: isTr ? 'Arka plan akışı' : 'Behind the screen', icon: 'layers' },
-            ],
-            core: { label: core || (isTr ? 'Asıl Gerçek' : 'The Core'), note: isTr ? 'Temel bulgu' : 'Core finding', icon: 'alert' },
-          };
-          sc.aiReason = isTr ? 'Görsel ritim → Katman Soyma' : 'Visual rhythm → Layer Peel';
-          plainRun = 0;
-        } else if (chosenVis === 'causal_chain') {
-          const core = cleanMidSentenceFragment(sc.scriptExcerpt, { lang, maxWords: 6, maxChars: 44 });
+        const core = cleanMidSentenceFragment(sc.scriptExcerpt, { lang, maxWords: 7, maxChars: 50 });
+        if (chosenVis === 'causal_chain') {
           sc.template = 'causal_chain';
           sc.props = {
             kicker: isTr ? 'ZİNCİRLEME ETKİ' : 'CAUSAL CHAIN',
-            steps: [
-              { label: isTr ? 'Tetikleyici' : 'Trigger', icon: 'zap' },
-              { label: core || (isTr ? 'Mekanizma' : 'Mechanism'), icon: 'layers' },
-              { label: isTr ? 'Sonuç' : 'Impact', icon: 'alert' },
+            events: [
+              { label: isTr ? 'Tetikleyici' : 'Trigger', kind: 'cause', icon: 'zap' },
+              { label: core || (isTr ? 'Mekanizma' : 'Mechanism'), kind: 'step', icon: 'layers' },
+              { label: isTr ? 'Sonuç' : 'Impact', kind: 'effect', icon: 'alert' },
             ],
           };
           sc.aiReason = isTr ? 'Görsel ritim → Nedensel Zincir' : 'Visual rhythm → Causal Chain';
           plainRun = 0;
         } else {
-          const core = cleanMidSentenceFragment(sc.scriptExcerpt, { lang, maxWords: 7, maxChars: 50 });
           sc.template = 'checklist_card';
           sc.props = {
             kicker: isTr ? 'KRİTİK NOKTALAR' : 'KEY CHECKS',
             title: core || (isTr ? 'Temel Bulgular' : 'Core Checks'),
             items: [
-              { label: core || (isTr ? 'İlk kontrol' : 'First check'), status: 'warn' },
-              { label: isTr ? 'Doğrulama adımı' : 'Verification step', status: 'done' },
+              { text: core || (isTr ? 'İlk kontrol' : 'First check'), status: 'check' },
+              { text: isTr ? 'Doğrulama adımı' : 'Verification step', status: 'check' },
             ],
           };
           sc.aiReason = isTr ? 'Görsel ritim → Kontrol Listesi' : 'Visual rhythm → Checklist';
