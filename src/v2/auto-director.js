@@ -2157,6 +2157,12 @@ export function pickMicroSketchForSentence(text, { tone = 'documentary', fallbac
 const FRAGMENT_LEADING_CONNECTORS_RX =
   /^(?:veya|ve|ama|fakat|ancak|çünkü|ki|de|da|ya da|ile|hatta|oysa|üstelik|yani|and|or|but|so|because|while|which|that)\s+/iu;
 
+const DANGLING_QUANTIFIER_MODIFIERS = new Set([
+  'milyonlarca', 'binlerce', 'yüzlerce', 'onlarca', 'küçücük', 'sıradan', 'sahte',
+  'gerçek', 'küçük', 'büyük', 'yüksek', 'düşük', 'gizli', 'anlık', 'otomatik', 'dijital',
+  'arkasında', 'arkasındaki', 'ardında', 'ardındaki', 'milyarlarca',
+]);
+
 const FRAGMENT_TRAILING_INCOMPLETE = new Set([
   've', 'veya', 'ya', 'ama', 'fakat', 'ancak', 'ile', 'için', 'gibi', 'kadar', 'de', 'da', 'ki',
   'bir', 'bu', 'şu', 'o', 'daha', 'en', 'çok', 'her', 'hiç', 'içinde', 'üzerinde', 'üstünde', 'altında',
@@ -2165,6 +2171,7 @@ const FRAGMENT_TRAILING_INCOMPLETE = new Set([
   'üretilen', 'olmuş', 'olan', 'edilen', 'yapılan', 'gelen', 'giden', 'kalan', 'verilen', 'alan',
   'gönderilen', 'bekleyen', 'çalışan', 'görünen', 'bin', 'milyon', 'milyar', 'canlı', 'rastgele',
   'sadece', 'yalnızca', 'bile', 'ise', 'diye', 'göre', 'karşı', 'sonra', 'önce', 'doğru',
+  ...DANGLING_QUANTIFIER_MODIFIERS,
   'the', 'a', 'an', 'and', 'or', 'but', 'to', 'of', 'in', 'on', 'at', 'for', 'with', 'from', 'by',
 ]);
 
@@ -2244,7 +2251,40 @@ export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, max
       if (completeClause) s = completeClause;
     }
 
+    const fullSourceWords = s.split(/\s+/).filter(Boolean);
     s = truncateAtWordBoundary(s, maxChars, { maxWords });
+
+    // V4.0 Dangling Quantifier/Adjective Completion:
+    // If truncation stopped on "milyonlarca" / "binlerce" / "küçücük" / "sahte" / "sıradan",
+    // pull the immediately following 1-2 noun/predicate words from fullSourceWords so we get
+    // "Tek linkin arkasında milyonlarca liralık fabrika" instead of "...arkasında milyonlarca"!
+    const truncWords = s.split(/\s+/).filter(Boolean);
+    if (truncWords.length >= 2 && truncWords.length < fullSourceWords.length) {
+      let lastNorm = truncWords[truncWords.length - 1].replace(/[.,!?;:…)"'”’]+$/g, '').toLocaleLowerCase('tr-TR');
+      let extIdx = truncWords.length;
+      let added = 0;
+      while (
+        added < 3 &&
+        extIdx < fullSourceWords.length &&
+        (DANGLING_QUANTIFIER_MODIFIERS.has(lastNorm) ||
+          /liralık|dolarlık|kişilik|sayfalık|saniyelik/iu.test(lastNorm) ||
+          FRAGMENT_TRAILING_INCOMPLETE.has(lastNorm))
+      ) {
+        const nextW = fullSourceWords[extIdx++];
+        truncWords.push(nextW);
+        added++;
+        lastNorm = nextW.replace(/[.,!?;:…)"'”’]+$/g, '').toLocaleLowerCase('tr-TR');
+        if (!DANGLING_QUANTIFIER_MODIFIERS.has(lastNorm) && !/liralık|dolarlık|kişilik/iu.test(lastNorm) && !FRAGMENT_TRAILING_INCOMPLETE.has(lastNorm)) {
+          break;
+        }
+      }
+      if (added > 0) {
+        while (truncWords.join(' ').length > maxChars + 14 && truncWords.length > 4) {
+          truncWords.shift();
+        }
+        s = truncWords.join(' ');
+      }
+    }
   }
 
   // Strip dangling trailing modifiers / incomplete tails ("...rastgele üretilen", "...içinde 50 bin")
@@ -2281,6 +2321,109 @@ function buildShortCustomCaption(text, lang = 'en') {
   const clean = normalizeEditorialText(text);
   if (!clean) return '';
   return cleanMidSentenceFragment(clean, { lang, maxWords: 7, maxChars: 56 });
+}
+
+/**
+ * V4.0: Extracts 3 grounded, spoken-text-bound stages for `cloud_pipeline`.
+ * NEVER falls back to hardcoded "Numara & Liste Havuzu / Anlık Toplu Gönderim" on unrelated scenes.
+ * Returns null if the sentence does not describe a real 3-step technical/system flow.
+ */
+export function deriveCloudPipelineStagesFromText(text, lang = 'tr') {
+  const clean = normalizeEditorialText(text);
+  if (!clean) return null;
+  const isTr = lang === 'tr';
+
+  const hasBrowser = /(tarayıcı|link|bağlantı|sayfa|tıkla|site|ekran|form|browser|click|page|link)/iu.test(clean);
+  const hasRelay = /(arka plan|sunucu|panel|bot|otomasyon|akış|sistem|kod|veri|bulut|relay|server|backend|stream|pipeline|automat)/iu.test(clean);
+  const hasBankOrAuth = /(banka|sms|3d\s*secure|doğrulama|onay|şifre|kart|ödeme|çekim|işlem|bank|otp|auth|card|payment)/iu.test(clean);
+  const hasBulkLists = /(liste|havuz|numara|sızan|veri taban|database|list)/iu.test(clean) && /(toplu|gönder|dağıt|milyon|yüz bin|mass|blast|send)/iu.test(clean);
+
+  // Case 1: Explicit Browser / Link -> Background Relay -> Bank / SMS flow
+  if ((hasBrowser && hasBankOrAuth) || (hasBrowser && hasRelay) || (hasRelay && hasBankOrAuth)) {
+    return isTr
+      ? [
+          {
+            code: '01',
+            title: hasBrowser ? 'Tarayıcı / Link' : 'Giriş Noktası',
+            sub: /(kargo|15\s*tl)/iu.test(clean) ? 'Sahte kargo sayfası açılır' : 'Kullanıcı sahte sayfaya girer',
+            mode: 'browser',
+            url: 'https://kargo-onay.co/giris',
+          },
+          {
+            code: '02',
+            title: /(bot|otomasyon)/iu.test(clean) ? 'Otomasyon Akışı' : 'Arka Plan Veri Akışı',
+            sub: 'Girilen veriler anlık aktarılır',
+            mode: 'terminal',
+            url: 'ws://relay.node/stream',
+          },
+          {
+            code: '03',
+            title: /(3d|sms|şifre)/iu.test(clean) ? 'Banka / SMS Doğrulama' : 'Banka / Canlı İşlem',
+            sub: /(38\.?500)/iu.test(clean) ? 'Gerçek tutar onaya düşer' : 'Gerçek işlem tetiklenir',
+            mode: 'browser',
+            url: 'https://banka-onay.tr',
+            danger: true,
+          },
+        ]
+      : [
+          {
+            code: '01',
+            title: 'Browser / Link',
+            sub: 'Target opens the cloned page',
+            mode: 'browser',
+            url: 'https://parcel-verify.co',
+          },
+          {
+            code: '02',
+            title: 'Background Relay',
+            sub: 'Inputs stream live to operator',
+            mode: 'terminal',
+            url: 'ws://relay.node/stream',
+          },
+          {
+            code: '03',
+            title: 'Bank / SMS Auth',
+            sub: 'Real transaction triggers live',
+            mode: 'browser',
+            url: 'https://bank-auth.com',
+            danger: true,
+          },
+        ];
+  }
+
+  // Case 2: Explicit leaked lists + automation + mass sending
+  if (hasBulkLists && hasRelay) {
+    return isTr
+      ? [
+          { code: '01', title: 'Sızan Kayıtlar', sub: 'Hedef numaralar ayrıştırılır', mode: 'browser', url: 'db://leaked_list.sql' },
+          { code: '02', title: 'Otomasyon Motoru', sub: 'Kopya linkler otomatik üretilir', mode: 'terminal', url: 'node://auto-gen' },
+          { code: '03', title: 'Toplu SMS Akışı', sub: 'Binlerce cihaza aynı anda ulaşır', mode: 'browser', url: 'sms://gateway-out', danger: true },
+        ]
+      : [
+          { code: '01', title: 'Leaked Records', sub: 'Target numbers are filtered', mode: 'browser', url: 'db://leaked_list.sql' },
+          { code: '02', title: 'Automation Engine', sub: 'Cloned links generated at scale', mode: 'terminal', url: 'node://auto-gen' },
+          { code: '03', title: 'Mass SMS Output', sub: 'Reaches thousands simultaneously', mode: 'browser', url: 'sms://gateway-out', danger: true },
+        ];
+  }
+
+  // Case 3: Explicit 3-part clause split when text explicitly describes a multi-step system/pipeline
+  if (/(sistem|süreç|aşama|adım|otomasyon|fabrika|akış|pipeline|process|workflow)/iu.test(clean)) {
+    const rawParts = clean
+      .split(/\s*(?:→|->|;|,|ve sonra|ardından|sonra)\s*/iu)
+      .map((p) => cleanMidSentenceFragment(p, { lang, maxWords: 4, maxChars: 28 }))
+      .filter((p) => p.split(/\s+/).length >= 2);
+    if (rawParts.length >= 3) {
+      return rawParts.slice(0, 3).map((part, idx) => ({
+        code: `0${idx + 1}`,
+        title: toTitlePhrase(part, lang),
+        sub: isTr ? (idx === 0 ? 'İlk tetikleme' : idx === 1 ? 'Arka plan işleme' : 'Sonuç aşaması') : (idx === 0 ? 'Initial trigger' : idx === 1 ? 'Background step' : 'Final outcome'),
+        mode: idx === 1 ? 'terminal' : 'browser',
+        danger: idx === 2,
+      }));
+    }
+  }
+
+  return null;
 }
 
 function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 'none' } = {}) {
@@ -2437,7 +2580,11 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
   } else if (safeId === 'decision_branch') {
     badgeText = isTr ? 'KARAR AĞACI' : 'DECISION TREE';
   } else if (safeId === 'cloud_pipeline') {
-    badgeText = isTr ? 'OTOMASYON BORU HATTI' : 'AUTOMATION PIPELINE';
+    badgeText = isTr ? 'VERİ AKIŞI' : 'SYSTEM FLOW';
+    const derivedStages = deriveCloudPipelineStagesFromText(clean, lang);
+    if (derivedStages) {
+      extra.stages = derivedStages;
+    }
   } else if (safeId === 'urgency_countdown') {
     badgeText = isTr ? 'SÜRE DOLUYOR · ACİLİYET' : 'URGENCY PRESSURE';
   } else if (safeId === 'notification_flood') {
@@ -2489,6 +2636,8 @@ export function pickCustomSceneForText(
     if ((rule.id === 'multi_bar_rank' || rule.id === 'donut_breakdown') && extractMetricsFromSentence(clean).length < 2) continue;
     // V3.8.1: subscription_cycle ONLY when subscription / monthly rent / renewal is explicitly discussed
     if (rule.id === 'subscription_cycle' && !/(abonelik|aylık kira|otomatik yenilen|yenileme|subscription|monthly fee)/iu.test(clean)) continue;
+    // V4.0: cloud_pipeline ONLY when real context-bound stages can be extracted from the spoken text (never generic pool boilerplate!)
+    if (rule.id === 'cloud_pipeline' && !deriveCloudPipelineStagesFromText(clean, lang)) continue;
 
     const concreteHit = Boolean(rule.concreteRx && rule.concreteRx.test(clean));
     const abstractHit = Boolean(rule.rx && rule.rx.test(clean));

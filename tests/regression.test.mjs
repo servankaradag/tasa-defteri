@@ -38,8 +38,10 @@ import {
   toTitlePhrase,
   sanitizeHighlightWord,
   pickMicroSketchForSentence,
+  deriveCloudPipelineStagesFromText,
   planBaseTrackWithDirector,
 } from '../src/v2/auto-director.js';
+import * as realisticUiKit from '../src/v2/template/realistic-ui-kit.js';
 import {
   renderSinglePreviewFrame,
   renderBaseTrackVideo,
@@ -779,8 +781,148 @@ async function runAll() {
     assert.ok(Math.abs(actualDur - 4.0) <= 0.15, `Expected capped MP4 duration ~4.0s, got ${actualDur}s`);
   });
 
+  // ---------------------------------------------------------------------------
+  // 10. V4.0 Realistic OS/App UI Kit, Editorial Palette, Active-Stage Cloud Pipeline,
+  //     iOS Focus Fatigue Toggle, Dangling Quantifier Fix & ProRes Alpha Integrity
+  // ---------------------------------------------------------------------------
+  await test('10. V4.0 realistic-ui-kit (0 Math.random), digital UI scenes, cloud_pipeline binding, quantifier tail fix & ProRes alpha', async () => {
+    const V40_SMOKE = path.join(ROOT, 'cache', 'v40_smoke');
+    await fs.mkdir(V40_SMOKE, { recursive: true });
+
+    // A) realistic-ui-kit exports + 0 Math.random()
+    for (const fnName of [
+      'getUiTheme',
+      'drawElevatedSurface',
+      'drawPhoneShell',
+      'drawOSNotificationBanner',
+      'drawSMSBubble',
+      'drawBrowserWindow',
+      'drawStatusPill',
+      'drawToggleSwitch',
+      'drawSegmentedBar',
+    ]) {
+      assert.equal(typeof realisticUiKit[fnName], 'function', `Missing export ${fnName} in realistic-ui-kit.js`);
+    }
+    const kitSrc = await fs.readFile(path.join(ROOT, 'src/v2/template/realistic-ui-kit.js'), 'utf-8');
+    assert.equal(/Math\.random\s*\(/.test(kitSrc), false, 'realistic-ui-kit.js MUST NOT contain Math.random()!');
+
+    // B) Dangling quantifier tail fix ("...arkasında milyonlarca" bug)
+    const fixedTail = cleanMidSentenceFragment(
+      'Tek linkin arkasında milyonlarca liralık fabrika sessizce çalışıyor.',
+      { lang: 'tr', maxWords: 4, maxChars: 34 }
+    );
+    assert.equal(/milyonlarca$/i.test(fixedTail), false, `Dangling quantifier tail leaked: "${fixedTail}"`);
+    assert.ok(/liralık|fabrika/i.test(fixedTail), `Expected following noun preserved in "${fixedTail}"`);
+
+    // C) cloud_pipeline real spoken-text binding (ZERO hardcoded "Numara & Liste Havuzu" on browser/bank scenes)
+    const browserBankStages = deriveCloudPipelineStagesFromText(
+      'Tarayıcıda linke tıkladığın anda arka planda banka 3D Secure onayı tetikleniyor.',
+      'tr'
+    );
+    assert.ok(Array.isArray(browserBankStages) && browserBankStages.length === 3);
+    assert.equal(/Numara & Liste Havuzu/i.test(JSON.stringify(browserBankStages)), false);
+    assert.ok(/Tarayıcı/i.test(browserBankStages[0].title));
+
+    // Unrelated prose must return null so cloud_pipeline is NOT forced onto non-pipeline sentences
+    assert.equal(deriveCloudPipelineStagesFromText('Akşam yorgun eve geldiğinde telefonuna bir mesaj düşüyor.', 'tr'), null);
+
+    // D) Render all V4.0 critical digital UI smoke PNGs
+    const nfPng = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: { sceneId: 'notification_flood', theme: 'dark_slate', lang: 'tr' },
+      durationSec: 6,
+      timeRatio: 0.72,
+      format: 'png',
+    });
+    assert.ok(nfPng.buffer.length > 10000);
+    await fs.writeFile(path.join(V40_SMOKE, 'notification_flood.png'), nfPng.buffer);
+
+    const smsPng = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: {
+        sceneId: 'sms_phishing_hook',
+        title: '15 TL Kargo Ücreti',
+        caption: 'Tek bir sahte bağlantı tüm kart bilgilerini kopyalıyor.',
+        smsSender: 'KARGO BİLDİRİMİ',
+        smsLink: 'kargo-onay.co/odeme',
+        theme: 'dark_slate',
+        lang: 'tr',
+      },
+      durationSec: 5,
+      timeRatio: 0.76,
+      format: 'png',
+    });
+    assert.ok(smsPng.buffer.length > 10000);
+    await fs.writeFile(path.join(V40_SMOKE, 'sms_phishing_hook.png'), smsPng.buffer);
+
+    // cloud_pipeline at 3 distinct time ratios (t=0.2, 0.5, 0.85 -> 3 different active focused windows!)
+    const cpProps = {
+      sceneId: 'cloud_pipeline',
+      stages: browserBankStages,
+      caption: 'Tarayıcıdan bankaya tüm veri akışı saniyeler içinde işler.',
+      theme: 'dark_slate',
+      lang: 'tr',
+    };
+    const cp20 = await renderSinglePreviewFrame({ template: 'custom_scene', props: cpProps, durationSec: 9, timeRatio: 0.2, format: 'png' });
+    const cp50 = await renderSinglePreviewFrame({ template: 'custom_scene', props: cpProps, durationSec: 9, timeRatio: 0.5, format: 'png' });
+    const cp85 = await renderSinglePreviewFrame({ template: 'custom_scene', props: cpProps, durationSec: 9, timeRatio: 0.85, format: 'png' });
+    assert.notEqual(Buffer.compare(cp20.buffer, cp50.buffer), 0, 'cloud_pipeline t=0.2 and t=0.5 must differ');
+    assert.notEqual(Buffer.compare(cp50.buffer, cp85.buffer), 0, 'cloud_pipeline t=0.5 and t=0.85 must differ');
+    await fs.writeFile(path.join(V40_SMOKE, 'cloud_pipeline_t20.png'), cp20.buffer);
+    await fs.writeFile(path.join(V40_SMOKE, 'cloud_pipeline_t50.png'), cp50.buffer);
+    await fs.writeFile(path.join(V40_SMOKE, 'cloud_pipeline_t85.png'), cp85.buffer);
+
+    // cognitive_fatigue_meter at t=0.2 (ON / High Attention) vs t=0.8 (OFF / Fatigued)
+    const cfProps = { sceneId: 'cognitive_fatigue_meter', theme: 'dark_slate', lang: 'tr' };
+    const cf20 = await renderSinglePreviewFrame({ template: 'custom_scene', props: cfProps, durationSec: 7, timeRatio: 0.2, format: 'png' });
+    const cf80 = await renderSinglePreviewFrame({ template: 'custom_scene', props: cfProps, durationSec: 7, timeRatio: 0.8, format: 'png' });
+    assert.notEqual(Buffer.compare(cf20.buffer, cf80.buffer), 0, 'cognitive_fatigue_meter toggle states must differ');
+    await fs.writeFile(path.join(V40_SMOKE, 'cognitive_fatigue_t20.png'), cf20.buffer);
+    await fs.writeFile(path.join(V40_SMOKE, 'cognitive_fatigue_t80.png'), cf80.buffer);
+
+    // browser_address_bar, live_keystroke_stream & otp_trap_highlight
+    const babPng = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: { sceneId: 'browser_address_bar', theme: 'newsprint', lang: 'tr' },
+      durationSec: 5,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    const lksPng = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: { sceneId: 'live_keystroke_stream', theme: 'dark_slate', lang: 'tr' },
+      durationSec: 5,
+      timeRatio: 0.72,
+      format: 'png',
+    });
+    const otpPng = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: { sceneId: 'otp_trap_highlight', amount: '38.500 TL', theme: 'dark_slate', lang: 'tr' },
+      durationSec: 5,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    await fs.writeFile(path.join(V40_SMOKE, 'browser_address_bar.png'), babPng.buffer);
+    await fs.writeFile(path.join(V40_SMOKE, 'live_keystroke_stream.png'), lksPng.buffer);
+    await fs.writeFile(path.join(V40_SMOKE, 'otp_trap_highlight.png'), otpPng.buffer);
+
+    // E) ProRes 4444 Transparent Alpha check (PNG signature + transparent background renders cleanly)
+    const alphaPng = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: { sceneId: 'cognitive_fatigue_meter', transparent: true, backgroundMode: 'capcut_overlay', theme: 'dark_slate', lang: 'tr' },
+      durationSec: 5,
+      timeRatio: 0.75,
+      format: 'png',
+    });
+    assert.ok(alphaPng.buffer.length > 10000);
+    // Verify PNG header bytes (89 50 4E 47) and RGBA color type (byte 25 === 6)
+    assert.equal(alphaPng.buffer[0], 0x89);
+    assert.equal(alphaPng.buffer[1], 0x50);
+    assert.equal(alphaPng.buffer[25], 6, 'Expected RGBA (colorType 6) for transparent ProRes overlay');
+  });
+
   await closePreviewRunner();
-  console.log(`\nALL ${passed} V3.9 REGRESSION TESTS PASSED!\n`);
+  console.log(`\nALL ${passed} V4.0 REGRESSION TESTS PASSED!\n`);
 }
 
 runAll().catch(async (err) => {

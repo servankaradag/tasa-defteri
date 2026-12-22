@@ -1103,7 +1103,7 @@ registerCustomScene({
 // B) DOCUMENTARY, ECONOMY & SYSTEMS METAPHORS (5 SCENES)
 // ============================================================================
 
-// 8. sms_phishing_hook (Upgraded: editable badgeText for "15 TL Kargo" + tagLeft/tagRight)
+// 8. sms_phishing_hook (V4.0 Realistic Titanium iPhone Shell + SMS Bubble + Exact Link-Snagging Hook)
 registerCustomScene({
   id: 'sms_phishing_hook',
   label: 'SMS Phishing Hook',
@@ -1114,208 +1114,176 @@ registerCustomScene({
   defaultBadge: '$1.50 Parcel Fee',
   defaultBadgeTr: '15 TL Kargo',
   draw(ctx, rc, fx, props, t, dur, th, helpers) {
-    const { clamp01, lerp, enterBlock, popEmphasis, drawStroke, drawOnDrawable, boilSeed, fontSpec, seed, isTr } = helpers;
-    const danger = props.accentColor || '#D93829';
+    const { clamp01, lerp, enterBlock, popEmphasis, drawStroke, drawOnDrawable, boilSeed, fontSpec, seed, isTr, ui } = helpers;
+    const pal = ui.getUiTheme(th);
+    const danger = props.accentColor || pal.danger;
     const isLight = Boolean(th.isLight);
-    const ink = isLight ? '#181A1F' : '#F2EFE9';
-    const subInk = isLight ? '#5A5E68' : '#9A9DA6';
+    const ink = pal.text;
+    const subInk = pal.muted;
 
-    // V3.9 Mobile-First Layout: Phone enlarged >= 1.5x (540x820, ~76% canvas height) on left,
-    // paired with bold frameless headline on right; hook targets ONLY the link line (ZERO label overlap!).
-    const phoneIn = enterBlock(t, 0.04, 0.42, 32);
-    const phoneW = 540;
-    const phoneH = 820;
-    const phoneX = 210;
-    const phoneY = 130 + phoneIn.y * 0.55;
+    // V4.0 Realistic Titanium Smartphone (520x840, ~78% canvas height) on left + bold frameless editorial copy on right
+    const phoneIn = enterBlock(t, 0.04, 0.40, 28);
+    const phoneW = 520;
+    const phoneH = 840;
+    const phoneX = 205;
+    const phoneY = 120 + phoneIn.y * 0.5;
 
-    const hookDropP = drawStroke(t, 0.38, 0.68);
-    const snagged = hookDropP >= 0.96;
-    const tugOffsetY = snagged ? Math.sin((t - 1.06) * 3.8) * 5 - 3 : 0;
-
-    const scrX = phoneX + 28;
-    const scrY = phoneY + 68;
-    const scrW = phoneW - 56;
-    const scrH = phoneH - 132;
-    const bubW = scrW - 40;
-    const bubH = 290;
-    const bubX = scrX + 20;
-    const bubY = scrY + 178 + tugOffsetY;
-
-    // Hook snags cleanly onto the bottom-right of the fake URL link line (far below sender tag & headline!)
-    const snagX = bubX + bubW - 44;
-    const snagY = bubY + 232;
-
-    if (hookDropP > 0.35) {
-      const glowP = clamp01((hookDropP - 0.35) / 0.65);
-      fx.drawAmbientGlow(ctx, snagX, snagY, 240, danger, 0.52 * glowP, t, { rays: 6, raySpread: 0.10 });
-    }
+    const hookDropP = drawStroke(t, 0.36, 0.66);
+    const snagged = hookDropP >= 0.95;
+    const tugOffsetY = snagged ? Math.sin((t - 1.02) * 3.6) * 4.5 - 2.5 : 0;
 
     ctx.save();
     ctx.globalAlpha = phoneIn.alpha;
 
+    const screen = ui.drawPhoneShell(ctx, phoneX, phoneY, phoneW, phoneH, {
+      time: '21:42',
+      batteryPct: 0.72,
+      lightScreen: false,
+    });
+
+    // Inside iOS Messages header bar
+    const hdrY = screen.contentTop + 14;
+    const senderTag = fmtText(props.smsSender || props.tagLeft || (isTr ? 'KARGO BİLDİRİMİ' : 'DELIVERY ALERT'), helpers)
+      .toLocaleUpperCase(isTr ? 'tr-TR' : 'en-US');
+
     ctx.save();
-    ctx.shadowColor = isLight ? 'rgba(20, 21, 24, 0.22)' : 'rgba(0, 0, 0, 0.54)';
-    ctx.shadowBlur = 46;
-    ctx.shadowOffsetY = 20;
     ctx.beginPath();
-    ctx.roundRect(phoneX, phoneY, phoneW, phoneH, 52);
-    ctx.fillStyle = isLight ? '#F8F5EE' : '#1B1E25';
-    ctx.fill();
-    ctx.restore();
+    ctx.roundRect(screen.screenX, screen.screenY, screen.screenW, screen.screenH, screen.screenRadius);
+    ctx.clip();
 
-    if (rc) {
-      rc.rectangle(phoneX + 5, phoneY + 5, phoneW - 10, phoneH - 10, {
-        fill: isLight ? 'rgba(24, 26, 31, 0.06)' : 'rgba(242, 239, 233, 0.05)',
-        fillStyle: 'hachure',
-        hachureAngle: -42,
-        hachureGap: 13,
-        fillWeight: 1.2,
-        stroke: ink,
-        strokeWidth: 3.6,
-        roughness: 1.3,
-        seed: seed + 11,
-      });
-    }
+    // Messages top bar divider & contact avatar
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    ctx.fillRect(screen.screenX, screen.contentTop - 8, screen.screenW, 84);
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(screen.screenX, screen.contentTop + 75, screen.screenW, 1);
 
+    const avCx = screen.screenX + screen.screenW / 2;
     ctx.beginPath();
-    ctx.roundRect(scrX, scrY, scrW, scrH, 22);
-    ctx.fillStyle = isLight ? '#EFECE4' : '#12141A';
+    ctx.arc(avCx, hdrY + 12, 20, 0, Math.PI * 2);
+    ctx.fillStyle = '#2A3340';
     ctx.fill();
-    ctx.strokeStyle = isLight ? 'rgba(24,26,31,0.22)' : 'rgba(242,239,233,0.18)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Speaker notch
-    ctx.beginPath();
-    ctx.roundRect(phoneX + phoneW / 2 - 58, phoneY + 28, 116, 12, 6);
-    ctx.fillStyle = subInk;
-    ctx.globalAlpha = phoneIn.alpha * 0.55;
-    ctx.fill();
-    ctx.globalAlpha = phoneIn.alpha;
-
-    // Status bar
-    ctx.font = fontSpec('mono', 20, 600);
-    ctx.fillStyle = subInk;
-    ctx.textAlign = 'left';
+    ctx.font = fontSpec('mono', 16, 600);
+    ctx.fillStyle = '#F3F4F6';
+    ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('09:41', scrX + 24, scrY + 34);
-    ctx.textAlign = 'right';
-    ctx.fillText('SMS · 1', scrX + scrW - 24, scrY + 34);
+    ctx.fillText(senderTag.slice(0, 2), avCx, hdrY + 13);
 
-    ctx.fillStyle = isLight ? 'rgba(24,26,31,0.12)' : 'rgba(242,239,233,0.12)';
-    ctx.fillRect(scrX + 20, scrY + 62, scrW - 40, 1.5);
+    ctx.font = fontSpec('body', 16, 600);
+    ctx.fillStyle = '#F3F4F6';
+    ctx.fillText(senderTag, avCx, hdrY + 46);
 
-    // Earlier benign grey message stub
-    ctx.beginPath();
-    ctx.roundRect(scrX + 24, scrY + 88, 250, 52, 16);
-    ctx.fillStyle = isLight ? 'rgba(24,26,31,0.08)' : 'rgba(242,239,233,0.08)';
-    ctx.fill();
+    // Date separator
+    ctx.font = fontSpec('body', 14, 500);
+    ctx.fillStyle = '#7E8794';
+    ctx.fillText(isTr ? 'Bugün 21:41' : 'Today 21:41', avCx, screen.contentTop + 102);
 
-    // Main phishing SMS bubble
-    const smsPop = popEmphasis(t, 0.20, 0.40, 1.3);
+    // Older legitimate muted message bubble
+    const msgX = screen.screenX + 20;
+    const msgW = screen.screenW - 56;
+    const oldRes = ui.drawSMSBubble(
+      ctx,
+      msgX,
+      screen.contentTop + 124,
+      Math.round(msgW * 0.84),
+      isTr ? 'Gönderiniz dağıtım merkezine ulaştı.' : 'Your shipment arrived at the local hub.',
+      { theme: false, fontSize: 17, time: '14:18' }
+    );
+
+    // Phishing SMS bubble popping in below
+    const smsPop = popEmphasis(t, 0.18, 0.38, 1.25);
+    const bubY = screen.contentTop + 144 + oldRes.height + tugOffsetY;
+    const smsHeadline = fmtText(props.title || props.badgeText || props.smsText || (isTr ? '15 TL Kargo Ücreti' : '$1.50 Parcel Fee'), helpers);
+    const smsBody = fmtText(
+      props.smsBody ||
+        (isTr
+          ? `${smsHeadline}: Adres eksikliği nedeniyle teslimat durduruldu.`
+          : `${smsHeadline}: Delivery paused due to missing address.`),
+      helpers
+    );
+    const fakeLink = fmtText(props.smsLink || props.tagRight || (isTr ? 'kargo-onay.co/odeme' : 'parcel-verify.co/pay'), helpers);
+
+    let snagX = msgX + msgW - 36;
+    let snagY = bubY + 178;
+
     if (smsPop.alpha > 0.01) {
       ctx.save();
       ctx.globalAlpha = phoneIn.alpha * smsPop.alpha;
-      ctx.translate(bubX + bubW / 2, bubY + bubH / 2);
-      ctx.scale(0.88 + 0.12 * smsPop.p, 0.88 + 0.12 * smsPop.p);
-      ctx.rotate(snagged ? Math.sin((t - 1.06) * 3.8) * 0.018 : 0);
-      ctx.translate(-(bubX + bubW / 2), -(bubY + bubH / 2));
+      ctx.translate(msgX + msgW / 2, bubY + 110);
+      ctx.scale(0.90 + 0.10 * smsPop.p, 0.90 + 0.10 * smsPop.p);
+      ctx.rotate(snagged ? Math.sin((t - 1.02) * 3.6) * 0.014 : 0);
+      ctx.translate(-(msgX + msgW / 2), -(bubY + 110));
 
-      ctx.beginPath();
-      ctx.roundRect(bubX, bubY, bubW, bubH, 20);
-      ctx.fillStyle = isLight ? '#FFFFFF' : '#232630';
-      ctx.fill();
-
-      if (rc) {
-        rc.rectangle(bubX, bubY, bubW, bubH, {
-          fill: 'rgba(217, 56, 41, 0.07)',
-          fillStyle: 'hachure',
-          hachureAngle: 50,
-          hachureGap: 18,
-          fillWeight: 1.0,
-          stroke: danger,
-          strokeWidth: 3.0,
-          roughness: 1.15,
-          seed: seed + 41,
-        });
+      const phishRes = ui.drawSMSBubble(ctx, msgX, bubY, msgW, smsBody, {
+        theme: false,
+        suspicious: true,
+        senderTag: isTr ? 'ŞÜPHELİ BAĞLANTI' : 'SUSPICIOUS LINK',
+        fontSize: 19,
+        bold: false,
+        maxLines: 3,
+        link: fakeLink,
+        time: '21:41',
+      });
+      if (phishRes.linkBounds) {
+        // Place hook cleanly in the open margin right of the blue URL pill (ZERO overlap with SMS text!)
+        snagX = Math.min(msgX + msgW - 18, phishRes.linkBounds.rightX + 34);
+        snagY = phishRes.linkBounds.cy + 2;
       }
-
-      const senderTag = fmtText(props.tagLeft || (isTr ? 'KARGO BİLDİRİMİ' : 'DELIVERY ALERT'), helpers).toLocaleUpperCase(isTr ? 'tr-TR' : 'en-US');
-      ctx.font = fontSpec('mono', 20, 600);
-      ctx.fillStyle = danger;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(senderTag, bubX + 26, bubY + 42);
-
-      const smsHeadline = fmtText(props.badgeText || props.smsText || (isTr ? '15 TL Kargo Ücreti' : '$1.50 Parcel Fee'), helpers);
-      const hFs = helpers.fitFontSize(smsHeadline, bubW - 52, 42, 26, 700, 'body');
-      ctx.font = fontSpec('body', hFs, 700);
-      ctx.fillStyle = ink;
-      ctx.fillText(smsHeadline, bubX + 26, bubY + 114);
-
-      ctx.font = fontSpec('body', 24, 500);
-      ctx.fillStyle = subInk;
-      ctx.fillText(isTr ? 'Teslimat için adresi onayla:' : 'Confirm address to deliver:', bubX + 26, bubY + 170);
-
-      // Highlighted link pill at bottom of SMS bubble — the exact hook target!
-      const fakeLink = fmtText(props.tagRight || (isTr ? 'kargo-onay.co/odeme' : 'parcel-verify.co/pay'), helpers);
-      const linkPillW = bubW - 96;
-      ctx.beginPath();
-      ctx.roundRect(bubX + 22, bubY + 206, linkPillW, 52, 12);
-      ctx.fillStyle = isLight ? 'rgba(37, 99, 235, 0.10)' : 'rgba(96, 165, 250, 0.14)';
-      ctx.fill();
-      ctx.font = fontSpec('mono', 21, 600);
-      ctx.fillStyle = isLight ? '#1D4ED8' : '#60A5FA';
-      ctx.fillText(fakeLink, bubX + 36, bubY + 232);
-
-      ctx.strokeStyle = isLight ? '#1D4ED8' : '#60A5FA';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(bubX + 36, bubY + 246);
-      ctx.lineTo(bubX + 36 + Math.min(linkPillW - 28, ctx.measureText(fakeLink).width), bubY + 246);
-      ctx.stroke();
-
       ctx.restore();
     }
 
-    // Home indicator bar
+    // Subtle iOS message input bar at bottom of screen
+    const inputY = screen.contentBottom - 44;
     ctx.beginPath();
-    ctx.roundRect(phoneX + phoneW / 2 - 70, phoneY + phoneH - 34, 140, 8, 4);
-    ctx.fillStyle = subInk;
-    ctx.globalAlpha = phoneIn.alpha * 0.45;
+    ctx.roundRect(screen.screenX + 20, inputY, screen.screenW - 40, 38, 19);
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
     ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.font = fontSpec('body', 15, 400);
+    ctx.fillStyle = '#6B7280';
+    ctx.textAlign = 'left';
+    ctx.fillText(isTr ? 'Mesaj...' : 'Message...', screen.screenX + 38, inputY + 19);
+
+    ctx.restore(); // end screen clip
     ctx.restore();
 
-    // Fishing line & hook routed cleanly along right edge of phone straight onto the link pill (ZERO text overlap!)
+    // Subtle crimson glow at exact URL snag point
+    if (hookDropP > 0.35) {
+      const glowP = clamp01((hookDropP - 0.35) / 0.65);
+      fx.drawAmbientGlow(ctx, snagX, snagY, 210, danger, 0.45 * glowP, t, { rays: 5, raySpread: 0.08 });
+    }
+
+    // Fishing line & hook routed cleanly along right edge of phone straight onto right edge of blue URL pill (ZERO text overlap!)
     if (hookDropP > 0.01) {
-      const hookTipY = lerp(52, snagY, hookDropP);
-      const lineAnchorX = phoneX + phoneW + 34;
-      const lineSway = Math.sin(t * 2.2) * 8 * (1 - hookDropP * 0.5);
-      const hookTopX = lerp(lineAnchorX, snagX + 18, hookDropP);
+      const hookTipY = lerp(48, snagY, hookDropP);
+      const lineAnchorX = phoneX + phoneW + 30;
+      const lineSway = Math.sin(t * 2.2) * 7 * (1 - hookDropP * 0.5);
+      const hookTopX = lerp(lineAnchorX, snagX + 28, hookDropP);
       if (rc) {
         const lineD = rc.generator.curve(
-          [[lineAnchorX, 24], [lineAnchorX + lineSway, hookTipY * 0.52], [hookTopX, hookTipY - 58]],
-          { stroke: danger, strokeWidth: 3.4, roughness: 0.9, seed: seed + 77 }
+          [[lineAnchorX, 20], [lineAnchorX + lineSway, hookTipY * 0.55], [hookTopX, hookTipY - 40]],
+          { stroke: danger, strokeWidth: 3.2, roughness: 0.85, seed: seed + 77 }
         );
-        drawOnDrawable(ctx, rc, lineD, 1, { stroke: danger, strokeWidth: 3.4, alpha: 0.92 });
-        const eyeD = rc.generator.circle(hookTopX, hookTipY - 58, 16, { stroke: danger, strokeWidth: 3.8, roughness: 1.0, seed: boilSeed(seed + 83, t, 8) });
-        drawOnDrawable(ctx, rc, eyeD, 1, { stroke: danger, strokeWidth: 3.8 });
+        drawOnDrawable(ctx, rc, lineD, 1, { stroke: danger, strokeWidth: 3.2, alpha: 0.92 });
+        const eyeD = rc.generator.circle(hookTopX, hookTipY - 40, 14, { stroke: danger, strokeWidth: 3.4, roughness: 0.95, seed: boilSeed(seed + 83, t, 8) });
+        drawOnDrawable(ctx, rc, eyeD, 1, { stroke: danger, strokeWidth: 3.4 });
         const hookCurve = rc.generator.curve(
-          [[hookTopX, hookTipY - 48], [hookTopX, hookTipY - 6], [hookTopX - 4, hookTipY + 26], [hookTopX - 30, hookTipY + 34], [hookTopX - 48, hookTipY + 12], [hookTopX - 40, hookTipY - 14]],
-          { stroke: danger, strokeWidth: 5.8, roughness: 1.15, seed: boilSeed(seed + 91, t, 8) }
+          [[hookTopX, hookTipY - 32], [hookTopX, hookTipY - 2], [hookTopX - 6, hookTipY + 22], [hookTopX - 28, hookTipY + 26], [hookTopX - 42, hookTipY + 8], [hookTopX - 34, hookTipY - 10]],
+          { stroke: danger, strokeWidth: 5.2, roughness: 1.05, seed: boilSeed(seed + 91, t, 8) }
         );
-        drawOnDrawable(ctx, rc, hookCurve, 1, { stroke: danger, strokeWidth: 5.8 });
-        const barb = rc.generator.line(hookTopX - 40, hookTipY - 14, hookTopX - 24, hookTipY - 2, { stroke: danger, strokeWidth: 4.6, roughness: 1.0, seed: boilSeed(seed + 97, t, 8) });
-        drawOnDrawable(ctx, rc, barb, 1, { stroke: danger, strokeWidth: 4.6 });
+        drawOnDrawable(ctx, rc, hookCurve, 1, { stroke: danger, strokeWidth: 5.2 });
+        const barb = rc.generator.line(hookTopX - 34, hookTipY - 10, hookTopX - 21, hookTipY + 1, { stroke: danger, strokeWidth: 4.0, roughness: 0.95, seed: boilSeed(seed + 97, t, 8) });
+        drawOnDrawable(ctx, rc, barb, 1, { stroke: danger, strokeWidth: 4.0 });
       }
     }
 
     if (hookDropP > 0.65) {
       const ripAlpha = clamp01((hookDropP - 0.65) / 0.35);
-      fx.drawMicroLife(ctx, rc, 'ripple', { x: snagX - 90, y: snagY - 90, w: 180, h: 180 }, t, seed + 131, { color: danger, count: 3, alpha: ripAlpha * 0.85 });
+      fx.drawMicroLife(ctx, rc, 'ripple', { x: snagX - 84, y: snagY - 84, w: 168, h: 168 }, t, seed + 131, { color: danger, count: 2, alpha: ripAlpha * 0.72 });
     }
 
-    // Right-side clean frameless editorial message block (mobile-legible 72-86px!)
+    // Right-side clean frameless editorial message block (mobile-legible 68-80px!)
     const rightIn = enterBlock(t, 0.16, 0.40, 22);
     const rx = 860;
     const maxRw = 880;
@@ -1326,20 +1294,18 @@ registerCustomScene({
 
     ctx.save();
     ctx.globalAlpha = rightIn.alpha;
-    // Thin left spine
     ctx.fillStyle = danger;
     ctx.beginPath();
-    ctx.roundRect(rx - 32, 330 + rightIn.y, 8, 360, 4);
+    ctx.roundRect(rx - 32, 326 + rightIn.y, 7, 360, 4);
     ctx.fill();
 
-    // Single clean kicker
-    ctx.font = fontSpec('mono', 24, 600);
-    ctx.fillStyle = danger;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(isTr ? 'OLTALAMA MEKANİZMASI' : 'PHISHING MECHANISM', rx, 360 + rightIn.y);
+    ui.drawStatusPill(ctx, rx, 354 + rightIn.y, isTr ? 'OLTALAMA MEKANİZMASI' : 'PHISHING MECHANISM', {
+      theme: isLight,
+      variant: 'danger',
+      fontSize: 18,
+      pulseT: t,
+    });
 
-    // Big mobile-legible display headline
     const capWords = cleanCap.split(/\s+/).filter(Boolean);
     const capFs = cleanCap.length > 52 ? 68 : 80;
     ctx.font = fontSpec('display', capFs, 700);
@@ -1352,17 +1318,18 @@ registerCustomScene({
     }
     if (curLine) capLines.push(curLine);
     ctx.fillStyle = ink;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
     capLines.slice(0, 3).forEach((ln, li) => {
-      ctx.fillText(ln, rx, 455 + li * Math.round(capFs * 1.24) + rightIn.y);
+      ctx.fillText(ln, rx, 456 + li * Math.round(capFs * 1.24) + rightIn.y);
     });
 
-    // Clean single sub-callout
     ctx.font = fontSpec('body', 34, 500);
     ctx.fillStyle = subInk;
     ctx.fillText(
       isTr ? 'Tek bir tıklama sahte ödeme ekranına götürür.' : 'One tap pulls you straight into a cloned checkout.',
       rx,
-      485 + Math.min(3, capLines.length) * Math.round(capFs * 1.24) + rightIn.y
+      488 + Math.min(3, capLines.length) * Math.round(capFs * 1.24) + rightIn.y
     );
     ctx.restore();
   },

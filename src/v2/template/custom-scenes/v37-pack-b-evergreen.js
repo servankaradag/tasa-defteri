@@ -1063,7 +1063,7 @@ export const V38_PACK_B_EVERGREEN = [
     },
   },
 
-  // 10. middleman_proxy
+  // 10. middleman_proxy (V4.0 Realistic 3-Window Browser -> Live Relay Terminal -> Real Bank)
   {
     id: 'middleman_proxy',
     label: 'Middleman / Proxy Relay',
@@ -1076,6 +1076,8 @@ export const V38_PACK_B_EVERGREEN = [
     defaultBadgeTr: 'CANLI ARACI SİSTEM',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
       const intro = h.enterBlock(t, 0.04, 0.34, 16);
       const badge = props.badgeText || (isTr ? 'ORTADAKİ ARACI (PROXY)' : 'LIVE RELAY PROXY');
       const leftLbl = fmt(props.leftLabel || (isTr ? 'Kullanıcı' : 'Victim / User'), h);
@@ -1084,201 +1086,296 @@ export const V38_PACK_B_EVERGREEN = [
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      drawBadge(ctx, badge, 960, 122, th, h, th.danger, 1);
+      ui.drawStatusPill(ctx, 960, 118, badge, {
+        theme: th.isLight,
+        variant: 'danger',
+        align: 'center',
+        fontSize: 18,
+        pulseT: t,
+      });
 
-      const y = 310 + intro.y;
-      const bh = 310;
-      const bw = 390;
-      const lx = 150;
-      const mx = 765;
-      const rx = 1380;
+      const y = 264 + intro.y;
+      const bh = 380;
+      const bw = 440;
+      const lx = 136;
+      const mx = 740;
+      const rx = 1344;
       const midY = y + bh / 2;
 
-      // Left user box
-      cardSurface(ctx, lx, y, bw, bh, 22, th, th.accent);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = h.fontSpec('mono', 17, 600);
-      ctx.fillStyle = th.accent;
-      ctx.fillText(isTr ? 'KAYNAK' : 'SOURCE', lx + bw / 2, y + 54);
-      ctx.font = h.fontSpec('display', 36, 700);
-      ctx.fillStyle = th.text;
-      ctx.fillText(leftLbl, lx + bw / 2, y + 145);
-      ctx.font = h.fontSpec('body', 21, 500);
-      ctx.fillStyle = th.muted;
-      ctx.fillText(isTr ? 'Kart & Onay Kodu Girer' : 'Enters Card & OTP', lx + bw / 2, y + 220);
-
-      // Middle glowing danger proxy box
-      fx.drawAmbientGlow(ctx, mx + bw / 2, midY, 260, th.danger, th.isLight ? 0.16 : 0.38, t);
-      cardSurface(ctx, mx, y - 22, bw, bh + 44, 24, th, th.danger);
-      if (rc) {
-        rc.rectangle(mx + 8, y - 14, bw - 16, bh + 28, {
-          stroke: th.danger, strokeWidth: 3.2, roughness: 1.3, seed: h.boilSeed(h.seed + 1001, t, 8),
-        });
-      }
-      ctx.font = h.fontSpec('mono', 17, 600);
-      ctx.fillStyle = th.danger;
-      ctx.fillText(isTr ? '● CANLI KUMANDA PANELİ' : '● LIVE INTERCEPT', mx + bw / 2, y + 36);
-      ctx.font = h.fontSpec('display', h.fitFontSize(midLbl, bw - 50, 36, 24, 700, 'display'), 700);
-      ctx.fillStyle = th.text;
-      ctx.fillText(midLbl, mx + bw / 2, y + 145);
-      ctx.font = h.fontSpec('mono', 19, 600);
-      ctx.fillStyle = th.danger;
-      ctx.fillText(isTr ? 'ANLIK AKTARIM · 0.2s' : 'LIVE FORWARD · 0.2s', mx + bw / 2, y + 238);
-
-      // Right real bank box
-      cardSurface(ctx, rx, y, bw, bh, 22, th, '#22C55E');
-      ctx.font = h.fontSpec('mono', 17, 600);
-      ctx.fillStyle = '#22C55E';
-      ctx.fillText(isTr ? 'HEDEF SİSTEM' : 'TARGET SYSTEM', rx + bw / 2, y + 54);
-      ctx.font = h.fontSpec('display', 36, 700);
-      ctx.fillStyle = th.text;
-      ctx.fillText(rightLbl, rx + bw / 2, y + 145);
-      ctx.font = h.fontSpec('body', 21, 500);
-      ctx.fillStyle = th.muted;
-      ctx.fillText(isTr ? 'Gerçek İşlemi Onaylar' : 'Approves Real Charge', rx + bw / 2, y + 220);
-
-      // Bidirectional live signal bridges
+      // Bidirectional live signal bridges behind windows
       const bridges = [
-        { x1: lx + bw + 14, x2: mx - 14 },
-        { x1: mx + bw + 14, x2: rx - 14 },
+        { x1: lx + bw - 4, x2: mx + 4 },
+        { x1: mx + bw - 4, x2: rx + 4 },
       ];
       bridges.forEach((b, bi) => {
         ctx.save();
-        ctx.setLineDash([9, 9]);
-        ctx.strokeStyle = th.danger;
+        ctx.setLineDash([8, 8]);
+        ctx.lineDashOffset = -t * 48;
+        ctx.strokeStyle = pal.danger;
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(b.x1, midY - 26);
-        ctx.lineTo(b.x2, midY - 26);
+        ctx.moveTo(b.x1, midY - 24);
+        ctx.lineTo(b.x2, midY - 24);
         ctx.stroke();
-        ctx.strokeStyle = th.accent;
+        ctx.lineDashOffset = t * 48;
+        ctx.strokeStyle = pal.amber;
         ctx.beginPath();
-        ctx.moveTo(b.x2, midY + 26);
-        ctx.lineTo(b.x1, midY + 26);
+        ctx.moveTo(b.x2, midY + 24);
+        ctx.lineTo(b.x1, midY + 24);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
 
         for (let k = 0; k < 2; k++) {
-          const ph = (t * 1.15 + k * 0.5 + bi * 0.2) % 1;
-          ctx.fillStyle = th.danger;
+          const ph = (t * 1.1 + k * 0.5 + bi * 0.2) % 1;
+          ctx.fillStyle = pal.danger;
           ctx.beginPath();
-          ctx.arc(h.lerp(b.x1 + 10, b.x2 - 10, ph), midY - 26, 7.5, 0, Math.PI * 2);
+          ctx.arc(h.lerp(b.x1 + 10, b.x2 - 10, ph), midY - 24, 7.5, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = th.accent;
+          ctx.fillStyle = pal.amber;
           ctx.beginPath();
-          ctx.arc(h.lerp(b.x2 - 10, b.x1 + 10, ph), midY + 26, 7.5, 0, Math.PI * 2);
+          ctx.arc(h.lerp(b.x2 - 10, b.x1 + 10, ph), midY + 24, 7.5, 0, Math.PI * 2);
           ctx.fill();
         }
       });
 
+      // Left: User Browser
+      const lWin = ui.drawBrowserWindow(ctx, lx, y, bw, bh, {
+        theme: th.isLight,
+        mode: 'browser',
+        url: 'https://kargo-odeme.co',
+      });
+      ui.drawStatusPill(ctx, lWin.contentX + 28, lWin.contentY + 42, isTr ? 'KAYNAK' : 'SOURCE', { theme: th.isLight, variant: 'amber', fontSize: 15 });
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = h.fontSpec('display', 38, 700);
+      ctx.fillStyle = pal.text;
+      ctx.fillText(leftLbl, lWin.contentX + 28, lWin.contentY + 132);
+      ctx.font = h.fontSpec('body', 23, 400);
+      ctx.fillStyle = pal.muted;
+      ctx.fillText(isTr ? 'Kart & Onay Kodu Girer' : 'Enters Card & OTP', lWin.contentX + 28, lWin.contentY + 206);
+
+      // Middle: Dark Operator Relay Terminal (elevated slightly larger!)
+      fx.drawAmbientGlow(ctx, mx + bw / 2, midY, 260, pal.danger, th.isLight ? 0.14 : 0.34, t);
+      const mWin = ui.drawBrowserWindow(ctx, mx, y - 24, bw, bh + 48, {
+        mode: 'terminal',
+        title: 'proxy@relay — live',
+        borderColor: pal.danger,
+        shadowStrength: 1.35,
+      });
+      ui.drawStatusPill(ctx, mWin.contentX + 28, mWin.contentY + 44, isTr ? 'CANLI KUMANDA' : 'LIVE INTERCEPT', {
+        theme: false,
+        variant: 'danger',
+        fontSize: 15,
+        pulseT: t,
+      });
+      ctx.font = h.fontSpec('display', h.fitFontSize(midLbl, bw - 64, 38, 25, 700, 'display'), 700);
+      ctx.fillStyle = '#F3F4F6';
+      ctx.fillText(midLbl, mWin.contentX + 28, mWin.contentY + 148);
+      ctx.font = h.fontSpec('mono', 20, 600);
+      ctx.fillStyle = '#F7A8A8';
+      ctx.fillText(isTr ? '> ANLIK AKTARIM · 0.2s' : '> LIVE FORWARD · 0.2s', mWin.contentX + 28, mWin.contentY + 236);
+
+      // Right: Real Bank Target (muted editorial sage, ZERO neon #22C55E!)
+      const rWin = ui.drawBrowserWindow(ctx, rx, y, bw, bh, {
+        theme: th.isLight,
+        mode: 'browser',
+        url: 'https://banka.com.tr',
+        borderColor: pal.sageBorder,
+      });
+      ui.drawStatusPill(ctx, rWin.contentX + 28, rWin.contentY + 42, isTr ? 'HEDEF SİSTEM' : 'TARGET SYSTEM', { theme: th.isLight, variant: 'sage', fontSize: 15 });
+      ctx.font = h.fontSpec('display', 38, 700);
+      ctx.fillStyle = pal.text;
+      ctx.fillText(rightLbl, rWin.contentX + 28, rWin.contentY + 132);
+      ctx.font = h.fontSpec('body', 23, 400);
+      ctx.fillStyle = pal.muted;
+      ctx.fillText(isTr ? 'Gerçek İşlemi Onaylar' : 'Approves Real Charge', rWin.contentX + 28, rWin.contentY + 206);
+
       ctx.restore();
       const cap = props.caption !== undefined ? props.caption : (isTr ? 'Girdiğin her veri ortadaki sahte arayüzden anlık geçer.' : 'Every input passes silently through the fake relay in the middle.');
-      drawCap(ctx, cap, 882, th, h, h.enterBlock(t, 0.34, 0.36, 12).alpha);
+      drawCap(ctx, cap, 882, th, h, h.enterBlock(t, 0.32, 0.36, 12).alpha);
     },
   },
 
-  // 11. cloud_pipeline
+  // 11. cloud_pipeline (V4.0 Realistic 3-Window System Flow + Active Stage Camera Focus, ZERO frozen wireframe)
   {
     id: 'cloud_pipeline',
     label: 'Automated Cloud Pipeline',
     labelTr: 'Otomasyon Boru Hattı',
     category: 'documentary',
     genres: ['documentary'],
-    defaultCaption: 'Fully automated from intake to execution.',
-    defaultCaptionTr: 'Girişten dağıtıma kadar tamamen otomatik işleyen hat.',
-    defaultBadge: 'AUTOMATION',
-    defaultBadgeTr: 'OTOMASYON HATTI',
+    defaultCaption: 'Every step runs silently behind the screen.',
+    defaultCaptionTr: 'Her aşama ekranın arkasında saniyeler içinde işler.',
+    defaultBadge: 'SYSTEM FLOW',
+    defaultBadgeTr: 'VERİ AKIŞI',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
       const intro = h.enterBlock(t, 0.04, 0.34, 16);
-      const rawCpBadge = props.badgeText || (isTr ? 'VERİ AKIŞI' : 'AUTOMATION PIPELINE');
+      const rawCpBadge = props.badgeText || (isTr ? 'VERİ AKIŞI' : 'SYSTEM FLOW');
       const badge = isTr && /^data\s*flow$/i.test(String(rawCpBadge).trim()) ? 'VERİ AKIŞI' : rawCpBadge;
       const stages = Array.isArray(props.stages) && props.stages.length === 3
         ? props.stages
         : isTr
           ? [
-              { code: '01', title: 'Veri Girişi', sub: 'Numara & Liste Havuzu' },
-              { code: '02', title: 'Otomatik İşleme', sub: 'Kopya Sayfa + Bot Akışı' },
-              { code: '03', title: 'Çıktı / Dağıtım', sub: 'Anlık Toplu Gönderim' },
+              { code: '01', title: 'Tarayıcı / Link', sub: 'Kullanıcı sahte sayfayı açar', mode: 'browser', url: 'https://kargo-onay.co' },
+              { code: '02', title: 'Arka Plan Akışı', sub: 'Veri anlık sunucuya aktarılır', mode: 'terminal', url: 'ws://relay.node/stream' },
+              { code: '03', title: 'Banka / Onay', sub: 'Gerçek işlem tetiklenir', mode: 'browser', url: 'https://banka-onay.tr', danger: true },
             ]
           : [
-              { code: '01', title: 'Data Intake', sub: 'Target Lists & Triggers' },
-              { code: '02', title: 'Auto Processing', sub: 'Templates + Bot Scripts' },
-              { code: '03', title: 'Mass Delivery', sub: 'Instant Distribution' },
+              { code: '01', title: 'Browser / Link', sub: 'Target opens the cloned page', mode: 'browser', url: 'https://parcel-verify.co' },
+              { code: '02', title: 'Relay Stream', sub: 'Credentials forward in real time', mode: 'terminal', url: 'ws://relay.node/stream' },
+              { code: '03', title: 'Bank / Action', sub: 'Live transaction triggers', mode: 'browser', url: 'https://bank-auth.com', danger: true },
             ];
+
+      // Active Stage Focus across full duration (t=0..0.33 -> Stage 0, 0.33..0.66 -> Stage 1, 0.66..1.0 -> Stage 2)
+      const normT = h.clamp01(t / Math.max(1.2, dur));
+      const activeStage = normT < 0.34 ? 0 : normT < 0.67 ? 1 : 2;
+      const stageWeights = [0, 1, 2].map((i) => {
+        const center = i === 0 ? 0.17 : i === 1 ? 0.50 : 0.84;
+        const dist = Math.abs(normT - center);
+        return i === activeStage ? 1 : h.clamp01(1 - (dist - 0.16) / 0.14) * 0.45;
+      });
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      drawBadge(ctx, badge, 960, 128, th, h, th.accent, 1);
+      ui.drawStatusPill(ctx, 960, 118, badge, {
+        theme: th.isLight,
+        variant: activeStage === 2 ? 'danger' : 'amber',
+        align: 'center',
+        fontSize: 18,
+        pulseT: t,
+      });
 
-      const cw = 430;
-      const ch = 310;
-      const gap = 110;
+      const cw = 480;
+      const ch = 410;
+      const gap = 84;
       const startX = (1920 - (cw * 3 + gap * 2)) / 2;
-      const y = 320 + intro.y;
+      const y = 260 + intro.y;
       const midY = y + ch / 2;
 
-      stages.forEach((stItem, idx) => {
-        const st = h.enterBlock(t, 0.1 + idx * 0.16, 0.34, 18);
-        const sx = startX + idx * (cw + gap);
-        const isLast = idx === 2;
-        const col = isLast ? th.danger : th.accent;
-
+      // Draw animated connector data pipes FIRST behind windows
+      for (let c = 0; c < 2; c++) {
+        const px1 = startX + c * (cw + gap) + cw - 4;
+        const px2 = px1 + gap + 8;
+        const pipeActive = activeStage >= c + 1 || (activeStage === c && normT > (c === 0 ? 0.18 : 0.52));
         ctx.save();
-        ctx.globalAlpha = st.alpha;
-        cardSurface(ctx, sx, y + st.y, cw, ch, 22, th, col);
-        if (rc) {
-          rc.rectangle(sx + 8, y + st.y + 8, cw - 16, ch - 16, {
-            stroke: col, strokeWidth: 2, roughness: 1.15, seed: h.seed + 1101 + idx * 13,
-          });
-        }
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.font = h.fontSpec('mono', 20, 600);
-        ctx.fillStyle = col;
-        ctx.fillText(`AŞAMA ${stItem.code || `0${idx + 1}`}`.replace('AŞAMA', isTr ? 'AŞAMA' : 'STAGE'), sx + 38, y + st.y + 56);
-
-        ctx.font = h.fontSpec('display', h.fitFontSize(fmt(stItem.title, h), cw - 76, 38, 24, 700, 'display'), 700);
-        ctx.fillStyle = th.text;
-        ctx.fillText(fmt(stItem.title, h), sx + 38, y + st.y + 148);
-
-        ctx.font = h.fontSpec('body', 22, 400);
-        ctx.fillStyle = th.muted;
-        ctx.fillText(fmt(stItem.sub || '', h), sx + 38, y + st.y + 216);
-
-        // Animated active LED dot bottom-left
-        const pulse = 0.55 + 0.45 * Math.sin(t * 4 - idx * 1.1);
-        ctx.fillStyle = col;
-        ctx.globalAlpha = st.alpha * pulse;
+        ctx.strokeStyle = pipeActive ? (c === 1 ? pal.danger : pal.iosBlue) : pal.borderStrong;
+        ctx.lineWidth = pipeActive ? 3.5 : 2;
+        ctx.setLineDash([8, 8]);
+        ctx.lineDashOffset = -t * 48;
         ctx.beginPath();
-        ctx.arc(sx + 48, y + st.y + 266, 7, 0, Math.PI * 2);
+        ctx.moveTo(px1, midY);
+        ctx.lineTo(px2, midY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Glowing live data packet gliding across connector
+        const pktPhase = (t * 0.95 + c * 0.42) % 1;
+        const pktX = h.lerp(px1 + 8, px2 - 8, pktPhase);
+        ctx.fillStyle = c === 1 ? pal.danger : pal.iosBlue;
+        ctx.globalAlpha = pipeActive ? 0.95 : 0.35;
+        ctx.beginPath();
+        ctx.arc(pktX, midY, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = pipeActive ? 0.28 : 0.10;
+        ctx.beginPath();
+        ctx.arc(pktX, midY, 17, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
+      }
 
-        // Connector pipe to next stage
-        if (idx < 2) {
-          const px1 = sx + cw + 12;
-          const px2 = sx + cw + gap - 12;
-          ctx.strokeStyle = th.accent;
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.moveTo(px1, midY);
-          ctx.lineTo(px2, midY);
-          ctx.stroke();
-          drawArrowHead(ctx, px2 + 4, midY, 0, 13, th.accent);
-          const ph = (t * 1.25 + idx * 0.35) % 1;
-          ctx.fillStyle = th.danger;
-          ctx.beginPath();
-          ctx.arc(h.lerp(px1 + 8, px2 - 12, ph), midY, 7, 0, Math.PI * 2);
-          ctx.fill();
-        }
+      // Draw 3 realistic elevated OS/App windows with smooth camera focus
+      stages.forEach((stItem, idx) => {
+        const st = h.enterBlock(t, 0.08 + idx * 0.12, 0.32, 16);
+        const sx = startX + idx * (cw + gap);
+        const isFocused = idx === activeStage;
+        const wFactor = stageWeights[idx];
+        const focusScale = h.lerp(0.95, 1.06, wFactor);
+        const focusAlpha = h.lerp(0.36, 1.0, wFactor);
+        const isLast = idx === 2 || Boolean(stItem.danger);
+        const accentCol = isLast ? pal.danger : idx === 1 ? pal.amber : pal.iosBlue;
+        const winMode = stItem.mode || (idx === 1 ? 'terminal' : 'browser');
+
+        ctx.save();
+        ctx.globalAlpha = st.alpha * focusAlpha;
+        ctx.translate(sx + cw / 2, y + ch / 2 + st.y);
+        ctx.scale(focusScale, focusScale);
+        ctx.translate(-(sx + cw / 2), -(y + ch / 2 + st.y));
+
+        const win = ui.drawBrowserWindow(ctx, sx, y + st.y, cw, ch, {
+          theme: th.isLight,
+          mode: winMode,
+          title: winMode === 'terminal' ? `node-0${idx + 1} — relay` : undefined,
+          url: stItem.url || (idx === 0 ? 'https://portal-link.co' : 'https://banka-onay.tr'),
+          suspiciousUrl: isLast,
+          borderColor: isFocused ? accentCol : undefined,
+          shadowStrength: isFocused ? 1.25 : 0.65,
+        });
+
+        const cx = win.contentX + 28;
+        const cwIn = win.contentW - 56;
+        const isTerm = winMode === 'terminal';
+
+        // Stage number + active live status pill
+        ui.drawStatusPill(
+          ctx,
+          cx,
+          win.contentY + 38,
+          `${isTr ? 'AŞAMA' : 'STEP'} ${stItem.code || `0${idx + 1}`}${isFocused ? (isTr ? ' · AKTİF' : ' · LIVE') : ''}`,
+          {
+            theme: isTerm ? false : th.isLight,
+            variant: isLast ? 'danger' : idx === 1 ? 'amber' : 'blue',
+            fontSize: 15,
+            pulseT: isFocused ? t : undefined,
+            dot: isFocused,
+          }
+        );
+
+        // Clean big stage headline
+        const titleStr = fmt(stItem.title || '', h);
+        const tFs = h.fitFontSize(titleStr, cwIn, 40, 26, 700, 'display');
+        ctx.font = h.fontSpec('display', tFs, 700);
+        ctx.fillStyle = isTerm ? '#F3F4F6' : pal.text;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const tLines = wrapLines(ctx, titleStr, cwIn, 2);
+        tLines.forEach((ln, li) => {
+          ctx.fillText(ln, cx, win.contentY + 114 + li * Math.round(tFs * 1.2));
+        });
+
+        // Clean subtitle
+        const subStr = fmt(stItem.sub || '', h);
+        ctx.font = h.fontSpec(isTerm ? 'mono' : 'body', isTerm ? 20 : 23, 400);
+        ctx.fillStyle = isTerm ? '#9CA3AF' : pal.muted;
+        const sLines = wrapLines(ctx, subStr, cwIn, 2);
+        sLines.forEach((ln, li) => {
+          ctx.fillText(ln, cx, win.contentY + 216 + li * 31);
+        });
+
+        // Subtle live activity progress bar at bottom of active window
+        const barY = win.contentY + win.contentH - 36;
+        ctx.fillStyle = isTerm ? 'rgba(255,255,255,0.08)' : pal.subtle;
+        ctx.beginPath();
+        ctx.roundRect(cx, barY, cwIn, 8, 4);
+        ctx.fill();
+        const localStageP = isFocused
+          ? h.clamp01((normT - idx * 0.33) / 0.33)
+          : idx < activeStage
+            ? 1
+            : 0.08;
+        ctx.fillStyle = accentCol;
+        ctx.beginPath();
+        ctx.roundRect(cx, barY, Math.max(16, cwIn * localStageP), 8, 4);
+        ctx.fill();
+
+        ctx.restore();
       });
 
       ctx.restore();
-      const cap = props.caption !== undefined ? props.caption : (isTr ? 'Girişten dağıtıma kadar tamamen otomatik işleyen hat.' : 'Fully automated from intake to execution.');
-      drawCap(ctx, cap, 875, th, h, h.enterBlock(t, 0.36, 0.36, 12).alpha);
+      const cap = props.caption !== undefined ? props.caption : (isTr ? 'Her aşama ekranın arkasında saniyeler içinde işler.' : 'Every step runs silently behind the screen.');
+      drawCap(ctx, cap, 886, th, h, h.enterBlock(t, 0.30, 0.36, 12).alpha);
     },
   },
 
@@ -1367,96 +1464,180 @@ export const V38_PACK_B_EVERGREEN = [
   // C) PSYCHOLOGY, ATTENTION & SECURITY METAPHORS (5 scenes)
   // ==========================================================================
 
-  // 13. cognitive_fatigue_meter
+  // 13. cognitive_fatigue_meter (V4.0 Modern Dark iOS Focus / Attention Card + Animated Security Toggle OFF, ZERO Excel Gauge!)
   {
     id: 'cognitive_fatigue_meter',
-    label: 'Cognitive Fatigue & Alarm Meter',
-    labelTr: 'Zihinsel Yorgunluk & Dikkat Kadranı',
+    label: 'Cognitive Fatigue & Alarm Card',
+    labelTr: 'Zihinsel Yorgunluk & Odak Kartı',
     category: 'documentary',
     genres: ['documentary'],
     defaultCaption: 'Mental fatigue quietly turns off your built-in alarm.',
     defaultCaptionTr: 'Zihinsel yorgunluk içindeki tehlike alarmını sessizce kapatır.',
-    defaultBadge: 'PSYCHOLOGY',
-    defaultBadgeTr: 'PSİKOLOJİ · DİKKAT',
+    defaultBadge: 'FOCUS · FATIGUE',
+    defaultBadgeTr: 'ODAK · YORGUNLUK',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
-      const intro = h.enterBlock(t, 0.04, 0.36, 16);
-      const badge = props.badgeText || (isTr ? 'DİKKAT & YORGUNLUK KADRANI' : 'ATTENTION & FATIGUE METER');
-      const statusText = fmt(props.statusText || (isTr ? 'ALARM KAPALI · YORGUN' : 'ALARM OFF · FATIGUED'), h);
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
+      const intro = h.enterBlock(t, 0.04, 0.36, 18);
+      const normT = h.clamp01(t / Math.max(1.2, dur));
+
+      // 3-beat living sequence across entire scene:
+      // 0.00..0.38 -> attention drains from 84% down to 18%
+      // 0.42..0.64 -> "Güvenlik Alarmı" toggle smoothly slides from ON (1) -> OFF (0)
+      // 0.64..1.00 -> soft coral warning accent settles & pulses
+      const drainRaw = h.clamp01((normT - 0.08) / 0.52);
+      const drainEased = 1 - Math.pow(1 - drainRaw, 2.2);
+      const attentionLevel = h.lerp(0.84, 0.18, drainEased);
+      const toggleSlide = h.clamp01((normT - 0.42) / 0.22);
+      const toggleEased = toggleSlide * toggleSlide * (3 - 2 * toggleSlide);
+      const toggleOnProgress = 1 - toggleEased; // 1 = ON -> 0 = OFF
+      const isAlarmOff = toggleOnProgress < 0.35;
+
+      const cardW = 1140;
+      const cardH = 580;
+      const cardX = (1920 - cardW) / 2;
+      const cardY = 175 + intro.y;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      drawBadge(ctx, badge, 960, 118, th, h, th.danger, 1);
 
-      const cx = 960;
-      const cy = 620 + intro.y;
-      const R = 310;
-      const thickness = 56;
-
-      // 3 colored semicircle zones: Green (Alert) -> Amber (Distracted) -> Red (Fatigued / Alarm Off)
-      const zones = [
-        { a0: Math.PI, a1: Math.PI * 1.33, col: '#22C55E', lbl: isTr ? 'TETİKTE' : 'ALERT', align: 'right', rPad: 58 },
-        { a0: Math.PI * 1.34, a1: Math.PI * 1.66, col: th.accent, lbl: isTr ? 'DAĞINIK' : 'DISTRACTED', align: 'center', rPad: 68 },
-        { a0: Math.PI * 1.67, a1: Math.PI * 2, col: th.danger, lbl: isTr ? 'ALARM KAPALI' : 'ALARM OFF', align: 'left', rPad: 58 },
-      ];
-      zones.forEach((z) => {
-        ctx.beginPath();
-        ctx.arc(cx, cy, R, z.a0, z.a1);
-        ctx.strokeStyle = z.col;
-        ctx.lineWidth = thickness;
-        ctx.lineCap = 'butt';
-        ctx.stroke();
-
-        const ma = (z.a0 + z.a1) / 2;
-        const tx = cx + Math.cos(ma) * (R + z.rPad);
-        const ty = cy + Math.sin(ma) * (R + z.rPad);
-        ctx.font = h.fontSpec('mono', 20, 600);
-        ctx.fillStyle = z.col;
-        ctx.textAlign = z.align;
-        ctx.textBaseline = 'middle';
-        ctx.fillText(z.lbl, tx, ty);
+      // Modern elevated Focus / Attention card (zero neon green/yellow!)
+      ui.drawElevatedSurface(ctx, cardX, cardY, cardW, cardH, {
+        theme: th.isLight,
+        radius: 28,
+        shadowStrength: 1.2,
+        borderColor: isAlarmOff ? pal.dangerBorder : pal.borderStrong,
+        borderWidth: isAlarmOff ? 1.8 : 1.2,
+        accentBarColor: isAlarmOff ? pal.danger : pal.amber,
+        accentBarWidth: 6,
       });
 
-      // Rough outer frame arc
-      if (rc) {
-        rc.arc(cx, cy, (R + 36) * 2, (R + 36) * 2, Math.PI, Math.PI * 2, false, {
-          stroke: th.isLight ? 'rgba(20,21,24,0.24)' : 'rgba(242,239,233,0.2)',
-          strokeWidth: 2, roughness: 1.2, seed: h.seed + 1301,
-        });
-      }
+      // Top bar: Time + Fatigue Mode label left, dynamic status pill right
+      const padX = 56;
+      ctx.font = h.fontSpec('mono', 22, 600);
+      ctx.fillStyle = pal.muted;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        isTr ? '19:45  ·  Yorgunluk Modu' : '19:45  ·  Fatigue Mode',
+        cardX + padX,
+        cardY + 58
+      );
 
-      // Sweeping spring needle from green -> deep red danger zone
-      const rawP = h.clamp01((t - 0.14) / 0.9);
-      const eased = 1 - Math.pow(1 - rawP, 3);
-      const targetVal = Number.isFinite(Number(props.level)) ? h.clamp01(Number(props.level) / 100) : 0.88;
-      const angle = Math.PI + Math.PI * (0.14 + (targetVal - 0.14) * eased) + Math.sin(t * 3.8) * 0.015;
+      const pillLabel = isAlarmOff
+        ? (isTr ? 'ALARM KAPALI' : 'ALARM OFF')
+        : attentionLevel < 0.5
+          ? (isTr ? 'DİKKAT DÜŞTÜ' : 'LOW FOCUS')
+          : (isTr ? 'ODAK AKTİF' : 'FOCUS ACTIVE');
+      ui.drawStatusPill(ctx, cardX + cardW - padX, cardY + 58, pillLabel, {
+        theme: th.isLight,
+        variant: isAlarmOff ? 'danger' : attentionLevel < 0.5 ? 'amber' : 'sage',
+        align: 'right',
+        fontSize: 18,
+        pulseT: isAlarmOff ? t : undefined,
+      });
 
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(angle);
-      ctx.fillStyle = th.text;
-      ctx.beginPath();
-      ctx.moveTo(0, -11);
-      ctx.lineTo(R - 22, 0);
-      ctx.lineTo(0, 11);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      // Divider
+      ctx.fillStyle = pal.border;
+      ctx.fillRect(cardX + padX, cardY + 104, cardW - padX * 2, 1.2);
 
-      ctx.beginPath();
-      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
-      ctx.fillStyle = th.danger;
-      ctx.fill();
-      ctx.strokeStyle = th.text;
-      ctx.lineWidth = 4;
-      ctx.stroke();
+      // Section 1: Mental Attention Segmented Bar
+      ctx.font = h.fontSpec('body', 26, 600);
+      ctx.fillStyle = pal.text;
+      ctx.textAlign = 'left';
+      ctx.fillText(
+        isTr ? 'Zihinsel Dikkat & Sorgulama Kapasitesi' : 'Cognitive Attention & Verification Level',
+        cardX + padX,
+        cardY + 156
+      );
 
-      // Status pill below pivot
-      drawBadge(ctx, statusText, cx, cy + 88, th, h, th.danger, h.enterBlock(t, 0.35, 0.34, 10).alpha);
+      const pctInt = Math.round(attentionLevel * 100);
+      ctx.font = h.fontSpec('mono', 34, 600);
+      ctx.fillStyle = isAlarmOff ? pal.danger : attentionLevel < 0.5 ? pal.amber : pal.sage;
+      ctx.textAlign = 'right';
+      ctx.fillText(`%${pctInt}`, cardX + cardW - padX, cardY + 156);
+
+      ui.drawSegmentedBar(ctx, cardX + padX, cardY + 196, cardW - padX * 2, 56, attentionLevel, {
+        theme: th.isLight,
+        segments: 12,
+        gap: 12,
+      });
+
+      // Scale captions beneath segmented bar
+      ctx.font = h.fontSpec('mono', 16, 500);
+      ctx.fillStyle = pal.muted;
+      ctx.textAlign = 'left';
+      ctx.fillText(isTr ? 'KRİTİK YORGUNLUK' : 'CRITICAL FATIGUE', cardX + padX, cardY + 278);
+      ctx.textAlign = 'right';
+      ctx.fillText(isTr ? 'TAM TETİKTE' : 'FULL ALERT', cardX + cardW - padX, cardY + 278);
+
+      // Section 2: Interactive OS Toggle Row — "Güvenlik Alarmı" switching AÇIK -> KAPALI
+      const rowX = cardX + padX;
+      const rowY = cardY + 332;
+      const rowW = cardW - padX * 2;
+      const rowH = 186;
+      ui.drawElevatedSurface(ctx, rowX, rowY, rowW, rowH, {
+        theme: th.isLight,
+        radius: 22,
+        elevated: false,
+        surfaceTop: isAlarmOff
+          ? th.isLight
+            ? '#FFF5F5'
+            : '#22171B'
+          : th.isLight
+            ? '#F6F4EE'
+            : '#1C222B',
+        surfaceBottom: isAlarmOff
+          ? th.isLight
+            ? '#FEECEC'
+            : '#1C1418'
+          : th.isLight
+            ? '#F1EFE8'
+            : '#171C23',
+        borderColor: isAlarmOff ? pal.dangerBorder : pal.border,
+      });
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = h.fontSpec('display', 42, 700);
+      ctx.fillStyle = pal.text;
+      ctx.fillText(
+        isTr ? 'Güvenlik Alarmı' : 'Built-in Security Alarm',
+        rowX + 38,
+        rowY + 68
+      );
+
+      ctx.font = h.fontSpec('body', 24, 400);
+      ctx.fillStyle = pal.muted;
+      ctx.fillText(
+        isTr ? 'Şüpheli link, gönderici ve tutar denetimi' : 'Suspicious link, sender & amount verification',
+        rowX + 38,
+        rowY + 124
+      );
+
+      // Big crisp iOS Toggle Switch on right + AÇIK / KAPALI state label
+      const togW = 136;
+      const togH = 74;
+      const togX = rowX + rowW - togW - 40;
+      const togY = rowY + (rowH - togH) / 2 - 10;
+      ui.drawToggleSwitch(ctx, togX, togY, togW, togH, toggleOnProgress, {
+        theme: th.isLight,
+        offDanger: true,
+      });
+
+      ctx.font = h.fontSpec('mono', 20, 600);
+      ctx.fillStyle = isAlarmOff ? pal.danger : pal.sage;
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        isAlarmOff ? (isTr ? 'KAPALI' : 'OFF') : (isTr ? 'AÇIK' : 'ON'),
+        togX + togW / 2,
+        togY + togH + 26
+      );
 
       ctx.restore();
       const cap = props.caption !== undefined ? props.caption : (isTr ? 'Zihinsel yorgunluk içindeki tehlike alarmını sessizce kapatır.' : 'Mental fatigue quietly turns off your built-in alarm.');
-      drawCap(ctx, cap, 888, th, h, h.enterBlock(t, 0.36, 0.36, 12).alpha);
+      drawCap(ctx, cap, 888, th, h, h.enterBlock(t, 0.28, 0.36, 12).alpha);
     },
   },
 
@@ -1616,7 +1797,7 @@ export const V38_PACK_B_EVERGREEN = [
     },
   },
 
-  // 16. notification_flood
+  // 16. notification_flood (V4.0 Realistic Close-Up Lock Screen OS Notification Stack — ZERO wireframe red boxes!)
   {
     id: 'notification_flood',
     label: 'Notification Flood Focus',
@@ -1629,67 +1810,86 @@ export const V38_PACK_B_EVERGREEN = [
     defaultBadgeTr: 'BİLDİRİM GÜRÜLTÜSÜ',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
       const intro = h.enterBlock(t, 0.04, 0.34, 16);
-      const badge = props.badgeText || (isTr ? 'BİLDİRİM YAĞMURU' : 'NOTIFICATION FLOOD');
       const items = isTr
         ? [
-            { app: 'MESAJLAR', text: 'Akşam 8 gibi buluşalım mı?' },
-            { app: 'E-POSTA', text: 'Haftalık bülteniniz hazırlandı.' },
-            { app: 'KARGO-BİLGİ', text: 'Teslimat başarısız: 15 TL adres ücreti için tıkla', alert: true },
-            { app: 'SOSYAL', text: '3 yeni beğeni ve 1 yorum.' },
+            { app: 'MESAJLAR', icon: 'sms', time: '14 dk önce', title: 'Mert', text: 'Akşam 8 gibi buluşalım mı?' },
+            { app: 'E-POSTA', icon: 'mail', time: '6 dk önce', title: 'Haftalık Özet', text: 'Bülteniniz ve yeni fatura özetiniz hazır.' },
+            { app: 'KARGO-BİLGİ', icon: 'cargo', time: 'şimdi', title: 'Teslimat Durduruldu · 15 TL', text: 'Adres onayı için hemen bağlantıyı açın.', link: 'kargo-onay.co/odeme', alert: true },
+            { app: 'BANKA', icon: 'bank', time: '2 dk önce', title: 'Kampanya Özeti', text: 'Bu ayki puan bakiyeniz güncellendi.' },
           ]
         : [
-            { app: 'MESSAGES', text: 'Are we still on for 8 PM?' },
-            { app: 'MAIL', text: 'Your weekly digest is ready.' },
-            { app: 'PARCEL-ALERT', text: 'Delivery failed: Pay $2 fee to reschedule', alert: true },
-            { app: 'SOCIAL', text: '3 new likes and 1 comment.' },
+            { app: 'MESSAGES', icon: 'sms', time: '14m ago', title: 'Alex', text: 'Are we still on for 8 PM tonight?' },
+            { app: 'MAIL', icon: 'mail', time: '6m ago', title: 'Weekly Digest', text: 'Your monthly summary is ready to view.' },
+            { app: 'PARCEL-ALERT', icon: 'cargo', time: 'now', title: 'Delivery Paused · $2 Fee', text: 'Tap below to confirm your delivery address.', link: 'parcel-verify.co/pay', alert: true },
+            { app: 'BANK', icon: 'bank', time: '2m ago', title: 'Rewards Update', text: 'Your monthly points balance was updated.' },
           ];
-      const focusP = h.clamp01((t - 0.35) / 0.45);
+      const normT = h.clamp01(t / Math.max(1.2, dur));
+      const focusP = h.clamp01((normT - 0.24) / 0.34);
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      drawBadge(ctx, badge, 960, 114, th, h, th.danger, 1);
 
-      const cw = 960;
-      const cx = 960 - cw / 2;
-      const startY = 205 + intro.y;
+      // Subtle authentic lock-screen clock header above the notification stack
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = h.fontSpec('body', 68, 700);
+      ctx.fillStyle = pal.text;
+      ctx.globalAlpha = intro.alpha * h.lerp(0.92, 0.42, focusP);
+      ctx.fillText('21:42', 960, 108);
+      ctx.font = h.fontSpec('body', 21, 500);
+      ctx.fillStyle = pal.muted;
+      ctx.fillText(isTr ? 'Kilit Ekranı · 4 Yeni Bildirim' : 'Lock Screen · 4 Notifications', 960, 162);
+      ctx.globalAlpha = intro.alpha;
 
-      items.forEach((it, idx) => {
-        const st = h.enterBlock(t, 0.08 + idx * 0.1, 0.32, 16);
-        const y = startY + idx * 144 + st.y;
+      const cw = 980;
+      const cx = (1920 - cw) / 2;
+      const startY = 202 + intro.y;
+
+      // Draw benign notifications first, then alert notification on top so zoom/shadow sits above all
+      const drawOne = (it, idx) => {
+        const st = h.enterBlock(t, 0.06 + idx * 0.10, 0.36, -24);
+        const cardH = it.alert ? 154 : 124;
+        const y = startY + idx * 144 + (idx > 2 ? 26 : 0) + st.y;
         const isAlert = Boolean(it.alert);
-        const dimAlpha = isAlert ? 1 : h.lerp(0.92, 0.28, focusP);
-        const scale = isAlert ? 1 + 0.045 * focusP : 1;
+        const dimAlpha = isAlert ? 1 : h.lerp(0.94, 0.24, focusP);
+        const scale = isAlert ? h.lerp(1.0, 1.06, focusP) : h.lerp(1.0, 0.96, focusP);
 
         ctx.save();
         ctx.globalAlpha = st.alpha * dimAlpha;
-        ctx.translate(960, y + 58);
+        ctx.translate(960, y + cardH / 2);
         ctx.scale(scale, scale);
-        ctx.translate(-960, -(y + 58));
+        ctx.translate(-960, -(y + cardH / 2));
 
-        cardSurface(ctx, cx, y, cw, 116, 20, th, isAlert ? th.danger : null);
-        if (rc && isAlert && focusP > 0.1) {
-          const box = rc.generator.rectangle(cx - 6, y - 6, cw + 12, 128, {
-            stroke: th.danger, strokeWidth: 3.4, roughness: 1.3, seed: h.boilSeed(h.seed + 1601, t, 8),
-          });
-          h.drawOnDrawable(ctx, rc, box, focusP, { stroke: th.danger, strokeWidth: 3.4 });
-        }
+        ui.drawOSNotificationBanner(ctx, cx, y, cw, cardH, {
+          theme: th.isLight,
+          appName: it.app,
+          timeAgo: it.time,
+          iconKind: it.icon,
+          title: fmt(it.title, h),
+          body: fmt(it.text, h),
+          link: it.link || null,
+          suspicious: isAlert,
+          titleSize: isAlert ? 26 : 23,
+          bodySize: isAlert ? 21 : 19,
+          shadowStrength: isAlert ? 1.35 : 0.7,
+        });
 
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.font = h.fontSpec('mono', 17, 600);
-        ctx.fillStyle = isAlert ? th.danger : th.muted;
-        ctx.fillText(isAlert ? `⚠  ${it.app}` : it.app, cx + 36, y + 36);
-
-        ctx.font = h.fontSpec('body', 26, isAlert ? 700 : 400);
-        ctx.fillStyle = th.text;
-        ctx.fillText(fmt(it.text, h), cx + 36, y + 78);
         ctx.restore();
+      };
+
+      items.forEach((it, idx) => {
+        if (!it.alert) drawOne(it, idx);
+      });
+      items.forEach((it, idx) => {
+        if (it.alert) drawOne(it, idx);
       });
 
       ctx.restore();
       const cap = props.caption !== undefined ? props.caption : (isTr ? 'Günlük bildirim gürültüsü içinde tek bir tuzak fark edilmez.' : 'Buried in daily noise, one alert slips past your guard.');
-      drawCap(ctx, cap, 888, th, h, h.enterBlock(t, 0.36, 0.36, 12).alpha);
+      drawCap(ctx, cap, 926, th, h, h.enterBlock(t, 0.30, 0.36, 12).alpha);
     },
   },
 
@@ -1731,7 +1931,7 @@ export const V38_PACK_B_EVERGREEN = [
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.font = h.fontSpec('mono', 22, 600);
-      ctx.fillStyle = '#22C55E';
+      ctx.fillStyle = '#3D8F6B';
       ctx.fillText('🔒 https://', cx + 56, cy + 60);
       ctx.fillStyle = th.text;
       ctx.fillText(isTr ? 'resmi-kargo-odeme.xyz' : 'official-parcel-pay.xyz', cx + 210, cy + 60);

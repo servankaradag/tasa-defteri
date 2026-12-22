@@ -376,7 +376,7 @@ export const V37_DOCUMENTARY_PACK = [
   },
 
   // ==========================================================================
-  // 3. split_screen_compare — Left Victim Screen vs Right Operator Panel
+  // 3. split_screen_compare — V4.0 Realistic Browser Checkout vs Dark macOS Operator Terminal
   // ==========================================================================
   {
     id: 'split_screen_compare',
@@ -390,6 +390,8 @@ export const V37_DOCUMENTARY_PACK = [
     defaultBadgeTr: 'CANLI AKIŞ',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
       const leftTitle = fmt(props.leftTitle || (isTr ? 'GÖRÜNEN EKRAN' : 'VISIBLE SCREEN'), h);
       const rightTitle = fmt(props.rightTitle || (isTr ? 'ARKA PLAN PANELİ' : 'OPERATOR PANEL'), h);
       const leftLines = Array.isArray(props.leftLines) && props.leftLines.length
@@ -401,98 +403,96 @@ export const V37_DOCUMENTARY_PACK = [
       const flowLabel = fmt(props.flowLabel || (isTr ? 'ANLIK VERİ' : 'LIVE DATA'), h);
 
       const intro = h.enterBlock(t, 0.04, 0.36, 18);
-      const panelW = 660;
-      const panelH = 560;
-      const py = 200 + intro.y;
-      const lx = 960 - panelW - 76;
-      const rx = 960 + 76;
+      const panelW = 680;
+      const panelH = 590;
+      const py = 186 + intro.y;
+      const lx = 960 - panelW - 72;
+      const rx = 960 + 72;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
 
-      // Left panel (calm paper/card)
-      cardSurface(ctx, lx, py, panelW, panelH, 20, th);
-      ctx.fillStyle = th.accent;
-      ctx.beginPath();
-      ctx.roundRect(lx, py, panelW, 56, [20, 20, 0, 0]);
-      ctx.fill();
-      ctx.font = h.fontSpec('mono', 20, 600);
-      ctx.fillStyle = '#121316';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(up(leftTitle, isTr), lx + 28, py + 29);
+      // Left: Realistic mobile/desktop checkout browser window
+      const leftWin = ui.drawBrowserWindow(ctx, lx, py, panelW, panelH, {
+        theme: th.isLight,
+        mode: 'browser',
+        url: isTr ? 'https://kargo-odeme.co/onay' : 'https://parcel-pay.co/verify',
+        suspiciousUrl: false,
+      });
+
+      ui.drawStatusPill(ctx, leftWin.contentX + 34, leftWin.contentY + 42, up(leftTitle, isTr), {
+        theme: th.isLight,
+        variant: 'amber',
+        fontSize: 16,
+      });
 
       leftLines.forEach((ln, i) => {
-        const st = h.enterBlock(t, 0.18 + i * 0.16, 0.30, 12);
-        const y = py + 116 + i * 112 + st.y;
+        const st = h.enterBlock(t, 0.16 + i * 0.16, 0.30, 12);
+        const y = leftWin.contentY + 90 + i * 116 + st.y;
         ctx.save();
         ctx.globalAlpha = st.alpha;
-        ctx.beginPath();
-        ctx.roundRect(lx + 34, y, panelW - 68, 84, 14);
-        ctx.fillStyle = th.isLight ? 'rgba(20,21,24,0.05)' : 'rgba(255,255,255,0.05)';
-        ctx.fill();
-        ctx.strokeStyle = th.cardBorder;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+        ui.drawElevatedSurface(ctx, leftWin.contentX + 34, y, panelW - 68, 90, {
+          theme: th.isLight,
+          radius: 16,
+          elevated: false,
+          borderColor: pal.borderStrong,
+        });
         const txt = capFirst(fmt(ln, h), isTr);
-        const fs = h.fitFontSize(txt, panelW - 116, 26, 18, 600, 'body');
+        const fs = h.fitFontSize(txt, panelW - 120, 28, 19, 600, 'body');
         ctx.font = h.fontSpec('body', fs, 600);
-        ctx.fillStyle = th.text;
-        ctx.fillText(txt, lx + 56, y + 43);
+        ctx.fillStyle = pal.text;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, leftWin.contentX + 58, y + 46);
         ctx.restore();
       });
 
-      // Right panel (dark operator console)
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.45)';
-      ctx.shadowBlur = 32;
-      ctx.shadowOffsetY = 14;
-      ctx.beginPath();
-      ctx.roundRect(rx, py, panelW, panelH, 20);
-      ctx.fillStyle = '#14171D';
-      ctx.fill();
-      ctx.restore();
-      ctx.beginPath();
-      ctx.roundRect(rx, py, panelW, panelH, 20);
-      ctx.strokeStyle = th.danger;
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
+      // Right: Realistic dark macOS operator terminal
+      const rightWin = ui.drawBrowserWindow(ctx, rx, py, panelW, panelH, {
+        mode: 'terminal',
+        title: isTr ? 'operatör@panel — canlı-oturum' : 'operator@panel — live-session',
+        borderColor: pal.dangerBorder,
+      });
 
-      ctx.fillStyle = th.danger;
-      ctx.beginPath();
-      ctx.roundRect(rx, py, panelW, 56, [20, 20, 0, 0]);
-      ctx.fill();
-      ctx.font = h.fontSpec('mono', 20, 600);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(up(rightTitle, isTr), rx + 28, py + 29);
+      ui.drawStatusPill(ctx, rightWin.contentX + 34, rightWin.contentY + 42, up(rightTitle, isTr), {
+        theme: false,
+        variant: 'danger',
+        fontSize: 16,
+        pulseT: t,
+      });
 
       rightLines.forEach((ln, i) => {
-        const st = h.enterBlock(t, 0.32 + i * 0.22, 0.30, 12);
-        const y = py + 116 + i * 112 + st.y;
+        const st = h.enterBlock(t, 0.28 + i * 0.22, 0.30, 12);
+        const y = rightWin.contentY + 90 + i * 116 + st.y;
         ctx.save();
         ctx.globalAlpha = st.alpha;
-        ctx.beginPath();
-        ctx.roundRect(rx + 34, y, panelW - 68, 84, 14);
-        ctx.fillStyle = 'rgba(217, 56, 41, 0.14)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(217, 56, 41, 0.45)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+        ui.drawElevatedSurface(ctx, rightWin.contentX + 34, y, panelW - 68, 90, {
+          theme: false,
+          radius: 14,
+          elevated: false,
+          surfaceTop: '#211519',
+          surfaceBottom: '#191114',
+          borderColor: pal.dangerBorder,
+          accentBarColor: pal.danger,
+          accentBarWidth: 4,
+        });
         const txt = fmt(ln, h);
-        const fs = h.fitFontSize(txt, panelW - 116, 22, 15, 600, 'mono');
+        const fs = h.fitFontSize(txt, panelW - 120, 23, 16, 600, 'mono');
         ctx.font = h.fontSpec('mono', fs, 600);
-        ctx.fillStyle = '#FCA5A5';
-        ctx.fillText(txt, rx + 54, y + 43);
+        ctx.fillStyle = '#F7A8A8';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, rightWin.contentX + 56, y + 46);
         ctx.restore();
       });
 
       // Center vertical dashed divider + animated data bridge arrow
       ctx.save();
       ctx.setLineDash([10, 10]);
-      ctx.strokeStyle = th.muted;
+      ctx.strokeStyle = pal.borderStrong;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(960, py - 24);
+      ctx.moveTo(960, py - 18);
       ctx.lineTo(960, py + panelH + 24);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -856,7 +856,7 @@ export const V37_DOCUMENTARY_PACK = [
   },
 
   // ==========================================================================
-  // 7. saas_pricing_card — Phishing-as-a-Service / Subscription Kit Card
+  // 7. saas_pricing_card — V4.0 Realistic Elevated SaaS Pricing Card
   // ==========================================================================
   {
     id: 'saas_pricing_card',
@@ -870,6 +870,8 @@ export const V37_DOCUMENTARY_PACK = [
     defaultBadgeTr: '7/24 DESTEK',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
       const rawPlanName = fmt(props.planName || (isTr ? 'OLTALAMA KİTİ · SAAS' : 'PHISHING-AS-A-SERVICE'), h);
       const planName = /phishing/i.test(rawPlanName) ? rawPlanName.toUpperCase() : up(rawPlanName, isTr);
       const combinedPrice = props.price ? `${props.price}${props.period ? ` ${props.period}` : ''}` : '';
@@ -882,80 +884,77 @@ export const V37_DOCUMENTARY_PACK = [
           : ['Turnkey operator dashboard', 'Cloned bank & parcel templates', 'Live 3D Secure relay'];
 
       const intro = h.enterBlock(t, 0.04, 0.36, 22);
-      const pop = h.popEmphasis(t, 0.25, 0.42);
-      const w = 820;
-      const hCard = 620;
+      const w = 900;
+      const hCard = 650;
       const x = 960 - w / 2;
-      const y = 178 + intro.y;
+      const y = 160 + intro.y;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      cardSurface(ctx, x, y, w, hCard, 26, th);
+      ui.drawElevatedSurface(ctx, x, y, w, hCard, {
+        theme: th.isLight,
+        radius: 28,
+        shadowStrength: 1.25,
+        borderColor: pal.amberBorder,
+        borderWidth: 1.6,
+        accentBarColor: pal.amber,
+        accentBarWidth: 6,
+      });
 
-      if (rc) {
-        rc.rectangle(x + 8, y + 8, w - 16, hCard - 16, {
-          stroke: th.accent,
-          strokeWidth: 2.2,
-          roughness: 1.15,
-          seed: h.seed + 701,
-        });
-      }
-
-      // Tilted 7/24 support ribbon badge top-right
-      ctx.save();
-      ctx.translate(x + w - 135, y + 54);
-      ctx.rotate(0.06);
-      ctx.scale(0.85 + 0.15 * pop, 0.85 + 0.15 * pop);
-      ctx.beginPath();
-      ctx.roundRect(-140, -22, 280, 44, 10);
-      ctx.fillStyle = th.danger;
-      ctx.fill();
-      ctx.font = h.fontSpec('mono', 18, 600);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(up(badgeText, isTr), 0, 1);
-      ctx.restore();
-
-      // Plan title + price
+      // Top row: Plan title left + 7/24 support pill right
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.font = h.fontSpec('mono', 22, 600);
-      ctx.fillStyle = th.accent;
-      ctx.fillText(planName, x + 64, y + 78);
+      ctx.fillStyle = pal.amber;
+      ctx.fillText(planName, x + 64, y + 72);
 
-      const pFs = h.fitFontSize(priceTag, w - 140, 56, 32, 700, 'display');
+      ui.drawStatusPill(ctx, x + w - 58, y + 72, up(badgeText, isTr), {
+        theme: th.isLight,
+        variant: 'danger',
+        align: 'right',
+        fontSize: 17,
+        pulseT: t,
+      });
+
+      const pFs = h.fitFontSize(priceTag, w - 140, 66, 36, 700, 'display');
       ctx.font = h.fontSpec('display', pFs, 700);
-      ctx.fillStyle = th.text;
-      ctx.fillText(priceTag, x + 64, y + 150);
+      ctx.fillStyle = pal.text;
+      ctx.fillText(priceTag, x + 64, y + 154);
 
-      ctx.fillStyle = th.cardBorder;
-      ctx.fillRect(x + 64, y + 206, w - 128, 2);
+      ctx.fillStyle = pal.border;
+      ctx.fillRect(x + 64, y + 216, w - 128, 1.5);
 
-      // Feature checklist
+      // Feature checklist with muted sage check circles
       features.forEach((feat, i) => {
-        const st = h.enterBlock(t, 0.24 + i * 0.18, 0.32, 14);
-        const fy = y + 266 + i * 76 + st.y;
+        const st = h.enterBlock(t, 0.20 + i * 0.16, 0.32, 14);
+        const fy = y + 280 + i * 80 + st.y;
         ctx.save();
         ctx.globalAlpha = st.alpha;
-        ctx.font = h.fontSpec('mono', 24, 600);
-        ctx.fillStyle = '#2EAD6B';
-        ctx.fillText('✓', x + 68, fy);
+        ctx.beginPath();
+        ctx.arc(x + 80, fy, 15, 0, Math.PI * 2);
+        ctx.fillStyle = pal.sageSoft;
+        ctx.fill();
+        ctx.font = h.fontSpec('mono', 18, 600);
+        ctx.fillStyle = pal.sage;
+        ctx.textAlign = 'center';
+        ctx.fillText('✓', x + 80, fy + 1);
+
         const fTxt = capFirst(fmt(feat, h), isTr);
-        const fFs = h.fitFontSize(fTxt, w - 190, 27, 19, 500, 'body');
+        const fFs = h.fitFontSize(fTxt, w - 190, 30, 22, 500, 'body');
         ctx.font = h.fontSpec('body', fFs, 500);
-        ctx.fillStyle = th.text;
+        ctx.fillStyle = pal.text;
+        ctx.textAlign = 'left';
         ctx.fillText(fTxt, x + 114, fy);
         ctx.restore();
       });
 
-      // Satirical CTA strip at bottom
+      // Elevated modern CTA button at bottom
       ctx.beginPath();
-      ctx.roundRect(x + 64, y + hCard - 102, w - 128, 60, 14);
-      ctx.fillStyle = th.isLight ? '#181A1F' : th.accent;
+      ctx.roundRect(x + 64, y + hCard - 104, w - 128, 64, 16);
+      ctx.fillStyle = th.isLight ? '#14171A' : pal.amber;
       ctx.fill();
-      ctx.font = h.fontSpec('mono', 20, 600);
-      ctx.fillStyle = th.isLight ? '#F2EFE9' : '#121316';
+      ctx.font = h.fontSpec('mono', 21, 600);
+      ctx.fillStyle = th.isLight ? '#F4EFE6' : '#0E1115';
       ctx.textAlign = 'center';
       ctx.fillText(isTr ? 'PANELİ KİRALA · ANINDA AKTİF' : 'RENT DASHBOARD · INSTANT ACCESS', 960, y + hCard - 71);
 
@@ -1175,7 +1174,7 @@ export const V37_DOCUMENTARY_PACK = [
   },
 
   // ==========================================================================
-  // 10. sms_thread_spoof — Legitimate SMS History + Infiltrating Spoofed SMS
+  // 10. sms_thread_spoof — V4.0 Realistic iOS Messages Thread + Spoofed Injection
   // ==========================================================================
   {
     id: 'sms_thread_spoof',
@@ -1189,90 +1188,129 @@ export const V37_DOCUMENTARY_PACK = [
     defaultBadgeTr: 'SMS SPOOFING',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
       const sender = fmt(props.senderName || (isTr ? 'KARGO BİLGİ' : 'DELIVERY ALERT'), h);
       const legit1 = fmt(props.legitMsg1 || (isTr ? 'Gönderiniz dağıtıma çıktı.' : 'Your parcel is out for delivery.'), h);
       const legit2 = fmt(props.legitMsg2 || (isTr ? 'Teslimat başarıyla tamamlandı.' : 'Package delivered at front door.'), h);
-      const spoofMsg = fmt(props.spoofMsg || (isTr ? 'Eksik adres: 15 TL ücret için hemen tıklayın → kargo-onay.xyz' : 'Address error: Pay $2 fee now → parcel-fix.xyz'), h);
+      const spoofMsg = fmt(props.spoofMsg || (isTr ? 'Eksik adres nedeniyle teslimat durduruldu. 15 TL işlem ücretini ödeyin.' : 'Address error: delivery paused. Pay $2 fee to release.'), h);
 
       const intro = h.enterBlock(t, 0.04, 0.34, 20);
-      const spoofIn = h.enterBlock(t, 0.44, 0.36, 24);
-      const pw = 560;
-      const ph = 720;
-      const px = 960 - pw / 2;
-      const py = 128 + intro.y;
+      const spoofIn = h.enterBlock(t, 0.38, 0.38, 26);
+      const normT = h.clamp01(t / Math.max(1.2, dur));
+      const focusP = h.clamp01((normT - 0.36) / 0.28);
+
+      const pw = 510;
+      const ph = 840;
+      const px = 225;
+      const py = 120 + intro.y * 0.5;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      cardSurface(ctx, px, py, pw, ph, 38, th);
-      if (rc) {
-        rc.rectangle(px + 10, py + 10, pw - 20, ph - 20, {
-          stroke: th.isLight ? '#22242B' : 'rgba(242,239,233,0.42)',
-          strokeWidth: 2.6,
-          roughness: 1.05,
-          seed: h.seed + 1001,
-        });
-      }
 
-      // Phone top bar
-      ctx.fillStyle = th.isLight ? 'rgba(20,21,24,0.06)' : 'rgba(255,255,255,0.05)';
+      const screen = ui.drawPhoneShell(ctx, px, py, pw, ph, { time: '21:41', batteryPct: 0.64 });
+
+      ctx.save();
       ctx.beginPath();
-      ctx.roundRect(px + 20, py + 20, pw - 40, 74, [26, 26, 0, 0]);
+      ctx.roundRect(screen.screenX, screen.screenY, screen.screenW, screen.screenH, screen.screenRadius);
+      ctx.clip();
+
+      // Messages header
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      ctx.fillRect(screen.screenX, screen.contentTop - 8, screen.screenW, 78);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(screen.screenX, screen.contentTop + 69, screen.screenW, 1);
+
+      const avCx = screen.screenX + screen.screenW / 2;
+      ctx.beginPath();
+      ctx.arc(avCx, screen.contentTop + 16, 18, 0, Math.PI * 2);
+      ctx.fillStyle = '#2B3544';
       ctx.fill();
-      ctx.font = h.fontSpec('mono', 22, 600);
-      ctx.fillStyle = th.text;
+      ctx.font = h.fontSpec('mono', 14, 600);
+      ctx.fillStyle = '#F3F4F6';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(up(sender, isTr), 960, py + 58);
+      ctx.fillText(up(sender, isTr).slice(0, 2), avCx, screen.contentTop + 17);
+      ctx.font = h.fontSpec('body', 16, 600);
+      ctx.fillText(up(sender, isTr), avCx, screen.contentTop + 48);
 
-      // Legit older messages
-      const drawBubble = (msg, y, isFake) => {
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(px + 42, y, pw - 110, isFake ? 168 : 104, 18);
-        ctx.fillStyle = isFake
-          ? 'rgba(217, 56, 41, 0.14)'
-          : th.isLight ? 'rgba(20,21,24,0.07)' : 'rgba(242,239,233,0.09)';
-        ctx.fill();
-        ctx.strokeStyle = isFake ? th.danger : th.cardBorder;
-        ctx.lineWidth = isFake ? 3.2 : 1.5;
-        ctx.stroke();
+      const bx = screen.screenX + 20;
+      const bw = screen.screenW - 56;
+      let curY = screen.contentTop + 94;
 
-        ctx.font = h.fontSpec('mono', 14, 600);
-        ctx.fillStyle = isFake ? th.danger : '#2EAD6B';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(isFake ? (isTr ? '⚠ SAHTE BAŞLIKLA SIZAN SMS' : '⚠ SPOOFED INJECTED SMS') : (isTr ? '✓ GERÇEK ESKİ MESAJ' : '✓ REAL PAST MESSAGE'), px + 62, y + 26);
+      // Legit past bubbles dim softly as spoofed SMS drops into the same thread
+      ctx.save();
+      ctx.globalAlpha = h.lerp(1.0, 0.44, focusP);
+      const b1 = ui.drawSMSBubble(ctx, bx, curY, Math.round(bw * 0.86), legit1, { theme: false, fontSize: 17, time: '12 Eki' });
+      curY += b1.height + 14;
+      const b2 = ui.drawSMSBubble(ctx, bx, curY, Math.round(bw * 0.86), legit2, { theme: false, fontSize: 17, time: '04 Kas' });
+      curY += b2.height + 24;
+      ctx.restore();
 
-        ctx.font = h.fontSpec('body', isFake ? 23 : 21, isFake ? 700 : 500);
-        ctx.fillStyle = th.text;
-        const ls = wrapLines(ctx, msg, pw - 154, isFake ? 3 : 2);
-        ls.forEach((l, li) => ctx.fillText(l, px + 62, y + 60 + li * 32));
-        ctx.restore();
-      };
+      // Divider "BUGÜN"
+      ctx.font = h.fontSpec('mono', 13, 500);
+      ctx.fillStyle = '#7E8794';
+      ctx.textAlign = 'center';
+      ctx.fillText(isTr ? 'BUGÜN · AYNI ZİNCİR' : 'TODAY · SAME THREAD', avCx, curY);
+      curY += 20;
 
-      drawBubble(legit1, py + 124, false);
-      drawBubble(legit2, py + 248, false);
-
-      // Injected spoofed SMS bubble with Rough.js boil border + side callout
+      // Infiltrating spoofed bubble
       if (spoofIn.alpha > 0.02) {
-        const sy = py + 392 + spoofIn.y;
         ctx.save();
         ctx.globalAlpha = spoofIn.alpha;
-        drawBubble(spoofMsg, sy, true);
-        if (rc) {
-          rc.rectangle(px + 36, sy - 6, pw - 98, 180, {
-            stroke: th.danger,
-            strokeWidth: 3.2,
-            roughness: 1.5,
-            seed: h.boilSeed(h.seed + 1044, t, 8),
-          });
-        }
-        drawBadge(ctx, props.badgeText || 'SMS SPOOFING', px + pw + 165, sy + 84, th, h, th.danger, spoofIn.alpha);
+        ui.drawSMSBubble(ctx, bx, curY + spoofIn.y * 0.6, bw, spoofMsg, {
+          theme: false,
+          suspicious: true,
+          senderTag: isTr ? 'SAHTE BAŞLIKLA SIZDI' : 'SPOOFED INJECTION',
+          fontSize: 18,
+          link: isTr ? 'kargo-onay.xyz' : 'parcel-fix.xyz',
+          time: 'şimdi',
+        });
         ctx.restore();
       }
 
+      ctx.restore(); // end screen clip
+
+      // Right-side frameless editorial explanation
+      const rx = 860;
+      const maxRw = 880;
+      const rightIn = h.enterBlock(t, 0.16, 0.38, 20);
+      ctx.save();
+      ctx.globalAlpha = rightIn.alpha;
+      ctx.fillStyle = pal.danger;
+      ctx.beginPath();
+      ctx.roundRect(rx - 32, 300 + rightIn.y, 7, 390, 4);
+      ctx.fill();
+
+      ui.drawStatusPill(ctx, rx, 330 + rightIn.y, props.badgeText || (isTr ? 'SMS BAŞLIK TAKLİDİ' : 'SMS SENDER SPOOFING'), {
+        theme: th.isLight,
+        variant: 'danger',
+        fontSize: 18,
+        pulseT: t,
+      });
+
+      const headline = capFirst(
+        fmt(props.caption || (isTr ? 'Sahte mesaj gerçek geçmişin altına düşer.' : 'The spoofed SMS lands inside the real thread.'), h),
+        isTr
+      );
+      const hFs = h.fitFontSize(headline, maxRw, 74, 54, 700, 'display');
+      ctx.font = h.fontSpec('display', hFs, 700);
+      ctx.fillStyle = pal.text;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const hLines = wrapLines(ctx, headline, maxRw, 3);
+      hLines.forEach((ln, li) => ctx.fillText(ln, rx, 428 + li * Math.round(hFs * 1.22) + rightIn.y));
+
+      ctx.font = h.fontSpec('body', 32, 400);
+      ctx.fillStyle = pal.muted;
+      ctx.fillText(
+        isTr ? 'Telefon iki mesajı aynı göndericiden sanır.' : 'Your phone merges the attacker into trusted history.',
+        rx,
+        466 + hLines.length * Math.round(hFs * 1.22) + rightIn.y
+      );
       ctx.restore();
-      drawCap(ctx, props.caption || '', 948, th, h, intro.alpha);
+
+      ctx.restore();
     },
   },
 
@@ -1291,91 +1329,101 @@ export const V37_DOCUMENTARY_PACK = [
     defaultBadgeTr: 'ARKA PLANDA',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
       const topText = fmt(props.topText || (isTr ? 'Lütfen bekleyin...' : 'Please wait...'), h);
       const subText = fmt(props.subText || (isTr ? 'Güvenli ödeme sayfasına yönlendiriliyorsunuz' : 'Redirecting to secure verification'), h);
       const behindLbl = up(fmt(props.behindLabel || (isTr ? 'ARKA PLANDA GERÇEKTE OLAN' : 'HAPPENING IN THE BACKGROUND'), h), isTr);
 
       const intro = h.enterBlock(t, 0.04, 0.34, 18);
-      const cardW = 1240;
+      const cardW = 1260;
       const cardX = 960 - cardW / 2;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
 
-      // Top visible loading card
-      cardSurface(ctx, cardX, 156 + intro.y, cardW, 310, 22, th);
+      // Top: Realistic browser checkout spinner window
+      const topWin = ui.drawBrowserWindow(ctx, cardX, 128 + intro.y, cardW, 330, {
+        theme: th.isLight,
+        mode: 'browser',
+        url: isTr ? 'https://kargo-odeme-onay.xyz/3d-bekle' : 'https://parcel-pay.xyz/verifying',
+        suspiciousUrl: true,
+      });
+
       const spCx = 960;
-      const spCy = 266 + intro.y;
-      ctx.strokeStyle = th.barTrack;
-      ctx.lineWidth = 8;
+      const spCy = topWin.contentY + 94;
+      ctx.strokeStyle = pal.subtle;
+      ctx.lineWidth = 7;
       ctx.beginPath();
-      ctx.arc(spCx, spCy, 42, 0, Math.PI * 2);
+      ctx.arc(spCx, spCy, 38, 0, Math.PI * 2);
       ctx.stroke();
 
       const rot = t * 4.4;
-      ctx.strokeStyle = th.accent;
-      ctx.lineWidth = 8;
+      ctx.strokeStyle = pal.iosBlue;
+      ctx.lineWidth = 7;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(spCx, spCy, 42, rot, rot + Math.PI * 1.25);
+      ctx.arc(spCx, spCy, 38, rot, rot + Math.PI * 1.25);
       ctx.stroke();
 
       ctx.font = h.fontSpec('display', 42, 700);
-      ctx.fillStyle = th.text;
+      ctx.fillStyle = pal.text;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(topText, 960, 366 + intro.y);
+      ctx.fillText(topText, 960, topWin.contentY + 186);
 
-      ctx.font = h.fontSpec('body', 24, 500);
-      ctx.fillStyle = th.muted;
-      ctx.fillText(subText, 960, 418 + intro.y);
+      ctx.font = h.fontSpec('body', 24, 400);
+      ctx.fillStyle = pal.muted;
+      ctx.fillText(subText, 960, topWin.contentY + 234);
 
-      // Dashed divider curtain
-      const divY = 524;
+      // Divider pill
+      const divY = 510;
       ctx.save();
-      ctx.setLineDash([12, 10]);
-      ctx.strokeStyle = th.danger;
-      ctx.lineWidth = 2.6;
+      ctx.setLineDash([10, 10]);
+      ctx.strokeStyle = pal.dangerBorder;
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(cardX, divY);
       ctx.lineTo(cardX + cardW, divY);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
-      drawBadge(ctx, behindLbl, 960, divY, th, h, th.danger, 1);
+      ui.drawStatusPill(ctx, 960, divY, behindLbl, {
+        theme: th.isLight,
+        variant: 'danger',
+        align: 'center',
+        fontSize: 17,
+        pulseT: t,
+      });
 
-      // Bottom dark stream box
-      const by = 584;
-      const bh = 250;
-      ctx.beginPath();
-      ctx.roundRect(cardX, by, cardW, bh, 20);
-      ctx.fillStyle = '#14171D';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(217, 56, 41, 0.5)';
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
+      // Bottom: Dark macOS background network relay terminal
+      const botWin = ui.drawBrowserWindow(ctx, cardX, 558, cardW, 290, {
+        mode: 'terminal',
+        title: isTr ? 'arka-plan-akisi — websocket-relay' : 'background-stream — websocket-relay',
+        borderColor: pal.dangerBorder,
+      });
 
-      // Left source pill & right server pill
-      drawBadge(ctx, isTr ? 'TARAYICI' : 'BROWSER', cardX + 140, by + bh / 2, th, h, '#E5A93C', 1);
-      drawBadge(ctx, isTr ? 'OPERATÖR' : 'OPERATOR', cardX + cardW - 140, by + bh / 2, th, h, '#D93829', 1);
+      const midY = botWin.contentY + botWin.contentH / 2;
+      ui.drawStatusPill(ctx, cardX + 54, midY, isTr ? 'TARAYICI' : 'BROWSER', { theme: false, variant: 'amber', fontSize: 17 });
+      ui.drawStatusPill(ctx, cardX + cardW - 54, midY, isTr ? 'OPERATÖR' : 'OPERATOR', { theme: false, variant: 'danger', align: 'right', fontSize: 17, pulseT: t });
 
-      // Flowing labeled packets
+      // Flowing live packets
       const pktLabels = isTr ? ['KART NO', 'SKT / CVV', '3D KODU'] : ['CARD #', 'EXP / CVV', 'OTP CODE'];
       for (let i = 0; i < pktLabels.length; i++) {
         const ph = (t * 0.45 + i / pktLabels.length) % 1;
-        const px = h.lerp(cardX + 270, cardX + cardW - 270, ph);
-        const py = by + bh / 2 + Math.sin(ph * Math.PI * 2) * 18;
+        const px = h.lerp(cardX + 260, cardX + cardW - 260, ph);
+        const py = midY + Math.sin(ph * Math.PI * 2) * 16;
         ctx.save();
         ctx.globalAlpha = Math.sin(ph * Math.PI) * intro.alpha;
         ctx.beginPath();
-        ctx.roundRect(px - 66, py - 22, 132, 44, 10);
-        ctx.fillStyle = 'rgba(217, 56, 41, 0.22)';
+        ctx.roundRect(px - 68, py - 24, 136, 48, 12);
+        ctx.fillStyle = pal.dangerSoft;
         ctx.fill();
-        ctx.strokeStyle = th.danger;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = pal.dangerBorder;
+        ctx.lineWidth = 1.6;
         ctx.stroke();
-        ctx.font = h.fontSpec('mono', 16, 600);
-        ctx.fillStyle = '#FCA5A5';
+        ctx.font = h.fontSpec('mono', 17, 600);
+        ctx.fillStyle = '#F8B4B4';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(pktLabels[i], px, py + 1);
@@ -1388,7 +1436,7 @@ export const V37_DOCUMENTARY_PACK = [
   },
 
   // ==========================================================================
-  // 12. card_cvv_anatomy — Bank Card Front & Back Highlighting Number, Expiry, CVV
+  // 12. card_cvv_anatomy — V4.0 Realistic Metallic Bank Card Front & Back Anatomy
   // ==========================================================================
   {
     id: 'card_cvv_anatomy',
@@ -1402,86 +1450,131 @@ export const V37_DOCUMENTARY_PACK = [
     defaultBadgeTr: 'KART VERİLERİ',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
       const cardNo = h.cleanDisplayText(props.cardNumber || '4532  8810  2941  7730');
       const exp = h.cleanDisplayText(props.expiry || '09/28');
       const cvv = h.cleanDisplayText(props.cvv || '742');
 
       const intro = h.enterBlock(t, 0.04, 0.36, 18);
-      const cw = 620;
-      const ch = 380;
-      const fxX = 320;
-      const fy = 260 + intro.y;
+      const cw = 640;
+      const ch = 400;
+      const fxX = 290;
+      const fy = 250 + intro.y;
       const bxX = 990;
-      const by = 290 + intro.y;
+      const by = 286 + intro.y;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      drawBadge(ctx, props.badgeText || (isTr ? 'ELE GEÇİRİLEN ALANLAR' : 'CAPTURED CARD FIELDS'), 960, 128, th, h, th.danger, 1);
+      ui.drawStatusPill(ctx, 960, 130, props.badgeText || (isTr ? 'ELE GEÇİRİLEN KART ALANLARI' : 'CAPTURED CARD FIELDS'), {
+        theme: th.isLight,
+        variant: 'danger',
+        align: 'center',
+        fontSize: 18,
+        pulseT: t,
+      });
 
-      // Front of card
-      cardSurface(ctx, fxX, fy, cw, ch, 26, th);
-      if (rc) {
-        rc.rectangle(fxX + 6, fy + 6, cw - 12, ch - 12, {
-          stroke: th.isLight ? '#181A1F' : 'rgba(242,239,233,0.45)',
-          strokeWidth: 2.6,
-          roughness: 1.15,
-          seed: h.seed + 1201,
-        });
-      }
-      // Chip
-      ctx.fillStyle = th.accent;
+      // Front of metallic dark debit/credit card
+      ui.drawElevatedSurface(ctx, fxX, fy, cw, ch, {
+        theme: false,
+        radius: 26,
+        shadowStrength: 1.3,
+        surfaceTop: '#242B35',
+        surfaceBottom: '#13171E',
+        borderColor: 'rgba(255,255,255,0.16)',
+      });
+      // Gold metallic EMV chip
+      const chipGrad = ctx.createLinearGradient(fxX + 48, fy + 58, fxX + 124, fy + 114);
+      chipGrad.addColorStop(0, '#E8C06A');
+      chipGrad.addColorStop(1, '#B3842D');
+      ctx.fillStyle = chipGrad;
       ctx.beginPath();
-      ctx.roundRect(fxX + 48, fy + 62, 74, 54, 10);
+      ctx.roundRect(fxX + 48, fy + 58, 76, 56, 10);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(fxX + 68, fy + 58, 36, 56);
+
+      ctx.font = h.fontSpec('mono', 16, 600);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('BANK CARD', fxX + cw - 44, fy + 76);
 
       // 16-digit card number
       ctx.font = h.fontSpec('mono', 34, 600);
-      ctx.fillStyle = th.text;
+      ctx.fillStyle = '#F3F4F6';
       ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(cardNo, fxX + 48, fy + 206);
+      ctx.fillText(cardNo, fxX + 48, fy + 212);
 
       // Expiry
-      ctx.font = h.fontSpec('mono', 16, 500);
-      ctx.fillStyle = th.muted;
-      ctx.fillText(isTr ? 'SON KULLANMA (SKT)' : 'EXPIRY DATE', fxX + 48, fy + 286);
-      ctx.font = h.fontSpec('mono', 28, 600);
-      ctx.fillStyle = th.text;
-      ctx.fillText(exp, fxX + 48, fy + 322);
-
-      // Back of card
-      cardSurface(ctx, bxX, by, cw, ch, 26, th);
-      ctx.fillStyle = '#181A1F';
-      ctx.fillRect(bxX + 2, by + 48, cw - 4, 72);
-      ctx.fillStyle = th.isLight ? '#E5E0D4' : '#2C313B';
-      ctx.fillRect(bxX + 42, by + 168, cw - 190, 58);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(bxX + cw - 140, by + 168, 96, 58);
-      ctx.font = h.fontSpec('mono', 15, 600);
-      ctx.fillStyle = th.muted;
-      ctx.fillText('CVV / CVC', bxX + cw - 140, by + 150);
+      ctx.font = h.fontSpec('mono', 15, 500);
+      ctx.fillStyle = '#8E97A4';
+      ctx.fillText(isTr ? 'SON KULLANMA (SKT)' : 'EXPIRY DATE', fxX + 48, fy + 296);
       ctx.font = h.fontSpec('mono', 30, 600);
-      ctx.fillStyle = '#121316';
-      ctx.textAlign = 'center';
-      ctx.fillText(cvv, bxX + cw - 92, by + 198);
+      ctx.fillStyle = '#F3F4F6';
+      ctx.fillText(exp, fxX + 48, fy + 334);
 
-      // Sequential Rough.js red target circles: 1) Card Number -> 2) Expiry -> 3) CVV
-      if (rc) {
-        const p1 = h.drawStroke(t, 0.25, 0.42);
-        const p2 = h.drawStroke(t, 0.65, 0.38);
-        const p3 = h.drawStroke(t, 1.02, 0.42);
-        if (p1 > 0.02) {
-          const r1 = rc.generator.rectangle(fxX + 34, fy + 174, 520, 64, { stroke: th.danger, strokeWidth: 3.4, roughness: 1.4, seed: h.seed + 1211 });
-          h.drawOnDrawable(ctx, rc, r1, p1, { stroke: th.danger, strokeWidth: 3.4 });
-        }
-        if (p2 > 0.02) {
-          const r2 = rc.generator.ellipse(fxX + 102, fy + 322, 146, 58, { stroke: th.accent, strokeWidth: 3.4, roughness: 1.4, seed: h.seed + 1219 });
-          h.drawOnDrawable(ctx, rc, r2, p2, { stroke: th.accent, strokeWidth: 3.4 });
-        }
-        if (p3 > 0.02) {
-          const r3 = rc.generator.circle(bxX + cw - 92, by + 198, 122, { stroke: th.danger, strokeWidth: 4.0, roughness: 1.6, seed: h.boilSeed(h.seed + 1231, t, 8) });
-          h.drawOnDrawable(ctx, rc, r3, p3, { stroke: th.danger, strokeWidth: 4.0 });
-        }
+      // Back of metallic card
+      ui.drawElevatedSurface(ctx, bxX, by, cw, ch, {
+        theme: false,
+        radius: 26,
+        shadowStrength: 1.3,
+        surfaceTop: '#212730',
+        surfaceBottom: '#11151B',
+        borderColor: 'rgba(255,255,255,0.14)',
+      });
+      ctx.fillStyle = '#080A0E';
+      ctx.fillRect(bxX + 1, by + 48, cw - 2, 74);
+      ctx.fillStyle = '#333A46';
+      ctx.fillRect(bxX + 42, by + 174, cw - 204, 60);
+      ctx.fillStyle = '#F4F4F6';
+      ctx.beginPath();
+      ctx.roundRect(bxX + cw - 150, by + 174, 108, 60, 8);
+      ctx.fill();
+      ctx.font = h.fontSpec('mono', 15, 600);
+      ctx.fillStyle = '#8E97A4';
+      ctx.textAlign = 'left';
+      ctx.fillText('CVV / CVC', bxX + cw - 150, by + 154);
+      ctx.font = h.fontSpec('mono', 32, 600);
+      ctx.fillStyle = '#14171A';
+      ctx.textAlign = 'center';
+      ctx.fillText(cvv, bxX + cw - 96, by + 205);
+
+      // Sequential crisp highlight callouts (1: Card # -> 2: Expiry -> 3: CVV)
+      const normT = h.clamp01(t / Math.max(1.2, dur));
+      const p1 = h.clamp01((normT - 0.12) / 0.18);
+      const p2 = h.clamp01((normT - 0.34) / 0.18);
+      const p3 = h.clamp01((normT - 0.56) / 0.20);
+      if (p1 > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = p1;
+        ctx.strokeStyle = pal.danger;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(fxX + 34, fy + 180, 540, 64, 12);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (p2 > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = p2;
+        ctx.strokeStyle = pal.amber;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(fxX + 36, fy + 306, 134, 54, 10);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (p3 > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = p3;
+        ctx.strokeStyle = pal.danger;
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.roundRect(bxX + cw - 158, by + 166, 124, 76, 12);
+        ctx.stroke();
+        ctx.restore();
       }
 
       ctx.restore();
@@ -1490,7 +1583,7 @@ export const V37_DOCUMENTARY_PACK = [
   },
 
   // ==========================================================================
-  // 13. otp_trap_highlight — 3D Secure SMS Highlighting Hidden High Amount
+  // 13. otp_trap_highlight — V4.0 Realistic 3D Secure Phone SMS + Magnified Amount Loupe
   // ==========================================================================
   {
     id: 'otp_trap_highlight',
@@ -1504,90 +1597,166 @@ export const V37_DOCUMENTARY_PACK = [
     defaultBadgeTr: '3D SECURE TUZAĞI',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
       const otp = fmt(props.code || '849 201', h);
       const amount = fmt(props.amount || (isTr ? '38.500 TL' : '$3,850'), h);
       const merchant = fmt(props.merchant || (isTr ? 'DİJİTAL MAĞAZA' : 'DIGITAL STORE'), h);
 
       const intro = h.enterBlock(t, 0.04, 0.36, 18);
-      const hlP = h.drawStroke(t, 0.45, 0.50);
-      const w = 1140;
-      const hCard = 540;
-      const x = 960 - w / 2;
-      const y = 210 + intro.y;
+      const normT = h.clamp01(t / Math.max(1.2, dur));
+      const zoomP = h.clamp01((normT - 0.24) / 0.30);
+      const zoomEased = zoomP * zoomP * (3 - 2 * zoomP);
+
+      const phoneW = 500;
+      const phoneH = 820;
+      const phoneX = 185;
+      const phoneY = 128 + intro.y * 0.5;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      drawBadge(ctx, props.badgeText || (isTr ? '3D SECURE SMS BİLDİRİMİ' : '3D SECURE SMS ALERT'), 960, 126, th, h, th.danger, 1);
-      cardSurface(ctx, x, y, w, hCard, 26, th);
 
-      // Muted 6-digit OTP code box at top
+      const screen = ui.drawPhoneShell(ctx, phoneX, phoneY, phoneW, phoneH, { time: '21:43', batteryPct: 0.62 });
+
       ctx.save();
-      ctx.globalAlpha = 0.56;
       ctx.beginPath();
-      ctx.roundRect(x + 64, y + 54, 340, 96, 16);
-      ctx.fillStyle = th.isLight ? 'rgba(20,21,24,0.06)' : 'rgba(255,255,255,0.06)';
-      ctx.fill();
-      ctx.font = h.fontSpec('mono', 16, 600);
-      ctx.fillStyle = th.muted;
-      ctx.textAlign = 'left';
+      ctx.roundRect(screen.screenX, screen.screenY, screen.screenW, screen.screenH, screen.screenRadius);
+      ctx.clip();
+
+      // Bank SMS header
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      ctx.fillRect(screen.screenX, screen.contentTop - 8, screen.screenW, 74);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(screen.screenX, screen.contentTop + 65, screen.screenW, 1);
+      ctx.font = h.fontSpec('mono', 17, 600);
+      ctx.fillStyle = '#F3F4F6';
+      ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(isTr ? '6 HANELİ ONAY KODU' : '6-DIGIT VERIFICATION CODE', x + 88, y + 84);
-      ctx.font = h.fontSpec('mono', 36, 600);
-      ctx.fillStyle = th.text;
-      ctx.fillText(otp, x + 88, y + 124);
+      ctx.fillText(isTr ? 'BANKA · 3D SECURE' : 'BANK · 3D SECURE', screen.screenX + screen.screenW / 2, screen.contentTop + 30);
+
+      // Fading OTP Code pill inside phone
+      const bx = screen.screenX + 20;
+      const bw = screen.screenW - 40;
+      const otpY = screen.contentTop + 98;
+      ctx.save();
+      ctx.globalAlpha = h.lerp(0.95, 0.32, zoomEased);
+      ui.drawElevatedSurface(ctx, bx, otpY, bw, 114, {
+        theme: false,
+        radius: 18,
+        elevated: false,
+        surfaceTop: '#1D2430',
+        surfaceBottom: '#161B24',
+      });
+      ctx.font = h.fontSpec('mono', 14, 600);
+      ctx.fillStyle = '#8E97A4';
+      ctx.textAlign = 'left';
+      ctx.fillText(isTr ? '6 HANELİ ONAY ŞİFRESİ' : '6-DIGIT ONE-TIME CODE', bx + 22, otpY + 34);
+      ctx.font = h.fontSpec('mono', 38, 600);
+      ctx.fillStyle = '#F3F4F6';
+      ctx.fillText(otp, bx + 22, otpY + 78);
       ctx.restore();
 
-      // Main SMS body text
-      ctx.font = h.fontSpec('body', 32, 500);
-      ctx.fillStyle = th.muted;
+      // Full bank SMS bubble highlighting the real amount line
+      const smsY = otpY + 138;
+      const smsText = isTr
+        ? `${merchant} işyerinde ${amount} tutarındaki işlem için tek kullanımlık şifreniz: ${otp}`
+        : `Your one-time code for ${amount} at ${merchant} is: ${otp}`;
+      ui.drawSMSBubble(ctx, bx, smsY, bw, smsText, {
+        theme: false,
+        suspicious: true,
+        senderTag: isTr ? 'GERÇEK İŞLEM TUTARI' : 'REAL TRANSACTION AMOUNT',
+        fontSize: 19,
+        maxLines: 5,
+        time: '21:43',
+      });
+
+      ctx.restore(); // end phone clip
+
+      // Right-side elevated magnified callout card popping out of the SMS!
+      const lx = 780;
+      const ly = 215 + intro.y * 0.4;
+      const lw = 955;
+      const lh = 560;
+      const popScale = h.lerp(0.92, 1.0, zoomEased);
+
+      // Subtle dashed connector beam from SMS bubble to magnified callout
+      ctx.save();
+      ctx.strokeStyle = pal.danger;
+      ctx.globalAlpha = 0.55 * zoomEased;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo(phoneX + phoneW - 14, smsY + 90);
+      ctx.lineTo(lx, ly + lh / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = intro.alpha * h.lerp(0.35, 1.0, zoomEased);
+      ctx.translate(lx + lw / 2, ly + lh / 2);
+      ctx.scale(popScale, popScale);
+      ctx.translate(-(lx + lw / 2), -(ly + lh / 2));
+
+      ui.drawElevatedSurface(ctx, lx, ly, lw, lh, {
+        theme: th.isLight,
+        radius: 28,
+        shadowStrength: 1.25,
+        borderColor: pal.dangerBorder,
+        borderWidth: 2,
+        accentBarColor: pal.danger,
+        accentBarWidth: 7,
+      });
+
+      ui.drawStatusPill(ctx, lx + 48, ly + 64, props.badgeText || (isTr ? '3D SECURE TUTAR TUZAĞI' : '3D SECURE AMOUNT TRAP'), {
+        theme: th.isLight,
+        variant: 'danger',
+        fontSize: 18,
+        pulseT: t,
+      });
+
+      ctx.font = h.fontSpec('body', 30, 500);
+      ctx.fillStyle = pal.muted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(
-        isTr ? `${merchant} işyerinde yapılacak işlem tutarı:` : `Pending transaction at ${merchant}:`,
-        x + 64,
-        y + 224
+        isTr ? `${merchant} · Çekilecek Gerçek Tutar:` : `${merchant} · Actual Charge Amount:`,
+        lx + 48,
+        ly + 148
       );
 
-      // Exploding crimson highlighted real amount!
-      const amtX = x + 64;
-      const amtY = y + 340;
-      ctx.font = h.fontSpec('mono', 86, 600);
+      // Giant high-contrast red amount with smooth red highlight pill
+      const amtX = lx + 48;
+      const amtY = ly + 286;
+      const amtFs = h.fitFontSize(amount, lw - 120, 128, 72, 600, 'mono');
+      ctx.font = h.fontSpec('mono', amtFs, 600);
       const amtW = ctx.measureText(amount).width;
 
-      if (hlP > 0.02) {
-        ctx.fillStyle = 'rgba(217, 56, 41, 0.22)';
-        ctx.beginPath();
-        ctx.roundRect(amtX - 18, amtY - 56, (amtW + 36) * hlP, 112, 16);
-        ctx.fill();
-      }
-      ctx.fillStyle = th.danger;
+      ctx.fillStyle = pal.dangerSoft;
+      ctx.beginPath();
+      ctx.roundRect(amtX - 18, amtY - amtFs * 0.62, (amtW + 36) * Math.max(0.15, zoomEased), amtFs * 1.24, 18);
+      ctx.fill();
+
+      ctx.fillStyle = pal.danger;
       ctx.fillText(amount, amtX, amtY);
 
-      if (rc && hlP > 0.05) {
-        const el = rc.generator.ellipse(amtX + amtW / 2, amtY, amtW + 84, 134, {
-          stroke: th.danger,
-          strokeWidth: 4.5,
-          roughness: 1.6,
-          seed: h.boilSeed(h.seed + 1313, t, 8),
-        });
-        h.drawOnDrawable(ctx, rc, el, hlP, { stroke: th.danger, strokeWidth: 4.5 });
-      }
-
-      ctx.font = h.fontSpec('mono', 21, 600);
-      ctx.fillStyle = th.danger;
+      // Bottom warning strip
+      ctx.font = h.fontSpec('mono', 22, 600);
+      ctx.fillStyle = pal.text;
       ctx.fillText(
-        isTr ? '▲ TUTARI OKUMADAN ŞİFREYİ GİRME!' : '▲ READ THE REAL AMOUNT BEFORE CONFIRMING!',
-        x + 64,
-        y + hCard - 58
+        isTr ? 'Kod değil, mesajdaki tutar gerçek işlemi belirler.' : 'The amount in the SMS — not the 15 TL bait — is charged.',
+        lx + 48,
+        ly + lh - 72
       );
+      ctx.restore();
 
       ctx.restore();
-      drawCap(ctx, props.caption || '', 938, th, h, intro.alpha);
+      drawCap(ctx, props.caption || '', 968, th, h, intro.alpha);
     },
   },
 
   // ==========================================================================
-  // 14. live_keystroke_stream — Live Typed Input -> WebSocket -> Operator Console
+  // 14. live_keystroke_stream — V4.0 Realistic Browser Input -> Dark macOS Terminal
   // ==========================================================================
   {
     id: 'live_keystroke_stream',
@@ -1601,91 +1770,120 @@ export const V37_DOCUMENTARY_PACK = [
     defaultBadgeTr: 'WEBSOCKET · CANLI',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
       const sample = h.cleanDisplayText(props.typedText || '4532 8810 2941 7730');
-      const proto = fmt(props.protocol || (isTr ? 'WEBSOCKET · CANLI' : 'WEBSOCKET · LIVE'), h);
+      const proto = fmt(props.protocol || (isTr ? 'WEBSOCKET · CANLI BAĞLANTI' : 'WEBSOCKET · LIVE STREAM'), h);
 
       const intro = h.enterBlock(t, 0.04, 0.34, 16);
-      const typedCount = Math.min(sample.length, Math.max(1, Math.floor(h.clamp01((t - 0.15) / Math.max(1.2, dur * 0.65)) * sample.length)));
+      const typedCount = Math.min(sample.length, Math.max(1, Math.floor(h.clamp01((t - 0.12) / Math.max(1.2, dur * 0.68)) * sample.length)));
       const visible = sample.slice(0, typedCount);
-      const caretOn = Math.floor(t * 2.5) % 2 === 0;
+      const caretOn = Math.floor(t * 2.6) % 2 === 0;
 
-      const boxW = 600;
-      const boxH = 390;
-      const y = 264 + intro.y;
-      const lx = 170;
-      const rx = 1920 - 170 - boxW;
+      const boxW = 660;
+      const boxH = 440;
+      const y = 240 + intro.y;
+      const lx = 140;
+      const rx = 1920 - 140 - boxW;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      drawBadge(ctx, proto, 960, 146, th, h, th.danger, 1);
+      ui.drawStatusPill(ctx, 960, 134, proto, {
+        theme: th.isLight,
+        variant: 'danger',
+        align: 'center',
+        fontSize: 18,
+        pulseT: t,
+      });
 
-      // Left user form box
-      cardSurface(ctx, lx, y, boxW, boxH, 22, th);
-      ctx.font = h.fontSpec('mono', 19, 600);
-      ctx.fillStyle = th.accent;
+      // Left: Realistic browser checkout form window
+      const leftWin = ui.drawBrowserWindow(ctx, lx, y, boxW, boxH, {
+        theme: th.isLight,
+        mode: 'browser',
+        url: isTr ? 'https://kargo-odeme.xyz/kart' : 'https://parcel-pay.xyz/card',
+        suspiciousUrl: true,
+      });
+
+      ctx.font = h.fontSpec('body', 22, 600);
+      ctx.fillStyle = pal.text;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(isTr ? 'KULLANICI FORMU' : 'USER INPUT FORM', lx + 42, y + 54);
+      ctx.fillText(isTr ? 'Kart Numarası' : 'Card Number', leftWin.contentX + 42, leftWin.contentY + 62);
 
+      // Focused input field with crisp blue focus ring
+      const inpY = leftWin.contentY + 94;
       ctx.beginPath();
-      ctx.roundRect(lx + 42, y + 148, boxW - 84, 86, 14);
-      ctx.fillStyle = th.isLight ? '#FFFFFF' : 'rgba(255,255,255,0.06)';
+      ctx.roundRect(leftWin.contentX + 42, inpY, boxW - 84, 84, 14);
+      ctx.fillStyle = th.isLight ? '#FFFFFF' : '#0B0E13';
       ctx.fill();
-      ctx.strokeStyle = th.accent;
+      ctx.strokeStyle = pal.iosBlue;
       ctx.lineWidth = 2.4;
       ctx.stroke();
 
-      ctx.font = h.fontSpec('mono', 30, 600);
-      ctx.fillStyle = th.text;
-      ctx.fillText(visible + (caretOn ? '|' : ''), lx + 64, y + 192);
+      ctx.font = h.fontSpec('mono', 31, 600);
+      ctx.fillStyle = pal.text;
+      ctx.fillText(visible + (caretOn ? '|' : ''), leftWin.contentX + 64, inpY + 44);
 
-      // Middle live WebSocket dashed bridge with flowing keystroke dots
-      const midY = y + boxH / 2;
+      ctx.font = h.fontSpec('body', 20, 400);
+      ctx.fillStyle = pal.muted;
+      ctx.fillText(
+        isTr ? 'Kullanıcı daha "Gönder" tuşuna bile basmadı...' : 'User has not even clicked Submit yet...',
+        leftWin.contentX + 42,
+        inpY + 132
+      );
+
+      // Middle live WebSocket dashed bridge with glowing data packets
+      const midY = y + boxH / 2 + 12;
       ctx.save();
-      ctx.setLineDash([10, 10]);
-      ctx.strokeStyle = th.danger;
+      ctx.setLineDash([9, 9]);
+      ctx.lineDashOffset = -t * 52;
+      ctx.strokeStyle = pal.danger;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(lx + boxW + 14, midY);
-      ctx.lineTo(rx - 14, midY);
+      ctx.moveTo(lx + boxW + 10, midY);
+      ctx.lineTo(rx - 10, midY);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
 
       for (let k = 0; k < 4; k++) {
-        const ph = (t * 1.3 + k * 0.25) % 1;
-        const kx = h.lerp(lx + boxW + 20, rx - 20, ph);
-        ctx.fillStyle = th.danger;
+        const ph = (t * 1.2 + k * 0.25) % 1;
+        const kx = h.lerp(lx + boxW + 16, rx - 16, ph);
+        ctx.fillStyle = pal.danger;
         ctx.beginPath();
-        ctx.arc(kx, midY, 8, 0, Math.PI * 2);
+        ctx.arc(kx, midY, 7.5, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Right dark operator terminal
-      ctx.beginPath();
-      ctx.roundRect(rx, y, boxW, boxH, 22);
-      ctx.fillStyle = '#12151B';
-      ctx.fill();
-      ctx.strokeStyle = th.danger;
-      ctx.lineWidth = 2.6;
-      ctx.stroke();
+      // Right: Dark macOS operator terminal mirroring keystrokes live
+      const rightWin = ui.drawBrowserWindow(ctx, rx, y, boxW, boxH, {
+        mode: 'terminal',
+        title: isTr ? 'operatör@panel — websocket-dinleyici' : 'operator@panel — ws-listener',
+        borderColor: pal.dangerBorder,
+      });
 
-      ctx.font = h.fontSpec('mono', 19, 600);
-      ctx.fillStyle = th.danger;
-      ctx.fillText(isTr ? '● OPERATÖR TERMİNALİ (CANLI)' : '● OPERATOR TERMINAL (LIVE)', rx + 42, y + 54);
+      ui.drawStatusPill(ctx, rightWin.contentX + 38, rightWin.contentY + 46, isTr ? 'CANLI YAKALAMA' : 'LIVE CAPTURE', {
+        theme: false,
+        variant: 'danger',
+        fontSize: 15,
+        pulseT: t,
+      });
 
-      ctx.font = h.fontSpec('mono', 22, 500);
-      ctx.fillStyle = '#9A9DA6';
-      ctx.fillText('ws://panel/stream [CONNECTED]', rx + 42, y + 122);
-      ctx.font = h.fontSpec('mono', 28, 600);
-      ctx.fillStyle = '#4ADE80';
-      ctx.fillText(`> ${visible}`, rx + 42, y + 194);
-      ctx.font = h.fontSpec('mono', 18, 500);
-      ctx.fillStyle = '#FCA5A5';
+      ctx.font = h.fontSpec('mono', 20, 500);
+      ctx.fillStyle = '#8E97A4';
+      ctx.textAlign = 'left';
+      ctx.fillText('ws://panel/stream [CONNECTED]', rightWin.contentX + 38, rightWin.contentY + 106);
+
+      ctx.font = h.fontSpec('mono', 30, 600);
+      ctx.fillStyle = '#52B788'; // editorial muted sage-mint, zero harsh neon!
+      ctx.fillText(`> ${visible}`, rightWin.contentX + 38, rightWin.contentY + 180);
+
+      ctx.font = h.fontSpec('mono', 19, 500);
+      ctx.fillStyle = '#F7A8A8';
       ctx.fillText(
-        isTr ? `> ${typedCount} karakter anlık yakalandı` : `> ${typedCount} keystrokes mirrored live`,
-        rx + 42,
-        y + 276
+        isTr ? `> ${typedCount} karakter anlık aynalandı` : `> ${typedCount} keystrokes mirrored live`,
+        rightWin.contentX + 38,
+        rightWin.contentY + 258
       );
 
       ctx.restore();
@@ -1694,7 +1892,7 @@ export const V37_DOCUMENTARY_PACK = [
   },
 
   // ==========================================================================
-  // 15. database_leak_grid — Masked Leaked Database Table + Red Stamp
+  // 15. database_leak_grid — V4.0 Realistic Elevated Database Inspector Window
   // ==========================================================================
   {
     id: 'database_leak_grid',
@@ -1708,6 +1906,8 @@ export const V37_DOCUMENTARY_PACK = [
     defaultBadgeTr: 'SIZAN VERİ TABANI',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
       const stamp = up(fmt(props.stamp || (isTr ? 'SIZAN VERİ TABANI' : 'LEAKED DATABASE'), h), isTr);
       const rows = Array.isArray(props.rows) && props.rows.length
         ? props.rows.slice(0, 6)
@@ -1721,68 +1921,72 @@ export const V37_DOCUMENTARY_PACK = [
 
       const intro = h.enterBlock(t, 0.04, 0.34, 18);
       const stampPop = h.popEmphasis(t, 0.55, 0.38);
-      const w = 1320;
-      const hTbl = 560;
+      const w = 1360;
+      const hTbl = 620;
       const x = 960 - w / 2;
-      const y = 186 + intro.y;
+      const y = 154 + intro.y;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      cardSurface(ctx, x, y, w, hTbl, 22, th);
+      const win = ui.drawBrowserWindow(ctx, x, y, w, hTbl, {
+        theme: th.isLight,
+        mode: 'browser',
+        url: isTr ? 'db://sizan_kayitlar_2026.sql · 142.800 satır' : 'db://leaked_records_2026.sql · 142,800 rows',
+        suspiciousUrl: true,
+      });
 
-      // Header strip
-      ctx.fillStyle = th.isLight ? 'rgba(20,21,24,0.08)' : 'rgba(255,255,255,0.07)';
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, 64, [22, 22, 0, 0]);
-      ctx.fill();
+      // Column headers
+      ctx.fillStyle = pal.subtle;
+      ctx.fillRect(win.contentX, win.contentY, win.contentW, 56);
       const cols = isTr ? ['ID', 'TELEFON', 'ŞEHİR', 'DURUM'] : ['ID', 'PHONE', 'CITY', 'STATUS'];
-      const colX = [x + 54, x + 280, x + 760, x + 1080];
+      const colX = [x + 54, x + 280, x + 780, x + 1110];
       ctx.font = h.fontSpec('mono', 19, 600);
-      ctx.fillStyle = th.accent;
+      ctx.fillStyle = pal.amber;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      cols.forEach((c, ci) => ctx.fillText(c, colX[ci], y + 33));
+      cols.forEach((c, ci) => ctx.fillText(c, colX[ci], win.contentY + 29));
 
-      const rowH = 86;
+      const rowH = 92;
       rows.forEach((r, ri) => {
-        const ry = y + 76 + ri * rowH;
-        const rIn = h.enterBlock(t, 0.12 + ri * 0.09, 0.25, 8);
+        const ry = win.contentY + 62 + ri * rowH;
+        const rIn = h.enterBlock(t, 0.10 + ri * 0.09, 0.25, 8);
         ctx.save();
         ctx.globalAlpha = rIn.alpha;
         if (ri % 2 === 1) {
-          ctx.fillStyle = th.isLight ? 'rgba(20,21,24,0.03)' : 'rgba(255,255,255,0.025)';
+          ctx.fillStyle = pal.subtle;
           ctx.fillRect(x + 12, ry, w - 24, rowH);
         }
-        ctx.font = h.fontSpec('mono', 24, 500);
+        ctx.font = h.fontSpec('mono', 25, 500);
         r.forEach((cell, ci) => {
-          ctx.fillStyle = ci === 1 ? th.text : ci === 3 ? th.danger : th.muted;
+          ctx.fillStyle = ci === 1 ? pal.text : ci === 3 ? pal.danger : pal.muted;
           ctx.fillText(String(cell), colX[ci], ry + rowH / 2);
         });
         ctx.restore();
       });
 
       // Scanning amber beam sweeping down rows
-      const scanPh = (t * 0.55) % 1;
-      const scanY = h.lerp(y + 74, y + hTbl - 26, scanPh);
-      ctx.fillStyle = 'rgba(229, 169, 60, 0.16)';
-      ctx.fillRect(x + 10, scanY - 18, w - 20, 36);
-      ctx.fillStyle = th.accent;
-      ctx.fillRect(x + 10, scanY, w - 20, 2.5);
+      const scanPh = (t * 0.52) % 1;
+      const scanY = h.lerp(win.contentY + 66, win.contentY + win.contentH - 28, scanPh);
+      ctx.fillStyle = pal.amberSoft;
+      ctx.fillRect(x + 12, scanY - 18, w - 24, 36);
+      ctx.fillStyle = pal.amber;
+      ctx.fillRect(x + 12, scanY, w - 24, 2.5);
 
-      // Angled red stamp
+      // Angled editorial red stamp
       if (stampPop > 0.02) {
         ctx.save();
-        ctx.translate(x + w - 260, y + hTbl - 118);
-        ctx.rotate(-0.12);
-        const sc = h.lerp(1.38, 1.0, stampPop);
+        ctx.translate(x + w - 260, y + hTbl - 110);
+        ctx.rotate(-0.10);
+        const sc = h.lerp(1.32, 1.0, stampPop);
         ctx.scale(sc, sc);
-        ctx.fillStyle = th.isLight ? 'rgba(246,243,237,0.92)' : 'rgba(18,19,22,0.92)';
-        ctx.fillRect(-200, -34, 400, 68);
-        ctx.strokeStyle = th.danger;
-        ctx.lineWidth = 4.2;
-        ctx.strokeRect(-200, -34, 400, 68);
-        ctx.font = h.fontSpec('mono', 26, 600);
-        ctx.fillStyle = th.danger;
+        ui.drawElevatedSurface(ctx, -205, -36, 410, 72, {
+          theme: th.isLight,
+          radius: 14,
+          borderColor: pal.danger,
+          borderWidth: 3.4,
+        });
+        ctx.font = h.fontSpec('mono', 25, 600);
+        ctx.fillStyle = pal.danger;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(stamp, 0, 2);
@@ -1898,7 +2102,7 @@ export const V37_DOCUMENTARY_PACK = [
   },
 
   // ==========================================================================
-  // 17. browser_address_bar — Zoomed Suspicious URL vs Official Safe App
+  // 17. browser_address_bar — V4.0 Realistic macOS Browser Bar Inspection
   // ==========================================================================
   {
     id: 'browser_address_bar',
@@ -1912,80 +2116,85 @@ export const V37_DOCUMENTARY_PACK = [
     defaultBadgeTr: 'ALAN ADI KONTROLÜ',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
-      const fakeUrl = fmt(props.fakeUrl || (isTr ? 'kargo-takip-odeme.xyz/onay' : 'parcel-verify-fee.xyz/pay'), h);
-      const realUrl = fmt(props.realUrl || (isTr ? 'Resmi Mobil Uygulama / kurumsal.com.tr' : 'Official App / verified-brand.com'), h);
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
+      const fakeUrl = fmt(props.fakeUrl || (isTr ? 'https://kargo-takip-odeme.xyz/onay' : 'https://parcel-verify-fee.xyz/pay'), h);
+      const realUrl = fmt(props.realUrl || (isTr ? 'Resmi Mobil Uygulama · kurumsal.com.tr' : 'Official App · verified-brand.com'), h);
 
       const intro = h.enterBlock(t, 0.04, 0.34, 18);
-      const ulP = h.drawStroke(t, 0.32, 0.45);
-      const safeIn = h.enterBlock(t, 0.48, 0.36, 18);
-      const barW = 1360;
+      const ulP = h.drawStroke(t, 0.28, 0.44);
+      const safeIn = h.enterBlock(t, 0.44, 0.36, 18);
+      const barW = 1380;
       const bx = 960 - barW / 2;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      drawBadge(ctx, props.badgeText || (isTr ? 'ALAN ADI DENETİMİ' : 'URL INSPECTION'), 960, 134, th, h, th.danger, 1);
-
-      // Top suspicious browser address bar
-      const ty = 248 + intro.y;
-      cardSurface(ctx, bx, ty, barW, 184, 22, th);
-      // Traffic dots
-      ['#EF4444', '#F59E0B', '#22C55E'].forEach((c, i) => {
-        ctx.fillStyle = c;
-        ctx.beginPath();
-        ctx.arc(bx + 42 + i * 24, ty + 34, 7, 0, Math.PI * 2);
-        ctx.fill();
+      ui.drawStatusPill(ctx, 960, 128, props.badgeText || (isTr ? 'ALAN ADI DENETİMİ' : 'URL INSPECTION'), {
+        theme: th.isLight,
+        variant: 'danger',
+        align: 'center',
+        fontSize: 18,
+        pulseT: t,
       });
 
-      // Inner URL input box
-      ctx.beginPath();
-      ctx.roundRect(bx + 36, ty + 68, barW - 72, 86, 14);
-      ctx.fillStyle = 'rgba(217, 56, 41, 0.10)';
-      ctx.fill();
-      ctx.strokeStyle = th.danger;
-      ctx.lineWidth = 2.6;
-      ctx.stroke();
+      // Top: Realistic suspicious macOS browser window zoomed on URL
+      const ty = 220 + intro.y;
+      const badWin = ui.drawBrowserWindow(ctx, bx, ty, barW, 240, {
+        theme: th.isLight,
+        mode: 'browser',
+        url: fakeUrl,
+        suspiciousUrl: true,
+        borderColor: pal.dangerBorder,
+      });
 
-      ctx.font = h.fontSpec('mono', 36, 600);
-      ctx.fillStyle = th.danger;
+      ui.drawStatusPill(ctx, badWin.contentX + 42, badWin.contentY + 46, isTr ? 'DOĞRULANMADI · SAHTE ALAN ADI' : 'UNVERIFIED · SPOOFED DOMAIN', {
+        theme: th.isLight,
+        variant: 'danger',
+        fontSize: 16,
+        pulseT: t,
+      });
+
+      const uFs = h.fitFontSize(fakeUrl, barW - 140, 42, 24, 600, 'mono');
+      ctx.font = h.fontSpec('mono', uFs, 600);
+      ctx.fillStyle = pal.text;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText('⚠', bx + 64, ty + 112);
-
-      const uFs = h.fitFontSize(fakeUrl, barW - 190, 38, 22, 600, 'mono');
-      ctx.font = h.fontSpec('mono', uFs, 600);
-      ctx.fillStyle = th.text;
-      ctx.fillText(fakeUrl, bx + 118, ty + 112);
+      ctx.fillText(fakeUrl, badWin.contentX + 42, badWin.contentY + 116);
 
       if (rc && ulP > 0.02) {
-        const uw = Math.min(barW - 190, ctx.measureText(fakeUrl).width);
-        const ul = rc.generator.line(bx + 118, ty + 138, bx + 118 + uw, ty + 140, {
-          stroke: th.danger,
-          strokeWidth: 4.5,
-          roughness: 1.8,
+        const uw = Math.min(barW - 140, ctx.measureText(fakeUrl).width);
+        const ul = rc.generator.line(badWin.contentX + 42, badWin.contentY + 146, badWin.contentX + 42 + uw, badWin.contentY + 148, {
+          stroke: pal.danger,
+          strokeWidth: 4.2,
+          roughness: 1.5,
           seed: h.boilSeed(h.seed + 1701, t, 8),
         });
-        h.drawOnDrawable(ctx, rc, ul, ulP, { stroke: th.danger, strokeWidth: 4.5 });
+        h.drawOnDrawable(ctx, rc, ul, ulP, { stroke: pal.danger, strokeWidth: 4.2 });
       }
 
-      // Bottom verified official bar
-      const by = 524 + safeIn.y;
+      // Bottom: Verified official path card (editorial muted sage — zero neon green!)
+      const by = 532 + safeIn.y;
       ctx.save();
       ctx.globalAlpha = safeIn.alpha;
-      cardSurface(ctx, bx, by, barW, 172, 22, th);
-      ctx.beginPath();
-      ctx.roundRect(bx, by, barW, 172, 22);
-      ctx.strokeStyle = '#2EAD6B';
-      ctx.lineWidth = 2.6;
-      ctx.stroke();
+      ui.drawElevatedSurface(ctx, bx, by, barW, 210, {
+        theme: th.isLight,
+        radius: 24,
+        borderColor: pal.sageBorder,
+        borderWidth: 1.8,
+        accentBarColor: pal.sage,
+        accentBarWidth: 6,
+      });
 
-      ctx.font = h.fontSpec('mono', 18, 600);
-      ctx.fillStyle = '#2EAD6B';
-      ctx.fillText(isTr ? '✓ GÜVENLİ DOĞRULAMA YOLU' : '✓ SAFE VERIFICATION PATH', bx + 48, by + 44);
+      ui.drawStatusPill(ctx, bx + 46, by + 58, isTr ? 'GÜVENLİ DOĞRULAMA YOLU' : 'SAFE VERIFICATION PATH', {
+        theme: th.isLight,
+        variant: 'sage',
+        fontSize: 17,
+      });
 
-      const rFs = h.fitFontSize(realUrl, barW - 120, 36, 22, 600, 'mono');
+      const rFs = h.fitFontSize(realUrl, barW - 120, 40, 24, 600, 'mono');
       ctx.font = h.fontSpec('mono', rFs, 600);
-      ctx.fillStyle = th.text;
-      ctx.fillText(realUrl, bx + 48, by + 112);
+      ctx.fillStyle = pal.text;
+      ctx.fillText(realUrl, bx + 46, by + 136);
       ctx.restore();
 
       ctx.restore();

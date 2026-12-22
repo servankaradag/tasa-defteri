@@ -17,6 +17,7 @@ import {
   ambientMicroDrift,
 } from './motion-physics.js';
 import { drawHatchWipe, drawAmbientGlow, drawMicroLife } from './illustrative-fx.js';
+import * as realisticUiKit from './realistic-ui-kit.js';
 import { getCustomScene, listCustomScenes, registerCustomScene, registerCustomScenePack } from './custom-scenes/registry.js';
 
 const WIDTH = 1920;
@@ -9175,9 +9176,13 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
   const progress = clamp01(effectiveMs / Math.max(1, durationMs));
   const motionP = p.seamlessLoop ? 0.5 - 0.5 * Math.cos(progress * Math.PI * 2) : cinematicCameraEase(progress);
 
-  // 2.5D Fake Parallax camera rig: background moves slower (1.00 -> 1.02) than foreground (1.00 -> 1.055)
-  const camMove = String(p.cameraMove || 'zoom_in').trim().toLowerCase();
+  // 2.5D Fake Parallax camera rig: continuous smooth Ken Burns push-in (1.00 -> 1.045) or pull-out (1.042 -> 1.00)
+  // Zero frozen frames across long 6-10s scenes; alternating deterministically by scene index/seed.
+  const defaultCamMove =
+    (Number(p._sceneIndex ?? _activeSceneSeed) || 0) % 2 === 1 ? 'zoom_out' : 'zoom_in';
+  const camMove = String(p.cameraMove || defaultCamMove).trim().toLowerCase();
   const skipGlobalZoom = template === 'brand_alert_cards' || template === 'brand_alert_trio';
+  const defaultZoomSpan = isTransparent ? 1.028 : 1.045;
 
   let bgScale = 1.0;
   let bgPanX = 0;
@@ -9189,8 +9194,8 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
   if (!skipGlobalZoom) {
     if (camMove === 'zoom_out') {
       bgScale = lerp(1.02, 1.0, motionP);
-      fgScale = lerp(Number(p.cameraZoomTo) || 1.055, 1.0, motionP);
-      fgPanY = lerp(-5, 5, motionP);
+      fgScale = lerp(Number(p.cameraZoomTo) || defaultZoomSpan, 1.0, motionP);
+      fgPanY = lerp(-4, 4, motionP);
     } else if (camMove === 'pan_left') {
       bgScale = 1.02;
       bgPanX = lerp(14, -14, motionP);
@@ -9203,8 +9208,8 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
       fgPanX = lerp(-36, 36, motionP);
     } else {
       bgScale = lerp(1.0, p.seamlessLoop ? 1.018 : 1.02, motionP);
-      fgScale = lerp(1.0, Number(p.cameraZoomTo) || 1.055, motionP);
-      fgPanY = lerp(5, -5, motionP);
+      fgScale = lerp(1.0, Number(p.cameraZoomTo) || defaultZoomSpan, motionP);
+      fgPanY = lerp(4, -4, motionP);
     }
   }
 
@@ -9427,6 +9432,7 @@ function drawCustomScene(props, currentMs, durationMs) {
     cleanDisplayText,
     formatNumbersInText,
     computeProgressiveLineAlpha,
+    ui: realisticUiKit,
     sceneWords: Array.isArray(props._sceneWords) ? props._sceneWords : [],
     seed: _activeSceneSeed,
     isTr: isTurkishProps(props),
