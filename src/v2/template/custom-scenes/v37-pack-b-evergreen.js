@@ -1193,7 +1193,8 @@ export const V38_PACK_B_EVERGREEN = [
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
       const intro = h.enterBlock(t, 0.04, 0.34, 16);
-      const badge = props.badgeText || (isTr ? 'OTOMASYON BORU HATTI' : 'AUTOMATION PIPELINE');
+      const rawCpBadge = props.badgeText || (isTr ? 'VERİ AKIŞI' : 'AUTOMATION PIPELINE');
+      const badge = isTr && /^data\s*flow$/i.test(String(rawCpBadge).trim()) ? 'VERİ AKIŞI' : rawCpBadge;
       const stages = Array.isArray(props.stages) && props.stages.length === 3
         ? props.stages
         : isTr
@@ -1843,33 +1844,39 @@ export const V38_PACK_B_EVERGREEN = [
 
       let revCount = 0;
       lines.forEach((ln, idx) => {
-        const y = dy + 150 + idx * 102;
+        const y = dy + 150 + idx * 104;
         const txt = fmt(typeof ln === 'string' ? ln : ln.text, h);
         const isRev = Boolean(typeof ln === 'object' && ln.reveal);
         const col = typeof ln === 'object' && ln.accent === 'danger' ? 'rgba(217,56,41,0.22)' : 'rgba(229,169,60,0.44)';
+        // V3.9 Progressive Focus: lines reveal sequentially (active=1.0, past=0.42, upcoming=0.14)
+        const pf = typeof h.computeProgressiveLineAlpha === 'function'
+          ? h.computeProgressiveLineAlpha(idx, lines.length, t, dur, h.sceneWords)
+          : { alpha: 1, state: 'active', isActive: true };
 
-        ctx.font = h.fontSpec('body', 28, isRev ? 700 : 500);
+        ctx.save();
+        ctx.globalAlpha = intro.alpha * pf.alpha;
+        const lFs = h.fitFontSize(txt, dw - 130, 34, 24, isRev || pf.isActive ? 700 : 500, 'body');
+        ctx.font = h.fontSpec('body', lFs, isRev || pf.isActive ? 700 : 500);
         const tw = Math.min(dw - 130, ctx.measureText(txt).width);
 
         if (isRev) {
-          const delay = 0.25 + revCount * 0.35;
+          const delay = 0.20 + revCount * 0.35;
           revCount++;
-          const liftP = h.clamp01((t - delay) / 0.42);
-          // Highlight sweep underneath
+          const liftP = pf.state === 'upcoming' ? 0 : h.clamp01((t - delay) / 0.42);
           ctx.fillStyle = col;
-          ctx.fillRect(dx + 52, y - 6, tw * liftP + 16, 46);
+          ctx.fillRect(dx + 52, y - 6, tw * liftP + 16, lFs + 18);
           ctx.fillStyle = '#141518';
           ctx.fillText(txt, dx + 58, y + 4);
-          // Black censor bar sliding off to the right
           if (liftP < 0.99) {
             const remW = (tw + 24) * (1 - liftP);
             ctx.fillStyle = '#141518';
-            ctx.fillRect(dx + 50 + (tw + 24) * liftP, y - 8, remW, 50);
+            ctx.fillRect(dx + 50 + (tw + 24) * liftP, y - 8, remW, lFs + 22);
           }
         } else {
-          ctx.fillStyle = '#52525B';
+          ctx.fillStyle = pf.isActive ? '#141518' : '#52525B';
           ctx.fillText(txt, dx + 58, y + 4);
         }
+        ctx.restore();
       });
 
       ctx.restore();
@@ -1920,20 +1927,23 @@ export const V38_PACK_B_EVERGREEN = [
       cardSurface(ctx, bx, by, bw, bh, 20, th);
 
       ctx.save();
-      ctx.globalAlpha = 0.28;
-      ctx.font = h.fontSpec('mono', 22, 400);
+      ctx.font = h.fontSpec('mono', 26, 400);
       ctx.fillStyle = th.text;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       bgLines.forEach((bl, idx) => {
+        const pf = typeof h.computeProgressiveLineAlpha === 'function'
+          ? h.computeProgressiveLineAlpha(idx, bgLines.length, t, dur, h.sceneWords)
+          : { alpha: 0.28 };
+        ctx.globalAlpha = Math.min(0.32, pf.alpha * 0.38);
         ctx.fillText(bl, bx + 54, by + 90 + idx * 118);
       });
       ctx.restore();
 
-      // Zoomed pop-out lens card in center
+      // Zoomed pop-out lens card in center (mobile-legible 48-56px display)
       const zoomP = h.popEmphasis(t, 0.22, 0.44);
-      const zw = 1360;
-      const zh = 192;
+      const zw = 1520;
+      const zh = 224;
       const zx = 960 - zw / 2;
       const zy = 420 + intro.y;
 

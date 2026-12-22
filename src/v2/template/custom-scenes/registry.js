@@ -1120,180 +1120,251 @@ registerCustomScene({
     const ink = isLight ? '#181A1F' : '#F2EFE9';
     const subInk = isLight ? '#5A5E68' : '#9A9DA6';
 
-    const phoneIn = enterBlock(t, 0.05, 0.45, 36);
-    const phoneW = 360;
-    const phoneH = 620;
-    const phoneX = 960 - phoneW / 2;
-    const phoneY = 215 + phoneIn.y * 0.6;
+    // V3.9 Mobile-First Layout: Phone enlarged >= 1.5x (540x820, ~76% canvas height) on left,
+    // paired with bold frameless headline on right; hook targets ONLY the link line (ZERO label overlap!).
+    const phoneIn = enterBlock(t, 0.04, 0.42, 32);
+    const phoneW = 540;
+    const phoneH = 820;
+    const phoneX = 210;
+    const phoneY = 130 + phoneIn.y * 0.55;
 
-    const hookDropP = drawStroke(t, 0.42, 0.72);
+    const hookDropP = drawStroke(t, 0.38, 0.68);
     const snagged = hookDropP >= 0.96;
-    const tugOffsetY = snagged ? Math.sin((t - 1.14) * 3.8) * 5 - 4 : 0;
+    const tugOffsetY = snagged ? Math.sin((t - 1.06) * 3.8) * 5 - 3 : 0;
 
-    const snagX = 960 + 28;
-    const snagY = phoneY + 236 + tugOffsetY;
+    const scrX = phoneX + 28;
+    const scrY = phoneY + 68;
+    const scrW = phoneW - 56;
+    const scrH = phoneH - 132;
+    const bubW = scrW - 40;
+    const bubH = 290;
+    const bubX = scrX + 20;
+    const bubY = scrY + 178 + tugOffsetY;
+
+    // Hook snags cleanly onto the bottom-right of the fake URL link line (far below sender tag & headline!)
+    const snagX = bubX + bubW - 44;
+    const snagY = bubY + 232;
+
     if (hookDropP > 0.35) {
       const glowP = clamp01((hookDropP - 0.35) / 0.65);
-      fx.drawAmbientGlow(ctx, snagX, snagY, 310, danger, 0.62 * glowP, t, { rays: 6, raySpread: 0.10 });
+      fx.drawAmbientGlow(ctx, snagX, snagY, 240, danger, 0.52 * glowP, t, { rays: 6, raySpread: 0.10 });
     }
 
     ctx.save();
     ctx.globalAlpha = phoneIn.alpha;
 
     ctx.save();
-    ctx.shadowColor = isLight ? 'rgba(20, 21, 24, 0.20)' : 'rgba(0, 0, 0, 0.50)';
-    ctx.shadowBlur = 42;
-    ctx.shadowOffsetY = 18;
+    ctx.shadowColor = isLight ? 'rgba(20, 21, 24, 0.22)' : 'rgba(0, 0, 0, 0.54)';
+    ctx.shadowBlur = 46;
+    ctx.shadowOffsetY = 20;
     ctx.beginPath();
-    ctx.roundRect(phoneX, phoneY, phoneW, phoneH, 42);
+    ctx.roundRect(phoneX, phoneY, phoneW, phoneH, 52);
     ctx.fillStyle = isLight ? '#F8F5EE' : '#1B1E25';
     ctx.fill();
     ctx.restore();
 
     if (rc) {
-      rc.rectangle(phoneX + 4, phoneY + 4, phoneW - 8, phoneH - 8, {
-        fill: isLight ? 'rgba(24, 26, 31, 0.07)' : 'rgba(242, 239, 233, 0.06)',
+      rc.rectangle(phoneX + 5, phoneY + 5, phoneW - 10, phoneH - 10, {
+        fill: isLight ? 'rgba(24, 26, 31, 0.06)' : 'rgba(242, 239, 233, 0.05)',
         fillStyle: 'hachure',
         hachureAngle: -42,
-        hachureGap: 11,
-        fillWeight: 1.3,
+        hachureGap: 13,
+        fillWeight: 1.2,
         stroke: ink,
-        strokeWidth: 3.2,
-        roughness: 1.35,
+        strokeWidth: 3.6,
+        roughness: 1.3,
         seed: seed + 11,
       });
     }
 
-    const scrX = phoneX + 24;
-    const scrY = phoneY + 56;
-    const scrW = phoneW - 48;
-    const scrH = phoneH - 114;
     ctx.beginPath();
-    ctx.roundRect(scrX, scrY, scrW, scrH, 16);
+    ctx.roundRect(scrX, scrY, scrW, scrH, 22);
     ctx.fillStyle = isLight ? '#EFECE4' : '#12141A';
     ctx.fill();
     ctx.strokeStyle = isLight ? 'rgba(24,26,31,0.22)' : 'rgba(242,239,233,0.18)';
     ctx.lineWidth = 2;
     ctx.stroke();
 
+    // Speaker notch
     ctx.beginPath();
-    ctx.roundRect(960 - 44, phoneY + 24, 88, 10, 5);
+    ctx.roundRect(phoneX + phoneW / 2 - 58, phoneY + 28, 116, 12, 6);
     ctx.fillStyle = subInk;
     ctx.globalAlpha = phoneIn.alpha * 0.55;
     ctx.fill();
     ctx.globalAlpha = phoneIn.alpha;
 
-    ctx.font = fontSpec('mono', 16, 600);
+    // Status bar
+    ctx.font = fontSpec('mono', 20, 600);
     ctx.fillStyle = subInk;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('09:41', scrX + 18, scrY + 24);
+    ctx.fillText('09:41', scrX + 24, scrY + 34);
     ctx.textAlign = 'right';
-    ctx.fillText('SMS · 1', scrX + scrW - 18, scrY + 24);
+    ctx.fillText('SMS · 1', scrX + scrW - 24, scrY + 34);
 
     ctx.fillStyle = isLight ? 'rgba(24,26,31,0.12)' : 'rgba(242,239,233,0.12)';
-    ctx.fillRect(scrX + 16, scrY + 46, scrW - 32, 1.5);
+    ctx.fillRect(scrX + 20, scrY + 62, scrW - 40, 1.5);
 
+    // Earlier benign grey message stub
     ctx.beginPath();
-    ctx.roundRect(scrX + 20, scrY + 68, 165, 36, 12);
+    ctx.roundRect(scrX + 24, scrY + 88, 250, 52, 16);
     ctx.fillStyle = isLight ? 'rgba(24,26,31,0.08)' : 'rgba(242,239,233,0.08)';
     ctx.fill();
 
-    const smsPop = popEmphasis(t, 0.22, 0.42, 1.35);
-    const bubW = scrW - 36;
-    const bubH = 158;
-    const bubX = scrX + 18;
-    const bubY = scrY + 132 + tugOffsetY;
-
+    // Main phishing SMS bubble
+    const smsPop = popEmphasis(t, 0.20, 0.40, 1.3);
     if (smsPop.alpha > 0.01) {
       ctx.save();
       ctx.globalAlpha = phoneIn.alpha * smsPop.alpha;
       ctx.translate(bubX + bubW / 2, bubY + bubH / 2);
-      ctx.scale(0.86 + 0.14 * smsPop.p, 0.86 + 0.14 * smsPop.p);
-      ctx.rotate(snagged ? Math.sin((t - 1.14) * 3.8) * 0.022 : 0);
+      ctx.scale(0.88 + 0.12 * smsPop.p, 0.88 + 0.12 * smsPop.p);
+      ctx.rotate(snagged ? Math.sin((t - 1.06) * 3.8) * 0.018 : 0);
       ctx.translate(-(bubX + bubW / 2), -(bubY + bubH / 2));
 
       ctx.beginPath();
-      ctx.roundRect(bubX, bubY, bubW, bubH, 16);
+      ctx.roundRect(bubX, bubY, bubW, bubH, 20);
       ctx.fillStyle = isLight ? '#FFFFFF' : '#232630';
       ctx.fill();
 
       if (rc) {
         rc.rectangle(bubX, bubY, bubW, bubH, {
-          fill: 'rgba(217, 56, 41, 0.08)',
+          fill: 'rgba(217, 56, 41, 0.07)',
           fillStyle: 'hachure',
           hachureAngle: 50,
-          hachureGap: 16,
+          hachureGap: 18,
           fillWeight: 1.0,
           stroke: danger,
-          strokeWidth: 2.6,
+          strokeWidth: 3.0,
           roughness: 1.15,
           seed: seed + 41,
         });
       }
 
-      const senderTag = fmtText(props.tagLeft || (isTr ? 'KARGO BİLDİRİMİ' : 'DELIVERY ALERT'), helpers).toUpperCase();
-      ctx.font = fontSpec('mono', 14, 600);
+      const senderTag = fmtText(props.tagLeft || (isTr ? 'KARGO BİLDİRİMİ' : 'DELIVERY ALERT'), helpers).toLocaleUpperCase(isTr ? 'tr-TR' : 'en-US');
+      ctx.font = fontSpec('mono', 20, 600);
       ctx.fillStyle = danger;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(senderTag, bubX + 18, bubY + 28);
+      ctx.fillText(senderTag, bubX + 26, bubY + 42);
 
-      // Editable badgeText / smsText with Turkish number formatting!
-      const smsHeadline = fmtText(props.badgeText || props.smsText || '15 TL Kargo', helpers);
-      const hFs = helpers.fitFontSize(smsHeadline, bubW - 36, 32, 20, 700, 'body');
+      const smsHeadline = fmtText(props.badgeText || props.smsText || (isTr ? '15 TL Kargo Ücreti' : '$1.50 Parcel Fee'), helpers);
+      const hFs = helpers.fitFontSize(smsHeadline, bubW - 52, 42, 26, 700, 'body');
       ctx.font = fontSpec('body', hFs, 700);
       ctx.fillStyle = ink;
-      ctx.fillText(smsHeadline, bubX + 18, bubY + 74);
+      ctx.fillText(smsHeadline, bubX + 26, bubY + 114);
 
+      ctx.font = fontSpec('body', 24, 500);
+      ctx.fillStyle = subInk;
+      ctx.fillText(isTr ? 'Teslimat için adresi onayla:' : 'Confirm address to deliver:', bubX + 26, bubY + 170);
+
+      // Highlighted link pill at bottom of SMS bubble — the exact hook target!
       const fakeLink = fmtText(props.tagRight || (isTr ? 'kargo-onay.co/odeme' : 'parcel-verify.co/pay'), helpers);
-      ctx.font = fontSpec('mono', 15, 500);
-      ctx.fillStyle = isLight ? '#B91C1C' : '#FCA5A5';
-      ctx.fillText(fakeLink, bubX + 18, bubY + 122);
-
-      ctx.strokeStyle = danger;
-      ctx.lineWidth = 1.5;
+      const linkPillW = bubW - 96;
       ctx.beginPath();
-      ctx.moveTo(bubX + 18, bubY + 134);
-      ctx.lineTo(bubX + 18 + Math.min(bubW - 36, ctx.measureText(fakeLink).width), bubY + 134);
+      ctx.roundRect(bubX + 22, bubY + 206, linkPillW, 52, 12);
+      ctx.fillStyle = isLight ? 'rgba(37, 99, 235, 0.10)' : 'rgba(96, 165, 250, 0.14)';
+      ctx.fill();
+      ctx.font = fontSpec('mono', 21, 600);
+      ctx.fillStyle = isLight ? '#1D4ED8' : '#60A5FA';
+      ctx.fillText(fakeLink, bubX + 36, bubY + 232);
+
+      ctx.strokeStyle = isLight ? '#1D4ED8' : '#60A5FA';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(bubX + 36, bubY + 246);
+      ctx.lineTo(bubX + 36 + Math.min(linkPillW - 28, ctx.measureText(fakeLink).width), bubY + 246);
       ctx.stroke();
 
       ctx.restore();
     }
 
+    // Home indicator bar
     ctx.beginPath();
-    ctx.roundRect(960 - 52, phoneY + phoneH - 28, 104, 6, 3);
+    ctx.roundRect(phoneX + phoneW / 2 - 70, phoneY + phoneH - 34, 140, 8, 4);
     ctx.fillStyle = subInk;
     ctx.globalAlpha = phoneIn.alpha * 0.45;
     ctx.fill();
     ctx.restore();
 
+    // Fishing line & hook routed cleanly along right edge of phone straight onto the link pill (ZERO text overlap!)
     if (hookDropP > 0.01) {
-      const hookTipY = lerp(55, snagY, hookDropP);
-      const lineSway = Math.sin(t * 2.2) * 8 * (1 - hookDropP * 0.45);
-      const hookTopX = snagX + lineSway * 0.4;
+      const hookTipY = lerp(52, snagY, hookDropP);
+      const lineAnchorX = phoneX + phoneW + 34;
+      const lineSway = Math.sin(t * 2.2) * 8 * (1 - hookDropP * 0.5);
+      const hookTopX = lerp(lineAnchorX, snagX + 18, hookDropP);
       if (rc) {
-        const lineD = rc.generator.curve([[960 + 28, 36], [960 + 28 + lineSway, hookTipY * 0.45], [hookTopX, hookTipY - 62]], { stroke: danger, strokeWidth: 3.2, roughness: 0.9, seed: seed + 77 });
-        drawOnDrawable(ctx, rc, lineD, 1, { stroke: danger, strokeWidth: 3.2, alpha: 0.92 });
-        const eyeD = rc.generator.circle(hookTopX, hookTipY - 62, 14, { stroke: danger, strokeWidth: 3.6, roughness: 1.0, seed: boilSeed(seed + 83, t, 8) });
-        drawOnDrawable(ctx, rc, eyeD, 1, { stroke: danger, strokeWidth: 3.6 });
-        const hookCurve = rc.generator.curve(
-          [[hookTopX, hookTipY - 54], [hookTopX, hookTipY - 12], [hookTopX + 2, hookTipY + 24], [hookTopX - 24, hookTipY + 34], [hookTopX - 44, hookTipY + 14], [hookTopX - 38, hookTipY - 16]],
-          { stroke: danger, strokeWidth: 5.5, roughness: 1.15, seed: boilSeed(seed + 91, t, 8) }
+        const lineD = rc.generator.curve(
+          [[lineAnchorX, 24], [lineAnchorX + lineSway, hookTipY * 0.52], [hookTopX, hookTipY - 58]],
+          { stroke: danger, strokeWidth: 3.4, roughness: 0.9, seed: seed + 77 }
         );
-        drawOnDrawable(ctx, rc, hookCurve, 1, { stroke: danger, strokeWidth: 5.5 });
-        const barb = rc.generator.line(hookTopX - 38, hookTipY - 16, hookTopX - 24, hookTipY - 4, { stroke: danger, strokeWidth: 4.5, roughness: 1.0, seed: boilSeed(seed + 97, t, 8) });
-        drawOnDrawable(ctx, rc, barb, 1, { stroke: danger, strokeWidth: 4.5 });
+        drawOnDrawable(ctx, rc, lineD, 1, { stroke: danger, strokeWidth: 3.4, alpha: 0.92 });
+        const eyeD = rc.generator.circle(hookTopX, hookTipY - 58, 16, { stroke: danger, strokeWidth: 3.8, roughness: 1.0, seed: boilSeed(seed + 83, t, 8) });
+        drawOnDrawable(ctx, rc, eyeD, 1, { stroke: danger, strokeWidth: 3.8 });
+        const hookCurve = rc.generator.curve(
+          [[hookTopX, hookTipY - 48], [hookTopX, hookTipY - 6], [hookTopX - 4, hookTipY + 26], [hookTopX - 30, hookTipY + 34], [hookTopX - 48, hookTipY + 12], [hookTopX - 40, hookTipY - 14]],
+          { stroke: danger, strokeWidth: 5.8, roughness: 1.15, seed: boilSeed(seed + 91, t, 8) }
+        );
+        drawOnDrawable(ctx, rc, hookCurve, 1, { stroke: danger, strokeWidth: 5.8 });
+        const barb = rc.generator.line(hookTopX - 40, hookTipY - 14, hookTopX - 24, hookTipY - 2, { stroke: danger, strokeWidth: 4.6, roughness: 1.0, seed: boilSeed(seed + 97, t, 8) });
+        drawOnDrawable(ctx, rc, barb, 1, { stroke: danger, strokeWidth: 4.6 });
       }
     }
 
     if (hookDropP > 0.65) {
       const ripAlpha = clamp01((hookDropP - 0.65) / 0.35);
-      fx.drawMicroLife(ctx, rc, 'ripple', { x: snagX - 115, y: snagY - 115, w: 230, h: 230 }, t, seed + 131, { color: danger, count: 3, alpha: ripAlpha * 0.9 });
+      fx.drawMicroLife(ctx, rc, 'ripple', { x: snagX - 90, y: snagY - 90, w: 180, h: 180 }, t, seed + 131, { color: danger, count: 3, alpha: ripAlpha * 0.85 });
     }
 
-    const cap = props.caption !== undefined ? props.caption : (isTr ? 'Küçük bir ücret. Görünmeyen bir kanca.' : 'One tiny fee. One hidden hook.');
-    drawSceneCaption(ctx, cap, 930, th, helpers, enterBlock(t, 0.32, 0.42, 14).alpha);
+    // Right-side clean frameless editorial message block (mobile-legible 72-86px!)
+    const rightIn = enterBlock(t, 0.16, 0.40, 22);
+    const rx = 860;
+    const maxRw = 880;
+    const cap = props.caption !== undefined && props.caption !== ''
+      ? props.caption
+      : (isTr ? 'Küçük bir ücret. Görünmeyen bir kanca.' : 'One tiny fee. One hidden hook.');
+    const cleanCap = capitalizeCaptionStart(fmtText(cap, helpers), isTr);
+
+    ctx.save();
+    ctx.globalAlpha = rightIn.alpha;
+    // Thin left spine
+    ctx.fillStyle = danger;
+    ctx.beginPath();
+    ctx.roundRect(rx - 32, 330 + rightIn.y, 8, 360, 4);
+    ctx.fill();
+
+    // Single clean kicker
+    ctx.font = fontSpec('mono', 24, 600);
+    ctx.fillStyle = danger;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(isTr ? 'OLTALAMA MEKANİZMASI' : 'PHISHING MECHANISM', rx, 360 + rightIn.y);
+
+    // Big mobile-legible display headline
+    const capWords = cleanCap.split(/\s+/).filter(Boolean);
+    const capFs = cleanCap.length > 52 ? 68 : 80;
+    ctx.font = fontSpec('display', capFs, 700);
+    const capLines = [];
+    let curLine = capWords[0] || '';
+    for (let i = 1; i < capWords.length; i++) {
+      const test = `${curLine} ${capWords[i]}`;
+      if (ctx.measureText(test).width <= maxRw) curLine = test;
+      else { capLines.push(curLine); curLine = capWords[i]; }
+    }
+    if (curLine) capLines.push(curLine);
+    ctx.fillStyle = ink;
+    capLines.slice(0, 3).forEach((ln, li) => {
+      ctx.fillText(ln, rx, 455 + li * Math.round(capFs * 1.24) + rightIn.y);
+    });
+
+    // Clean single sub-callout
+    ctx.font = fontSpec('body', 34, 500);
+    ctx.fillStyle = subInk;
+    ctx.fillText(
+      isTr ? 'Tek bir tıklama sahte ödeme ekranına götürür.' : 'One tap pulls you straight into a cloned checkout.',
+      rx,
+      485 + Math.min(3, capLines.length) * Math.round(capFs * 1.24) + rightIn.y
+    );
+    ctx.restore();
   },
 });
 

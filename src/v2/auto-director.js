@@ -557,6 +557,7 @@ const DIRECTOR_TR_BADGE_MAP = {
   'EDITORIAL NOTE': 'PERDE ARKASI',
   'DATA COMPARISON': 'VERİ KIYASI',
   'DATA BREAKDOWN': 'VERİ ANALİZİ',
+  'DATA FLOW': 'VERİ AKIŞI',
   TIMELINE: 'ZAMAN ÇİZELGESİ',
   WORKFLOW: 'SİSTEM AKIŞI',
   TREND: 'EĞİLİM',
@@ -1566,12 +1567,12 @@ export function sanitizeHighlightWord(highlightWord, sentence = '', lang = 'en')
     }
   }
 
-  // Tier 2: Number / metric + meaningful noun phrase (e.g. "5.500 kez", "15 TL", "900 milyon", "yedi yılda")
-  const digitMetricMatch = rawSentence.match(
-    /(?:[$€£₺]\s*)?\d[\d.,]*\s*(?:%|TL|₺|USD|EUR|milyon|milyar|bin|kez|defa|kere|gün|günde|yıl|yılda|ay|ayda|hafta|saat|dakika|saniye|kişi|fincan|ev|adım|katı?)?/iu
+  // Tier 2: Compound & metric phrases (e.g. "7/24", "%100", "3D Secure", "38.500 TL", "5.500 kez", "15 TL", "900 milyon")
+  const compoundMetricMatch = rawSentence.match(
+    /(?:3D\s*Secure|%\s*\d[\d.,]*|(?:[$€£₺]\s*)?\d[\d.,/]*(?:\s*(?:%|TL|₺|USD|EUR|milyon|milyar|bin|kez|defa|kere|gün|günde|yıl|yılda|ay|ayda|hafta|saat|dakika|saniye|kişi|fincan|ev|adım|katı?))?)/iu
   );
-  if (digitMetricMatch) {
-    const mTxt = stripOuterPunct(normalizeEditorialText(digitMetricMatch[0]));
+  if (compoundMetricMatch) {
+    const mTxt = stripOuterPunct(normalizeEditorialText(compoundMetricMatch[0]));
     const exactM = findExactSentenceSlice(rawSentence, mTxt);
     if (exactM && !isTrBareConjugatedVerb(exactM)) return exactM;
   }
@@ -2129,21 +2130,27 @@ const CUSTOM_SCENE_RULES = [
   },
 ];
 
+const DOC_FORBIDDEN_MICRO_SKETCHES = new Set(['cups_steam', 'umbrella_rain', 'house_warm', 'roots_sprout', 'bridge_thread']);
+
 export function pickMicroSketchForSentence(text, { tone = 'documentary', fallbackIndex = 0 } = {}) {
   const s = normalizeEditorialText(text);
+  const isStory = tone === 'story';
+  // V3.9 Strict Genre Lock for micro_sketch: documentary/investigative NEVER picks coffee cups, umbrella, house or story sketches!
   for (const rule of CUSTOM_SCENE_RULES) {
+    if (!isStory && (rule.category === 'story' || DOC_FORBIDDEN_MICRO_SKETCHES.has(rule.sketch))) continue;
     if (rule.concreteRx?.test(s) && ALLOWED_MICRO_SKETCHES.has(rule.sketch)) {
       return rule.sketch;
     }
   }
   for (const rule of CUSTOM_SCENE_RULES) {
+    if (!isStory && (rule.category === 'story' || DOC_FORBIDDEN_MICRO_SKETCHES.has(rule.sketch))) continue;
     if (rule.rx.test(s) && ALLOWED_MICRO_SKETCHES.has(rule.sketch)) {
       return rule.sketch;
     }
   }
   const storyPool = ['cups_steam', 'house_warm', 'roots_sprout', 'umbrella_rain', 'bridge_thread', 'hourglass', 'journey', 'ripple', 'orbit', 'time'];
-  const docPool = ['magnifier', 'coins_flow', 'hourglass', 'journey', 'ripple', 'orbit', 'time', 'bridge_thread'];
-  const pool = tone === 'story' ? storyPool : docPool;
+  const docPool = ['magnifier', 'hourglass', 'journey', 'ripple', 'orbit'];
+  const pool = isStory ? storyPool : docPool;
   return pool[Math.abs(fallbackIndex) % pool.length];
 }
 
@@ -2178,8 +2185,12 @@ export function balanceOrStripQuotes(text = '') {
   return s.replace(/\s+/g, ' ').trim();
 }
 
+const CRITICAL_ENDING_PREDICATE_RX =
+  /(?:ihtiyacın\s+yok|gerek\s+yok|gerekmez|yapmaz|değil|döndürüyor|gönder|yutmuyor|oluyor|etmez|olmaz|yok|çalışmaz|korumaz|kanıtlamaz|vermez|kalmaz|bilmiyor|almıyor|durmuyor|bitmiyor)[.!?…]*$/iu;
+
 /**
- * V3.7/V3.8 Bug 2 & 5 Fix: Cleans mid-sentence split fragments and stray quotes into complete 4-9 word editorial phrases.
+ * V3.9 Bug 5 Fix: Cleans mid-sentence split fragments and stray quotes into complete 4-9 word editorial phrases
+ * while STRICTLY preserving trailing verbs & negations ("teknik bilgiye ihtiyacın yok" NEVER loses "ihtiyacın yok"!).
  */
 export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, maxChars = 76 } = {}) {
   let s = balanceOrStripQuotes(normalizeEditorialText(text))
@@ -2197,23 +2208,44 @@ export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, max
     leadGuard++;
   }
 
-  // Prefer a complete internal clause if the sentence has natural punctuation boundaries
+  const hasCriticalEnd = CRITICAL_ENDING_PREDICATE_RX.test(s);
   const words = s.split(/\s+/).filter(Boolean);
-  if (words.length > maxWords) {
+
+  if (hasCriticalEnd && (words.length > maxWords || s.length > maxChars)) {
+    // Trim from the FRONT (leading context/filler words) so the ending verb/negation is 100% preserved!
     const clauses = s
       .split(/[,;:—–]/)
       .map((c) => normalizeEditorialText(c).replace(FRAGMENT_LEADING_CONNECTORS_RX, '').trim())
       .filter((c) => c.split(/\s+/).length >= 3);
-    const completeClause =
-      clauses.find((c) => {
-        const cw = c.split(/\s+/);
-        const last = cw[cw.length - 1]?.replace(/[.,!?;:…)"'”’]+$/g, '').toLocaleLowerCase('tr-TR') || '';
-        return cw.length >= 4 && cw.length <= maxWords && !FRAGMENT_TRAILING_INCOMPLETE.has(last);
-      }) || clauses[0];
-    if (completeClause) s = completeClause;
-  }
+    const tailClause = clauses.length > 0 && CRITICAL_ENDING_PREDICATE_RX.test(clauses[clauses.length - 1])
+      ? clauses[clauses.length - 1]
+      : s;
+    const kept = tailClause.split(/\s+/).filter(Boolean);
+    while (kept.length > maxWords || (kept.join(' ').length > maxChars && kept.length > 3)) {
+      kept.shift();
+    }
+    while (kept.length > 3 && FRAGMENT_LEADING_CONNECTORS_RX.test(`${kept[0]} x`)) {
+      kept.shift();
+    }
+    s = kept.join(' ');
+  } else {
+    // Prefer a complete internal clause if the sentence has natural punctuation boundaries
+    if (words.length > maxWords) {
+      const clauses = s
+        .split(/[,;:—–]/)
+        .map((c) => normalizeEditorialText(c).replace(FRAGMENT_LEADING_CONNECTORS_RX, '').trim())
+        .filter((c) => c.split(/\s+/).length >= 3);
+      const completeClause =
+        clauses.find((c) => {
+          const cw = c.split(/\s+/);
+          const last = cw[cw.length - 1]?.replace(/[.,!?;:…)"'”’]+$/g, '').toLocaleLowerCase('tr-TR') || '';
+          return cw.length >= 4 && cw.length <= maxWords && !FRAGMENT_TRAILING_INCOMPLETE.has(last);
+        }) || clauses[0];
+      if (completeClause) s = completeClause;
+    }
 
-  s = truncateAtWordBoundary(s, maxChars, { maxWords });
+    s = truncateAtWordBoundary(s, maxChars, { maxWords });
+  }
 
   // Strip dangling trailing modifiers / incomplete tails ("...rastgele üretilen", "...içinde 50 bin")
   const outWords = s.split(/\s+/).filter(Boolean);
@@ -3115,7 +3147,7 @@ function buildSystemMapForSentence(text) {
   ];
   return {
     kicker: 'SYSTEM ARCHITECTURE',
-    title: truncateAtWordBoundary(toTitlePhrase(clean, 4) || 'DATA FLOW', 38, { maxWords: 4 }),
+    title: truncateAtWordBoundary(toTitlePhrase(clean, 4) || (/[çğıöşüÇĞİÖŞÜ]/.test(clean) ? 'VERİ AKIŞI' : 'DATA FLOW'), 38, { maxWords: 4 }),
     nodes,
     flows: [
       { from: 'client', to: 'service', label: 'request', at: pickCueWordFromText(clean) },
@@ -4434,6 +4466,7 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
     }
   } else if (template === 'causal_chain') {
     const rawEvents = Array.isArray(props.events) ? props.events.slice(0, 5) : [];
+    const GENERIC_CHAIN_LABELS = new Set(['tetikleyici', 'mekanizma', 'sonuç', 'trigger', 'mechanism', 'impact', 'step', 'effect', 'cause']);
     const cleanEvents = rawEvents
       .map((ev, idx, arr) => ({
         label: truncateAtWordBoundary(ev?.label || '', 30, { maxWords: 4 }),
@@ -4447,13 +4480,14 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
         icon: sanitizeIconName(ev?.icon || (idx === 0 ? 'zap' : idx === arr.length - 1 ? 'target' : 'layers'), 'layers'),
         at: String(ev?.at || '').trim().split(/\s+/)[0] || '',
       }))
-      .filter((ev) => ev.label);
-    if (cleanEvents.length < 3) {
+      .filter((ev) => ev.label && !GENERIC_CHAIN_LABELS.has(ev.label.toLocaleLowerCase('tr-TR')));
+    const uniqueLabels = new Set(cleanEvents.map((e) => e.label.toLocaleLowerCase('tr-TR')));
+    if (cleanEvents.length < 3 || uniqueLabels.size < 3) {
       template = 'kinetic_beat';
       props = buildGroundedKineticBeat(cleanExcerpt);
-      overrideReason = 'Insufficient causal_chain events -> switched to Kinetic Beat';
+      overrideReason = 'Generic/insufficient causal_chain events -> switched to Kinetic Beat';
     } else {
-      props.kicker = truncateAtWordBoundary(props.kicker || 'CAUSAL CHAIN', 24, { maxWords: 3 });
+      props.kicker = truncateAtWordBoundary(props.kicker || (lang === 'tr' ? 'ZİNCİRLEME ETKİ' : 'CAUSAL CHAIN'), 24, { maxWords: 3 });
       props.title = truncateAtWordBoundary(props.title || '', 40, { maxWords: 5 });
       props.events = cleanEvents;
     }
@@ -5479,37 +5513,18 @@ function enforceDirectorGuardrails(
           }
         }
 
-        // Story / pool-exhausted safe diagram fallback (NEVER repeat layer_peel > 1!)
-        const fallbackVisuals = safeTone === 'story'
-          ? ['timeline_strip', 'before_after_wipe']
-          : ['causal_chain', 'checklist_card', 'evidence_board', 'versus_split'];
-        const chosenVis = fallbackVisuals.find((t) => isCooldownSafe(sanitized, i, t)) || fallbackVisuals[0];
-        const core = cleanMidSentenceFragment(sc.scriptExcerpt, { lang, maxWords: 7, maxChars: 50 });
-        if (chosenVis === 'causal_chain') {
-          sc.template = 'causal_chain';
-          sc.props = {
-            kicker: isTr ? 'ZİNCİRLEME ETKİ' : 'CAUSAL CHAIN',
-            events: [
-              { label: isTr ? 'Tetikleyici' : 'Trigger', kind: 'cause', icon: 'zap' },
-              { label: core || (isTr ? 'Mekanizma' : 'Mechanism'), kind: 'step', icon: 'layers' },
-              { label: isTr ? 'Sonuç' : 'Impact', kind: 'effect', icon: 'alert' },
-            ],
-          };
-          sc.aiReason = isTr ? 'Görsel ritim → Nedensel Zincir' : 'Visual rhythm → Causal Chain';
-          plainRun = 0;
+        // Story / pool-exhausted safe fallback: NEVER fabricate generic causal_chain ("Tetikleyici / Sonuç") or repeat layer_peel!
+        const core = cleanMidSentenceFragment(sc.scriptExcerpt, { lang, maxWords: 9, maxChars: 68 });
+        if (safeTone === 'story') {
+          sc.template = 'quote_card';
+          sc.props = buildGroundedQuoteCard(sc.scriptExcerpt || '');
+          sc.aiReason = isTr ? 'Görsel ritim → Alıntı Kartı' : 'Visual rhythm → Quote Card';
         } else {
-          sc.template = 'checklist_card';
-          sc.props = {
-            kicker: isTr ? 'KRİTİK NOKTALAR' : 'KEY CHECKS',
-            title: core || (isTr ? 'Temel Bulgular' : 'Core Checks'),
-            items: [
-              { text: core || (isTr ? 'İlk kontrol' : 'First check'), status: 'check' },
-              { text: isTr ? 'Doğrulama adımı' : 'Verification step', status: 'check' },
-            ],
-          };
-          sc.aiReason = isTr ? 'Görsel ritim → Kontrol Listesi' : 'Visual rhythm → Checklist';
-          plainRun = 0;
+          sc.template = 'custom_scene';
+          sc.props = buildCustomScenePropsForText('verdict_stamp_card', sc.scriptExcerpt || '', { lang });
+          sc.aiReason = isTr ? 'Görsel ritim → Bulgu Kartı' : 'Visual rhythm → Verdict Card';
         }
+        plainRun = 0;
       }
     }
 

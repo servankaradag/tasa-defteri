@@ -122,7 +122,7 @@ function hashSegment(seg, width, height, fps) {
     .createHash('sha256')
     .update(
       JSON.stringify({
-        engineRev: 'v3.8.1-broadcast-polish',
+        engineRev: 'v3.9.0-editorial-scale-polish',
         template: seg.template,
         props: seg.props,
         transparent: isTransparentSegment(seg),
@@ -998,7 +998,7 @@ async function muxVoiceAndSfx({ videoPath, voicePath, outputPath, cues = [], dur
     }
   }
 
-  const args = ['-y', '-i', videoPath, '-i', voicePath];
+  const args = ['-y', '-i', videoPath, '-t', durStr, '-i', voicePath];
   const filterChains = [
     `[1:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=11,apad=whole_dur=${durStr}[voice_norm]`,
   ];
@@ -1076,6 +1076,7 @@ export async function renderBaseTrackVideo({
   enableSfx = undefined,
   includeSfx = undefined,
   showProgressStrip = false,
+  maxDurationSec = null,
   outputName = '',
   outputDir = BASE_TRACKS_OUT_DIR,
   onProgress = () => {},
@@ -1095,47 +1096,66 @@ export async function renderBaseTrackVideo({
   const width = 1920;
   const height = 1080;
   const safeFps = Number(fps) === 60 ? 60 : 30;
-  const totalDurationSec = Math.max(1.5, Number(project.durationSec) || 5);
+  const fullDurationSec = Math.max(1.5, Number(project.durationSec) || 5);
+  const parsedMaxDur = Number(maxDurationSec);
+  const isTestCap = Number.isFinite(parsedMaxDur) && parsedMaxDur >= 1.5 && parsedMaxDur < fullDurationSec - 0.05;
+  const totalDurationSec = isTestCap ? Number(parsedMaxDur.toFixed(3)) : fullDurationSec;
   const totalFrames = Math.max(1, Math.round(totalDurationSec * safeFps));
   const exactTotalDurSec = totalFrames / safeFps;
 
-  const rawScenes = Array.isArray(project.scenes) && project.scenes.length > 0
+  const sourceScenes = Array.isArray(project.scenes) && project.scenes.length > 0
     ? project.scenes
     : [
         {
           id: 'scene_01',
           startSec: 0,
-          endSec: totalDurationSec,
-          durationSec: totalDurationSec,
+          endSec: fullDurationSec,
+          durationSec: fullDurationSec,
           template: 'broll_placeholder',
           props: {},
         },
       ];
 
+  let rawScenes = sourceScenes;
+  if (isTestCap) {
+    const kept = sourceScenes.filter((s, idx) => idx === 0 || (Number(s.startSec) || 0) < totalDurationSec - 0.15);
+    rawScenes = kept.length > 0 ? kept : [sourceScenes[0]];
+  }
+
   // Guarantee contiguous frame-exact boundaries with zero black gaps
   const scenes = rawScenes.map((s, idx) => {
-    const startSec = Number(s.startSec) || 0;
+    const startSec = Math.max(0, Math.min(totalDurationSec - 0.2, Number(s.startSec) || 0));
     const isLast = idx === rawScenes.length - 1;
+    const rawEnd = Number(s.endSec ?? startSec + (Number(s.durationSec) || 1));
     const endSec = isLast
       ? totalDurationSec
-      : Math.max(startSec + 0.2, Number(s.endSec ?? startSec + (Number(s.durationSec) || 1)));
+      : Math.max(startSec + 0.2, Math.min(totalDurationSec - 0.1, rawEnd));
+    const durationSec = Math.max(0.2, endSec - startSec);
+    const trimmedWords =
+      isTestCap && Array.isArray(s.words)
+        ? s.words.filter((w) => Number(w?.t ?? 0) <= durationSec + 0.05)
+        : s.words;
     return {
       ...s,
+      ...(trimmedWords !== undefined ? { words: trimmedWords } : {}),
       startSec,
       endSec,
-      durationSec: Math.max(0.2, endSec - startSec),
+      durationSec,
       template: s.template || 'broll_placeholder',
       props: s.props && typeof s.props === 'object' ? s.props : {},
     };
   });
 
-  const safeSlug = String(outputName || project.id || `basetrack_${Date.now().toString().slice(-6)}`)
+  const baseSlug = String(outputName || project.id || `basetrack_${Date.now().toString().slice(-6)}`)
     .trim()
     .toLowerCase()
     .replace(/\.mp4$/i, '')
     .replace(/[^a-z0-9_-]+/g, '_')
     .replace(/^_+|_+$/g, '')
-    .slice(0, 64);
+    .slice(0, isTestCap ? 52 : 64);
+  const testSuffix = `_test${Math.round(totalDurationSec)}s`;
+  const safeSlug =
+    isTestCap && !/_test\d+s$/i.test(baseSlug) ? `${baseSlug}${testSuffix}` : baseSlug;
 
   await fs.mkdir(outputDir, { recursive: true });
   const fileName = `${safeSlug}.mp4`;
@@ -1484,6 +1504,9 @@ export async function renderBaseTrackVideo({
       projectId: project.id,
       title: project.title || safeSlug,
       durationSec: Number(exactTotalDurSec.toFixed(3)),
+      fullDurationSec: Number(fullDurationSec.toFixed(3)),
+      isTestRender: isTestCap,
+      maxDurationSec: isTestCap ? Number(totalDurationSec.toFixed(3)) : null,
       fps: safeFps,
       totalFrames,
       sceneCount: frameScenes.length,

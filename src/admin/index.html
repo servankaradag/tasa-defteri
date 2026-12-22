@@ -3608,11 +3608,23 @@
                 </div>
               </div>
 
-              <div class="actions-bar" style="margin-top: 2px;">
+              <div class="actions-bar" style="margin-top: 2px; gap: 10px; flex-wrap: wrap;">
                 <span id="btSaveHint" class="card-sub">Değişiklikler üretimde otomatik kaydedilir · Hard cut (sıfır siyah boşluk)</span>
-                <button id="btRenderBtn" class="btn btn-primary" type="button" disabled style="padding: 13px 22px; font-size: 14.5px;">
-                  🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)
-                </button>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <button
+                    id="btTestRender60Btn"
+                    class="btn"
+                    type="button"
+                    disabled
+                    title="İlk 60 saniyeyi ayrı bir _test60s.mp4 dosyası olarak hızlıca üretir"
+                    style="padding: 12px 16px; font-size: 13.5px; border-color: rgba(229, 169, 60, 0.5); color: var(--amber);"
+                  >
+                    ⚡ İlk 60 sn Test Üret
+                  </button>
+                  <button id="btRenderBtn" class="btn btn-primary" type="button" disabled style="padding: 13px 22px; font-size: 14.5px;">
+                    🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)
+                  </button>
+                </div>
               </div>
 
               <div id="btProgressCard" class="v2-progress-card">
@@ -4216,6 +4228,7 @@
       ['(Graphic beats)', '(Grafik vuruşları)'],
       ['Changes auto-save before render · Hard cut (zero black gaps)', 'Değişiklikler üretimde otomatik kaydedilir · Hard cut (sıfır siyah boşluk)'],
       ['🎙️ Generate Voice-Synced Base Track (.mp4)', '🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)'],
+      ['⚡ Test Render (First 60s)', '⚡ İlk 60 sn Test Üret'],
       ['Generating Base Track...', 'Ana video üretiliyor...'],
       ['Base Track Preview', 'Ana Video Önizleme (Base Track)'],
       ['Your single-stream CapCut base layer plays here', 'Tek parça CapCut ana katmanı burada oynatılır'],
@@ -7831,6 +7844,7 @@ Fund Next Build | dollar | fund</textarea>
       includeSfxCheck: document.getElementById('btIncludeSfxCheck'),
       showProgressStripCheck: document.getElementById('btShowProgressStripCheck'),
       saveHint: document.getElementById('btSaveHint'),
+      testRender60Btn: document.getElementById('btTestRender60Btn'),
       renderBtn: document.getElementById('btRenderBtn'),
       progressCard: document.getElementById('btProgressCard'),
       progressLabel: document.getElementById('btProgressLabel'),
@@ -9460,6 +9474,7 @@ Fund Next Build | dollar | fund</textarea>
         }
         btEls.sceneList.innerHTML = `<div class="card-sub" style="padding:8px 2px;">${L('Upload an audio file above to automatically map sentences into synced scene cards here.', 'Yukarıdan bir ses dosyası yüklediğinde gerçek konuşma metnin cümlelere bölünüp sahne kartları olarak burada listelenecek.')}</div>`;
         btEls.renderBtn.disabled = true;
+        if (btEls.testRender60Btn) btEls.testRender60Btn.disabled = true;
         return;
       }
 
@@ -9497,6 +9512,10 @@ Fund Next Build | dollar | fund</textarea>
       }
       btEls.autoDirectBtn.disabled = scenes.length === 0;
       btEls.renderBtn.disabled = btIsRendering || !proj.voiceExists;
+      if (btEls.testRender60Btn) {
+        btEls.testRender60Btn.disabled = btIsRendering || !proj.voiceExists;
+        btEls.testRender60Btn.textContent = L('⚡ Test Render (First 60s)', '⚡ İlk 60 sn Test Üret');
+      }
       if (btEls.exportMdLink && btEls.exportSrtLink) {
         const showGuides = scenes.length > 0;
         btEls.exportMdLink.style.display = showGuides ? 'inline-flex' : 'none';
@@ -9935,9 +9954,15 @@ Fund Next Build | dollar | fund</textarea>
       }
     }
 
-    async function triggerBtRender() {
+    async function triggerBtRender(opts = {}) {
       const proj = getActiveBtProject();
       if (!proj || btIsRendering) return;
+
+      const maxDurationSec =
+        opts && typeof opts === 'object' && Number.isFinite(Number(opts.maxDurationSec)) && Number(opts.maxDurationSec) >= 1.5
+          ? Number(opts.maxDurationSec)
+          : null;
+      const isQuickTest = Boolean(maxDurationSec);
 
       const graphicCount = (proj.scenes || []).filter(
         (s) => s.template && s.template !== 'broll_placeholder'
@@ -9954,9 +9979,14 @@ Fund Next Build | dollar | fund</textarea>
 
       btIsRendering = true;
       btEls.renderBtn.disabled = true;
-      btEls.renderBtn.textContent = L('Generating Base Track...', 'Ana Video Üretiliyor...');
+      if (btEls.testRender60Btn) btEls.testRender60Btn.disabled = true;
+      btEls.renderBtn.textContent = isQuickTest
+        ? L(`Generating ${Math.round(maxDurationSec)}s Test...`, `İlk ${Math.round(maxDurationSec)} sn Test Üretiliyor...`)
+        : L('Generating Base Track...', 'Ana Video Üretiliyor...');
       btEls.progressCard.classList.add('show');
-      btEls.progressLabel.textContent = L('Base Track queued for rendering...', 'Ana video üretim sırasına alındı...');
+      btEls.progressLabel.textContent = isQuickTest
+        ? L(`First ${Math.round(maxDurationSec)}s quick test queued...`, `İlk ${Math.round(maxDurationSec)} sn hızlı test sıraya alındı...`)
+        : L('Base Track queued for rendering...', 'Ana video üretim sırasına alındı...');
       btEls.progressPct.textContent = '%4';
       btEls.progressFill.style.width = '4%';
 
@@ -9970,6 +10000,7 @@ Fund Next Build | dollar | fund</textarea>
             enableSfx: Boolean(btEls.enableSfxCheck?.checked ?? btEls.includeSfxCheck?.checked),
             includeSfx: Boolean(btEls.enableSfxCheck?.checked ?? btEls.includeSfxCheck?.checked),
             showProgressStrip: Boolean(btEls.showProgressStripCheck?.checked),
+            maxDurationSec,
             outputName: btEls.outputNameInput.value.trim(),
           }),
         });
@@ -9979,7 +10010,11 @@ Fund Next Build | dollar | fund</textarea>
       } catch (err) {
         btIsRendering = false;
         btEls.renderBtn.disabled = false;
-        btEls.renderBtn.textContent = '🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)';
+        if (btEls.testRender60Btn) btEls.testRender60Btn.disabled = false;
+        btEls.renderBtn.textContent = L(
+          '🎙️ Generate Voice-Synced Base Track (.mp4)',
+          '🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)'
+        );
         btEls.progressCard.classList.remove('show');
         appendConsoleLine(`[Ana Video Hatası] ${err.message}`, 'error');
         window.alert(`Ana video üretilemedi: ${err.message}`);
@@ -9991,12 +10026,18 @@ Fund Next Build | dollar | fund</textarea>
       if (activeBtJob) {
         btIsRendering = true;
         btEls.renderBtn.disabled = true;
+        if (btEls.testRender60Btn) btEls.testRender60Btn.disabled = true;
         btEls.renderBtn.textContent = L('Generating Base Track...', 'Ana Video Üretiliyor...');
         btEls.progressCard.classList.add('show');
       } else {
         btIsRendering = false;
         const proj = getActiveBtProject();
-        btEls.renderBtn.disabled = !proj || !proj.voiceExists;
+        const dis = !proj || !proj.voiceExists;
+        btEls.renderBtn.disabled = dis;
+        if (btEls.testRender60Btn) {
+          btEls.testRender60Btn.disabled = dis;
+          btEls.testRender60Btn.textContent = L('⚡ Test Render (First 60s)', '⚡ İlk 60 sn Test Üret');
+        }
         btEls.renderBtn.textContent = L(
           '🎙️ Generate Voice-Synced Base Track (.mp4)',
           '🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)'
@@ -10009,7 +10050,11 @@ Fund Next Build | dollar | fund</textarea>
       if (isError && (text.includes('Ana Video') || text.includes('render-basetrack'))) {
         btIsRendering = false;
         btEls.renderBtn.disabled = false;
-        btEls.renderBtn.textContent = '🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)';
+        if (btEls.testRender60Btn) btEls.testRender60Btn.disabled = false;
+        btEls.renderBtn.textContent = L(
+          '🎙️ Generate Voice-Synced Base Track (.mp4)',
+          '🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)'
+        );
         btEls.progressLabel.textContent = 'Ana video üretiminde hata oluştu (Loglara bakın)';
         btEls.progressPct.textContent = 'Hata';
         return;
@@ -10033,7 +10078,9 @@ Fund Next Build | dollar | fund</textarea>
     function finishBtRenderProgress(btMeta) {
       btIsRendering = false;
       const proj = getActiveBtProject();
-      btEls.renderBtn.disabled = !proj || !proj.voiceExists;
+      const dis = !proj || !proj.voiceExists;
+      btEls.renderBtn.disabled = dis;
+      if (btEls.testRender60Btn) btEls.testRender60Btn.disabled = dis;
       btEls.renderBtn.textContent = L('🎙️ Generate Voice-Synced Base Track (.mp4)', '🎙️ Sese Senkronlu Ana Videoyu Üret (.mp4)');
       const perfInfo = btMeta?.avgFps
         ? ` · ${btMeta.elapsedSec}s · ${btMeta.avgFps} FPS (${btMeta.workers || 1}W)`
@@ -11096,7 +11143,8 @@ Fund Next Build | dollar | fund</textarea>
       }
     }
 
-    btEls.renderBtn.addEventListener('click', triggerBtRender);
+    btEls.renderBtn.addEventListener('click', () => triggerBtRender());
+    btEls.testRender60Btn?.addEventListener('click', () => triggerBtRender({ maxDurationSec: 60 }));
     btEls.refreshBtn.addEventListener('click', () => {
       refreshBaseTracks(btActiveProjectId, btSelectedOutputFile, true).catch((e) =>
         appendConsoleLine(`[Yenileme Hatası] ${e.message}`, 'error')

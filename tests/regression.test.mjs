@@ -21,6 +21,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import {
   listCustomScenes,
@@ -34,12 +36,17 @@ import {
   cleanMidSentenceFragment,
   balanceOrStripQuotes,
   toTitlePhrase,
+  sanitizeHighlightWord,
+  pickMicroSketchForSentence,
   planBaseTrackWithDirector,
 } from '../src/v2/auto-director.js';
 import {
   renderSinglePreviewFrame,
+  renderBaseTrackVideo,
   closePreviewRunner,
 } from '../src/v2/graphics-renderer.js';
+
+const execFileAsync = promisify(execFile);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -532,8 +539,248 @@ async function runAll() {
     await fs.writeFile(path.join(SMOKE_DIR, 'v381_quote_no_yazar.png'), qcPng.buffer);
   });
 
+  // ---------------------------------------------------------------------------
+  // 9. V3.9 Editorial Scale, Progressive Focus, 5 Visual/Logic Fixes & 60s Quick Test Render
+  // ---------------------------------------------------------------------------
+  await test('9. V3.9 editorial scale, 7/24 compound highlight, micro_sketch genre lock, negation preservation, progressive focus & maxDurationSec test render', async () => {
+    const V39_SMOKE = path.join(ROOT, 'cache', 'v39_smoke');
+    await fs.mkdir(V39_SMOKE, { recursive: true });
+
+    // A) Compound token "7/24" highlight (never cut to "7")
+    const hl724 = sanitizeHighlightWord('', 'Hazır dolandırıcılık panelleri 7/24 teknik destek sunuyor.', 'tr');
+    assert.equal(hl724, '7/24', `Expected full compound token "7/24", got "${hl724}"`);
+    const hl38500 = sanitizeHighlightWord('', 'Hesabından 38.500 TL çekilmeden önce dur.', 'tr');
+    assert.ok(hl38500.includes('38.500'), `Expected "38.500" in highlight, got "${hl38500}"`);
+
+    // B) micro_sketch Genre Lock: documentary/investigative MUST NEVER return story sketches
+    const STORY_SKETCHES = new Set(['cups_steam', 'umbrella_rain', 'house_warm', 'roots_sprout', 'bridge_thread']);
+    for (let i = 0; i < 12; i++) {
+      const skDoc = pickMicroSketchForSentence('Masada kahve fincanı ve yağmur altında siber dolandırıcılık', {
+        tone: 'investigative',
+        fallbackIndex: i,
+      });
+      assert.equal(STORY_SKETCHES.has(skDoc), false, `Investigative mode leaked story micro_sketch "${skDoc}"!`);
+    }
+
+    // C) Negation & trailing verb preservation in cleanMidSentenceFragment
+    const preservedNeg = cleanMidSentenceFragment(
+      'Bu dolandırıcılık sistemini kurmak için hiçbir teknik bilgiye ihtiyacın yok.',
+      { lang: 'tr', maxWords: 6, maxChars: 48 }
+    );
+    assert.ok(
+      /ihtiyacın yok/i.test(preservedNeg),
+      `Expected negation "ihtiyacın yok" preserved, got "${preservedNeg}"`
+    );
+
+    // D) DATA FLOW -> VERİ AKIŞI & causal_chain generic placeholder ban
+    const v39Plan = await planBaseTrackWithDirector({
+      scenes: [
+        { id: 'v0', startSec: 0, endSec: 5, durationSec: 5, scriptExcerpt: 'Bu dolandırıcılık panelini kurmak için teknik bilgiye ihtiyacın yok.' },
+        { id: 'v1', startSec: 5, endSec: 10, durationSec: 5, scriptExcerpt: 'Panel geliştiricileri 7/24 teknik destek ve bulut altyapısı sunuyor.' },
+        { id: 'v2', startSec: 10, endSec: 15, durationSec: 5, scriptExcerpt: 'Sonuç olarak tek bir sahte SMS milyonlarca insanı aynı gün vuruyor.' },
+      ],
+      fullScript:
+        'Bu dolandırıcılık panelini kurmak için teknik bilgiye ihtiyacın yok. Panel geliştiricileri 7/24 teknik destek ve bulut altyapısı sunuyor. Sonuç olarak tek bir sahte SMS milyonlarca insanı aynı gün vuruyor.',
+      lang: 'tr',
+      density: 'full',
+      tone: 'investigative',
+      illustrativeMix: 'balanced',
+      themePolicy: 'act_blocks',
+      useGemini: false,
+    });
+    for (const sc of v39Plan.scenes) {
+      const rawJson = JSON.stringify(sc.props || {});
+      assert.equal(/DATA FLOW/i.test(rawJson), false, `DATA FLOW leaked in TR scene ${sc.id}`);
+      assert.equal(/"label"\s*:\s*"(?:Tetikleyici|Sonuç)"/i.test(rawJson), false, `Generic causal_chain label leaked in ${sc.id}`);
+      if (sc.props?.microSketchKind) {
+        assert.equal(STORY_SKETCHES.has(sc.props.microSketchKind), false, `Story microSketch leaked in ${sc.id}`);
+      }
+    }
+
+    // E) Visual smoke renders: sms_phishing_hook, frameless headline (7/24), frameless quote, numbered_step_card, progressive_focus (t=0.22 vs t=0.85)
+    const smsPng = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: {
+        sceneId: 'sms_phishing_hook',
+        kicker: 'OLTALAMA TUZAĞI',
+        title: '15 TL Kargo Bildirimi',
+        caption: 'Tek bir sahte bağlantı tüm kart bilgilerini kopyalıyor.',
+        smsSender: 'KARGO BİLDİRİMİ',
+        smsBody: 'Kargonuz adres yetersizliği nedeniyle şubede bekliyor. 15 TL işlem ücretini ödeyin.',
+        smsLink: 'https://kargo-teslimat-onay.xyz/tr',
+        theme: 'dark_slate',
+        lang: 'tr',
+      },
+      durationSec: 5,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    assert.ok(smsPng.buffer.length > 10000);
+    await fs.writeFile(path.join(V39_SMOKE, 'sms_phishing_hook.png'), smsPng.buffer);
+
+    const hlPng = await renderSinglePreviewFrame({
+      template: 'headline_card',
+      props: {
+        kicker: 'SİSTEM ANALİZİ',
+        headline: 'Hazır dolandırıcılık panelleri 7/24 teknik destek sunuyor.',
+        highlightText: '7/24',
+        footerVisual: 'micro_sketch',
+        microSketchKind: 'cups_steam', // MUST be genre-locked away from cups_steam in investigative tone!
+        theme: 'newsprint',
+        tone: 'investigative',
+        lang: 'tr',
+      },
+      durationSec: 5,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    assert.ok(hlPng.buffer.length > 10000);
+    await fs.writeFile(path.join(V39_SMOKE, 'highlight_7_24.png'), hlPng.buffer);
+
+    const quotePng = await renderSinglePreviewFrame({
+      template: 'quote_card',
+      props: {
+        kicker: 'PSİKOLOJİ',
+        quote: 'Büyük tutarlarda herkes şüphelenir. Ama 15 TL gibi küçük rakamlar zihnin savunma kalkanını kapatır.',
+        highlightWord: '15 TL',
+        theme: 'dark_slate',
+        tone: 'investigative',
+        lang: 'tr',
+      },
+      durationSec: 6,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    assert.ok(quotePng.buffer.length > 10000);
+    await fs.writeFile(path.join(V39_SMOKE, 'quote_frameless.png'), quotePng.buffer);
+
+    const stepPng = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: {
+        sceneId: 'numbered_step_card',
+        stepIndex: 2,
+        totalSteps: 3,
+        badgeText: 'ADIM 2 / 3',
+        title: 'Resmi uygulamayı kendin açarak doğrula',
+        caption: 'SMS içindeki bağlantıya dokunmadan banka veya kargo uygulamasından kontrol et.',
+        prevSteps: [{ index: 1, title: 'SMS içindeki linke asla tıklama' }],
+        theme: 'newsprint',
+        lang: 'tr',
+      },
+      durationSec: 5,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    assert.ok(stepPng.buffer.length > 10000);
+    await fs.writeFile(path.join(V39_SMOKE, 'numbered_step_frameless.png'), stepPng.buffer);
+
+    const progProps = {
+      sceneId: 'redacted_dossier',
+      kicker: 'DOSYA İNCELEMESİ',
+      title: 'Sızdırılan Veri Paketi',
+      stamp: 'GİZLİ',
+      lines: [
+        { text: '1. Ad, soyad ve güncel telefon numarası eşleştiriliyor.', redacted: false },
+        { text: '2. Adrese göre sahte kargo bildirimi otomatik üretiliyor.', redacted: false },
+        { text: '3. 15 TL ödeme ekranı gerçek banka formunu taklit ediyor.', redacted: true },
+        { text: '4. 3D Secure kodu girildiği an 38.500 TL çekiliyor.', redacted: false },
+      ],
+      theme: 'newsprint',
+      lang: 'tr',
+    };
+    const progEarly = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: progProps,
+      durationSec: 6,
+      timeRatio: 0.22,
+      format: 'png',
+    });
+    const progLate = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: progProps,
+      durationSec: 6,
+      timeRatio: 0.85,
+      format: 'png',
+    });
+    assert.ok(progEarly.buffer.length > 10000 && progLate.buffer.length > 10000);
+    assert.equal(Buffer.compare(progEarly.buffer, progLate.buffer) !== 0, true, 'Progressive focus frames at t=0.22 and t=0.85 must differ!');
+    await fs.writeFile(path.join(V39_SMOKE, 'progressive_t22.png'), progEarly.buffer);
+    await fs.writeFile(path.join(V39_SMOKE, 'progressive_t85.png'), progLate.buffer);
+
+    // F) Real maxDurationSec Quick Test Render (10s audio capped to 4s -> *_test4s.mp4, clean audio, 0 SFX)
+    const testWav = path.join(V39_SMOKE, 'test_10s.wav');
+    await execFileAsync('ffmpeg', [
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=10',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+      testWav,
+    ]);
+    const btMeta = await renderBaseTrackVideo({
+      project: {
+        id: 'v39_quick_cap',
+        title: 'V3.9 Quick Cap Test',
+        voicePath: testWav,
+        durationSec: 10.0,
+        scenes: [
+          {
+            id: 's1',
+            startSec: 0,
+            endSec: 2.5,
+            durationSec: 2.5,
+            template: 'headline_card',
+            props: { kicker: 'TEST', headline: '7/24 Teknik Destek', highlightText: '7/24', theme: 'dark_slate', lang: 'tr' },
+          },
+          {
+            id: 's2',
+            startSec: 2.5,
+            endSec: 6.0,
+            durationSec: 3.5,
+            template: 'broll_placeholder',
+            props: {},
+          },
+          {
+            id: 's3',
+            startSec: 6.0,
+            endSec: 10.0,
+            durationSec: 4.0,
+            template: 'broll_placeholder',
+            props: {},
+          },
+        ],
+      },
+      fps: 30,
+      enableSfx: false,
+      maxDurationSec: 4,
+      outputName: 'v39_quick_cap',
+      outputDir: V39_SMOKE,
+    });
+    assert.equal(btMeta.fileName, 'v39_quick_cap_test4s.mp4', `Expected _test4s.mp4 suffix, got ${btMeta.fileName}`);
+    assert.equal(btMeta.isTestRender, true);
+    assert.equal(btMeta.maxDurationSec, 4);
+    assert.equal(btMeta.sfxCount, 0);
+    assert.equal(btMeta.sceneCount, 2, `Expected 2 clipped scenes (0..2.5 & 2.5..4.0), got ${btMeta.sceneCount}`);
+
+    const { stdout: probeOut } = await execFileAsync('ffprobe', [
+      '-v',
+      'error',
+      '-show_entries',
+      'format=duration',
+      '-of',
+      'default=noprint_wrappers=1:nokey=1',
+      btMeta.outputPath,
+    ]);
+    const actualDur = parseFloat(probeOut.trim());
+    assert.ok(Math.abs(actualDur - 4.0) <= 0.15, `Expected capped MP4 duration ~4.0s, got ${actualDur}s`);
+  });
+
   await closePreviewRunner();
-  console.log(`\nALL ${passed} V3.8 REGRESSION TESTS PASSED!\n`);
+  console.log(`\nALL ${passed} V3.9 REGRESSION TESTS PASSED!\n`);
 }
 
 runAll().catch(async (err) => {

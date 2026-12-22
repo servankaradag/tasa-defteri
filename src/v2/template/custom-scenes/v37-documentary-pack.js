@@ -129,7 +129,10 @@ export const V37_DOCUMENTARY_PACK = [
       const totalStr = String(totalSteps).padStart(2, '0');
       const kicker = fmt(props.kicker || (isTr ? `ADIM ${numStr} / ${totalStr}` : `STEP ${numStr} / ${totalStr}`), h);
       const title = capFirst(fmt(props.title || props.caption || (isTr ? 'Birinci Kural' : 'First Rule'), h), isTr);
-      const subtitle = capFirst(fmt(props.subtitle || props.detail || '', h), isTr);
+      const subtitle = capFirst(
+        fmt(props.subtitle || props.detail || (props.title && props.caption ? props.caption : ''), h),
+        isTr
+      );
       const prevSteps = Array.isArray(props.prevSteps) ? props.prevSteps.filter(Boolean).slice(-4) : [];
 
       const intro = h.enterBlock(t, 0.04, 0.36, 22);
@@ -137,10 +140,10 @@ export const V37_DOCUMENTARY_PACK = [
       const pop = h.popEmphasis(t, 0.10, 0.42);
       const accent = stepIdx === totalSteps ? th.danger : th.accent;
 
-      // Top thin progress track
-      const barW = 1320;
-      const barX = 960 - barW / 2;
-      const barY = 128;
+      // V3.9 Frameless Wide Editorial Step Layout (mobile-first 72-88px display, zero heavy center card box!)
+      const barW = 1600;
+      const barX = 160;
+      const barY = 136;
       ctx.save();
       ctx.globalAlpha = intro.alpha;
       ctx.fillStyle = th.barTrack;
@@ -153,59 +156,57 @@ export const V37_DOCUMENTARY_PACK = [
       ctx.roundRect(barX, barY, Math.max(24, barW * fillRatio), 8, 999);
       ctx.fill();
 
-      // Top progress badge
-      ctx.font = h.fontSpec('mono', 20, 600);
+      // Top single progress kicker
+      ctx.font = h.fontSpec('mono', 24, 600);
       ctx.fillStyle = accent;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(up(kicker, isTr), barX, barY - 26);
+      ctx.fillText(up(kicker, isTr), barX, barY - 30);
       ctx.textAlign = 'right';
       ctx.fillStyle = th.muted;
-      ctx.fillText(`${numStr} / ${totalStr}`, barX + barW, barY - 26);
+      ctx.fillText(`${numStr} / ${totalStr}`, barX + barW, barY - 30);
 
-      // Main step card
-      const cardW = 1320;
+      const cardW = 1600;
       const cardH = prevSteps.length > 0 ? 480 : 540;
-      const cardX = 960 - cardW / 2;
-      const cardY = 200 + intro.y;
-      cardSurface(ctx, cardX, cardY, cardW, cardH, 24, th);
+      const cardX = 160;
+      const cardY = 205 + intro.y;
 
-      // Left spine
+      // Clean thin left accent spine only (frameless!)
       ctx.fillStyle = accent;
       ctx.beginPath();
-      ctx.roundRect(cardX, cardY, 12, cardH, [24, 0, 0, 24]);
+      ctx.roundRect(cardX, cardY + 34, 9, cardH - 68, 5);
       ctx.fill();
 
       // Left big hand-drawn circle with step number
-      const cx = cardX + 210;
+      const cx = cardX + 205;
       const cy = cardY + cardH / 2;
       if (rc && circleP > 0.01) {
-        const ring = rc.generator.circle(cx, cy, 210, {
+        const ring = rc.generator.circle(cx, cy, 240, {
           stroke: accent,
-          strokeWidth: 4.2,
+          strokeWidth: 4.8,
           roughness: 1.5,
           seed: h.boilSeed(h.seed + stepIdx * 19, t, 8),
         });
-        h.drawOnDrawable(ctx, rc, ring, circleP, { stroke: accent, strokeWidth: 4.2 });
+        h.drawOnDrawable(ctx, rc, ring, circleP, { stroke: accent, strokeWidth: 4.8 });
       }
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(0.84 + 0.16 * pop, 0.84 + 0.16 * pop);
-      ctx.font = h.fontSpec('mono', 96, 600);
+      ctx.font = h.fontSpec('mono', 112, 600);
       ctx.fillStyle = accent;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(numStr, 0, 4);
       ctx.restore();
 
-      // Right title + subtitle
-      const tx = cardX + 380;
-      const maxTw = cardW - 440;
-      const titleFs = h.fitFontSize(title, maxTw, 60, 34, 700, 'display');
+      // Right giant mobile-first title + subtitle
+      const tx = cardX + 410;
+      const maxTw = cardW - 430;
+      const titleFs = h.fitFontSize(title, maxTw, 84, 58, 700, 'display');
       ctx.font = h.fontSpec('display', titleFs, 700);
       const tLines = wrapLines(ctx, title, maxTw, 3);
-      const lineH = Math.round(titleFs * 1.24);
-      const textBlockH = tLines.length * lineH + (subtitle ? 58 : 0);
+      const lineH = Math.round(titleFs * 1.22);
+      const textBlockH = tLines.length * lineH + (subtitle ? 68 : 0);
       let curY = cy - textBlockH / 2 + titleFs * 0.5;
       ctx.fillStyle = th.text;
       ctx.textAlign = 'left';
@@ -216,11 +217,11 @@ export const V37_DOCUMENTARY_PACK = [
       }
 
       if (subtitle) {
-        const subFs = h.fitFontSize(subtitle, maxTw, 28, 19, 500, 'body');
+        const subFs = h.fitFontSize(subtitle, maxTw, 34, 24, 500, 'body');
         ctx.font = h.fontSpec('body', subFs, 500);
         ctx.fillStyle = th.muted;
         const sLines = wrapLines(ctx, subtitle, maxTw, 2);
-        curY += 12;
+        curY += 16;
         for (const sl of sLines) {
           ctx.fillText(sl, tx, curY);
           curY += Math.round(subFs * 1.35);
@@ -231,30 +232,37 @@ export const V37_DOCUMENTARY_PACK = [
       if (prevSteps.length > 0) {
         const rowY = cardY + cardH + 46;
         const pillGap = 18;
-        const pillW = Math.min(410, (cardW - pillGap * (prevSteps.length - 1)) / prevSteps.length);
+        const pillW = Math.min(560, (cardW - pillGap * (prevSteps.length - 1)) / prevSteps.length);
         prevSteps.forEach((ps, pi) => {
           const px = cardX + pi * (pillW + pillGap);
           ctx.save();
-          ctx.globalAlpha = intro.alpha * 0.72;
+          ctx.globalAlpha = intro.alpha * 0.78;
           ctx.beginPath();
-          ctx.roundRect(px, rowY, pillW, 64, 14);
+          ctx.roundRect(px, rowY, pillW, 68, 14);
           ctx.fillStyle = th.isLight ? 'rgba(20,21,24,0.05)' : 'rgba(242,239,233,0.06)';
           ctx.fill();
           ctx.strokeStyle = th.cardBorder;
           ctx.lineWidth = 1.5;
           ctx.stroke();
 
-          ctx.font = h.fontSpec('mono', 20, 600);
+          const rawStepText =
+            typeof ps === 'string'
+              ? ps
+              : ps && typeof ps === 'object'
+                ? ps.title || ps.label || ps.text || ''
+                : String(ps || '');
+          const stepNum = ps && typeof ps === 'object' && Number.isFinite(Number(ps.index)) ? Number(ps.index) : pi + 1;
+          ctx.font = h.fontSpec('mono', 22, 600);
           ctx.fillStyle = '#2EAD6B';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillText(`✓ 0${pi + 1}`, px + 18, rowY + 33);
+          ctx.fillText(`✓ 0${stepNum}`, px + 20, rowY + 35);
 
-          const pTxt = capFirst(fmt(ps, h), isTr);
-          const pFs = h.fitFontSize(pTxt, pillW - 102, 20, 14, 500, 'body');
+          const pTxt = capFirst(fmt(rawStepText, h), isTr);
+          const pFs = h.fitFontSize(pTxt, pillW - 114, 24, 18, 500, 'body');
           ctx.font = h.fontSpec('body', pFs, 500);
           ctx.fillStyle = th.muted;
-          ctx.fillText(pTxt.slice(0, 38), px + 84, rowY + 33);
+          ctx.fillText(pTxt.slice(0, 44), px + 92, rowY + 35);
           ctx.restore();
         });
       }
@@ -313,19 +321,24 @@ export const V37_DOCUMENTARY_PACK = [
       items.forEach((rawItem, idx) => {
         const text = capFirst(fmt(typeof rawItem === 'string' ? rawItem : rawItem?.text || '', h), isTr);
         const ry = startY + idx * (rowH + 14);
-        const rowIn = h.enterBlock(t, 0.12 + idx * 0.14, 0.30, 14);
-        const tickP = h.drawStroke(t, 0.25 + idx * stepDur, 0.36);
+        const pf = typeof h.computeProgressiveLineAlpha === 'function'
+          ? h.computeProgressiveLineAlpha(idx, items.length, t, dur, h.sceneWords)
+          : { alpha: 1, state: 'active', isActive: true };
+        const rowIn = h.enterBlock(t, 0.08 + idx * 0.10, 0.28, 12);
+        const tickP = pf.state === 'upcoming' ? 0 : h.drawStroke(t, 0.18 + idx * stepDur, 0.34);
 
         ctx.save();
-        ctx.globalAlpha = rowIn.alpha;
+        ctx.globalAlpha = rowIn.alpha * pf.alpha;
         ctx.beginPath();
         ctx.roundRect(cardX + 72, ry + rowIn.y, cardW - 144, rowH, 16);
-        ctx.fillStyle = tickP > 0.4
-          ? th.isLight ? 'rgba(46, 173, 107, 0.08)' : 'rgba(46, 173, 107, 0.11)'
-          : th.isLight ? 'rgba(20, 21, 24, 0.035)' : 'rgba(255, 255, 255, 0.03)';
+        ctx.fillStyle = pf.isActive
+          ? th.isLight ? 'rgba(229, 169, 60, 0.14)' : 'rgba(229, 169, 60, 0.14)'
+          : tickP > 0.4
+            ? th.isLight ? 'rgba(46, 173, 107, 0.08)' : 'rgba(46, 173, 107, 0.10)'
+            : th.isLight ? 'rgba(20, 21, 24, 0.035)' : 'rgba(255, 255, 255, 0.03)';
         ctx.fill();
-        ctx.strokeStyle = tickP > 0.4 ? 'rgba(46, 173, 107, 0.45)' : th.cardBorder;
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = pf.isActive ? th.accent : tickP > 0.4 ? 'rgba(46, 173, 107, 0.45)' : th.cardBorder;
+        ctx.lineWidth = pf.isActive ? 2.6 : 1.6;
         ctx.stroke();
 
         // Checkbox square
@@ -333,8 +346,8 @@ export const V37_DOCUMENTARY_PACK = [
         const by = ry + rowIn.y + rowH / 2 - 20;
         if (rc) {
           rc.rectangle(bx, by, 40, 40, {
-            stroke: tickP > 0.4 ? '#2EAD6B' : th.muted,
-            strokeWidth: 2.4,
+            stroke: tickP > 0.4 ? '#2EAD6B' : pf.isActive ? th.accent : th.muted,
+            strokeWidth: 2.6,
             roughness: 1.15,
             seed: h.seed + 100 + idx * 7,
           });
@@ -343,12 +356,12 @@ export const V37_DOCUMENTARY_PACK = [
         if (rc && tickP > 0.02) {
           const ck = rc.generator.linearPath(
             [[bx + 8, by + 22], [bx + 17, by + 31], [bx + 35, by + 8]],
-            { stroke: '#2EAD6B', strokeWidth: 4.0, roughness: 1.1, seed: h.seed + 200 + idx * 11 }
+            { stroke: '#2EAD6B', strokeWidth: 4.2, roughness: 1.1, seed: h.seed + 200 + idx * 11 }
           );
-          h.drawOnDrawable(ctx, rc, ck, tickP, { stroke: '#2EAD6B', strokeWidth: 4.0 });
+          h.drawOnDrawable(ctx, rc, ck, tickP, { stroke: '#2EAD6B', strokeWidth: 4.2 });
         }
 
-        const iFs = h.fitFontSize(text, cardW - 310, 30, 20, 600, 'body');
+        const iFs = h.fitFontSize(text, cardW - 310, 38, 28, 600, 'body');
         ctx.font = h.fontSpec('body', iFs, 600);
         ctx.fillStyle = th.text;
         ctx.textAlign = 'left';

@@ -2741,6 +2741,8 @@ app.post('/api/v2/basetracks/:id/render', async (req, res) => {
     const safeFps = Number(req.body?.fps) === 60 ? 60 : 30;
     const enableSfx = req.body?.enableSfx === true || (req.body?.enableSfx === undefined && req.body?.includeSfx === true);
     const showProgressStrip = req.body?.showProgressStrip === true;
+    const rawMaxDur = Number(req.body?.maxDurationSec);
+    const maxDurationSec = Number.isFinite(rawMaxDur) && rawMaxDur >= 2 ? rawMaxDur : null;
     const outputName = String(req.body?.outputName || project.id).trim();
 
     await fsp.mkdir(BASE_TRACKS_OUT_DIR, { recursive: true });
@@ -2750,14 +2752,15 @@ app.post('/api/v2/basetracks/:id/render', async (req, res) => {
 
     await fsp.writeFile(
       specPath,
-      JSON.stringify({ project, fps: safeFps, enableSfx, includeSfx: enableSfx, showProgressStrip, outputName, resultPath }, null, 2),
+      JSON.stringify({ project, fps: safeFps, enableSfx, includeSfx: enableSfx, showProgressStrip, maxDurationSec, outputName, resultPath }, null, 2),
       'utf-8'
     );
 
+    const testTag = maxDurationSec ? ` · Test ${Math.round(maxDurationSec)}s` : '';
     const job = renderQueue.enqueue({
       mode: 'basetrack',
       episodeId: project.id,
-      title: `${project.title || project.id} (${project.durationSec}s, ${project.scenes.length} sahne)`,
+      title: `${project.title || project.id} (${maxDurationSec ? Math.min(project.durationSec, maxDurationSec) : project.durationSec}s${testTag}, ${project.scenes.length} sahne)`,
       specPath,
       resultPath,
     });

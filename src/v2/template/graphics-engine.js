@@ -1412,6 +1412,7 @@ const TR_BADGE_MAP = {
   'EDITORIAL NOTE': 'NOT',
   'DATA COMPARISON': 'VERİ KIYASI',
   'DATA BREAKDOWN': 'VERİ ANALİZİ',
+  'DATA FLOW': 'VERİ AKIŞI',
   CONTRAST: 'KARŞILAŞTIRMA',
   'REALITY CHECK': 'GERÇEK TABLO',
   'REALITY': 'GERÇEK TABLO',
@@ -1545,6 +1546,73 @@ function drawEditorialLine(ctx2d, line, x, y, align = null) {
 }
 
 const TR_WORD_CHAR_RX = /[a-zA-ZçğıöşüÇĞİÖŞÜ0-9]/;
+const COMPOUND_JOINER_RX = /[\/.%-]/;
+
+function isCompoundInternalJoiner(str, idx) {
+  if (idx < 0 || idx >= str.length) return false;
+  const ch = str[idx];
+  if (ch === '/' || ch === '%') return true;
+  if ((ch === '.' || ch === '-') && idx > 0 && idx + 1 < str.length) {
+    return TR_WORD_CHAR_RX.test(str[idx - 1]) && TR_WORD_CHAR_RX.test(str[idx + 1]);
+  }
+  return false;
+}
+
+function isTokenCharAt(str, idx) {
+  if (idx < 0 || idx >= str.length) return false;
+  return TR_WORD_CHAR_RX.test(str[idx]) || isCompoundInternalJoiner(str, idx);
+}
+
+/**
+ * V3.9 Deterministic Progressive Line Focus helper:
+ * Synchronizes multi-line / multi-item reveals to scene `words` timestamps (or equal slices)
+ * so active line = 1.0, passed = 0.42, upcoming = 0.14 (NEVER dumps all lines opaque on frame 0!).
+ */
+function computeProgressiveLineAlpha(lineIdx, totalLines, tSec, durSec, words = []) {
+  const n = Math.max(1, Number(totalLines) || 1);
+  if (n <= 1) return { alpha: 1.0, state: 'active', isActive: true, revealP: 1.0 };
+  const safeDur = Math.max(0.6, Number(durSec) || 4.0);
+  const safeT = Math.max(0, Number(tSec) || 0);
+
+  let activeIdx = 0;
+  let segStart = 0;
+  let segEnd = safeDur;
+  const validWords = Array.isArray(words)
+    ? words.map((w) => Number(w?.t)).filter((v) => Number.isFinite(v) && v >= 0 && v <= safeDur)
+    : [];
+
+  if (validWords.length >= n) {
+    const boundaries = [];
+    for (let i = 0; i < n; i++) {
+      const wi = Math.min(validWords.length - 1, Math.floor((i / n) * validWords.length));
+      boundaries.push(i === 0 ? Math.min(0.08, validWords[0]) : validWords[wi]);
+    }
+    for (let i = n - 1; i >= 0; i--) {
+      if (safeT >= boundaries[i] - 0.06) {
+        activeIdx = i;
+        segStart = boundaries[i];
+        segEnd = i + 1 < n ? boundaries[i + 1] : safeDur;
+        break;
+      }
+    }
+  } else {
+    const spanStart = safeDur * 0.04;
+    const spanEnd = safeDur * 0.86;
+    const step = (spanEnd - spanStart) / n;
+    activeIdx = Math.max(0, Math.min(n - 1, Math.floor((safeT - spanStart) / Math.max(0.15, step))));
+    segStart = spanStart + lineIdx * step;
+    segEnd = segStart + step;
+  }
+
+  if (lineIdx < activeIdx) {
+    return { alpha: 0.42, state: 'past', isActive: false, revealP: 1.0 };
+  }
+  if (lineIdx === activeIdx) {
+    const fadeIn = easeOutCubic(clamp01((safeT - (segStart - 0.06)) / 0.24));
+    return { alpha: Math.max(0.82, fadeIn), state: 'active', isActive: true, revealP: fadeIn };
+  }
+  return { alpha: 0.14, state: 'upcoming', isActive: false, revealP: 0 };
+}
 
 function toTrLowerCharAligned(str) {
   let out = '';
@@ -1559,7 +1627,7 @@ function toTrLowerCharAligned(str) {
 
 /**
  * Finds an EXACT CONTIGUOUS phrase inside `text` enforcing Turkish letter/digit word boundaries
- * on both ends so "bir" NEVER matches inside "birine".
+ * on both ends AND preserving compound tokens like "7/24", "38.500", "%100", "3D-Secure" as one unit!
  */
 function findExactWordBoundedRange(text, highlightPhrase) {
   const cleanLine = cleanDisplayText(text);
@@ -1580,6 +1648,9 @@ function findExactWordBoundedRange(text, highlightPhrase) {
     if (prevOk && nextOk) {
       let startPos = pos;
       let endPos = end;
+      // V3.9 Compound Token Guard: if needle sits inside "7/24", "%100", "38.500", expand to full token!
+      while (startPos > 0 && isTokenCharAt(cleanLine, startPos - 1)) startPos--;
+      while (endPos < cleanLine.length && isTokenCharAt(cleanLine, endPos)) endPos++;
       while (endPos > startPos && /[.,!?;:…"'”’)\]]/.test(cleanLine[endPos - 1])) endPos--;
       while (startPos < endPos && /["'“‘(\[]/.test(cleanLine[startPos])) startPos++;
       if (endPos > startPos) {
@@ -1791,6 +1862,9 @@ const MICRO_SKETCH_KINDS = [
 ];
 window.__V2_MICRO_SKETCHES__ = MICRO_SKETCH_KINDS;
 
+const STORY_ONLY_MICRO_SKETCHES = new Set(['cups_steam', 'umbrella_rain', 'house_warm', 'roots_sprout', 'bridge_thread']);
+const DOC_SAFE_MICRO_SKETCHES = ['ripple', 'orbit', 'magnifier', 'hourglass', 'journey'];
+
 function resolveFooterVisualMode(props = {}) {
   const raw = String(props?.footerVisual || 'auto').trim().toLowerCase();
   if (raw === 'none') return 'none';
@@ -1928,9 +2002,16 @@ function drawCardFooter(ctx2d, roughCanvas, opts = {}) {
     ctx2d.restore();
   } else if (mode === 'micro_sketch') {
     const rawKind = String(props.sketchKind || '').trim().toLowerCase();
-    const sketchKind = MICRO_SKETCH_KINDS.includes(rawKind)
+    const isStoryCard = isStoryToneProps(props);
+    // V3.9 Genre Lock: NEVER draw story/lifestyle micro_sketches (coffee cups, umbrella, house, roots) in documentary/investigative mode!
+    let sketchKind = MICRO_SKETCH_KINDS.includes(rawKind)
       ? rawKind
-      : MICRO_SKETCH_KINDS[_activeSceneSeed % MICRO_SKETCH_KINDS.length];
+      : isStoryCard
+        ? MICRO_SKETCH_KINDS[_activeSceneSeed % MICRO_SKETCH_KINDS.length]
+        : DOC_SAFE_MICRO_SKETCHES[_activeSceneSeed % DOC_SAFE_MICRO_SKETCHES.length];
+    if (!isStoryCard && STORY_ONLY_MICRO_SKETCHES.has(sketchKind)) {
+      sketchKind = DOC_SAFE_MICRO_SKETCHES[_activeSceneSeed % DOC_SAFE_MICRO_SKETCHES.length];
+    }
     const drawP = drawStroke(tSec, 0.24, 0.65);
 
     // V3.6.2: Generous editorial scale — inside wide headline_card paper (2.4x–2.7x => ~140–160px tall),
@@ -2467,7 +2548,8 @@ function drawRollingCounter(props, currentMs, durationMs) {
     ctx.shadowBlur = 32 + pulse * 8;
   }
   ctx.fillStyle = accent;
-  ctx.font = fontSpec('mono', 164, 800);
+  const heroNumFs = formatted.length > 10 ? 156 : formatted.length > 7 ? 178 : 204;
+  ctx.font = fontSpec('mono', heroNumFs, 800);
   const numWidth = drawTabularNumber(formatted, 0, 0);
   ctx.shadowBlur = 0;
   ctx.restore();
@@ -3214,6 +3296,120 @@ function drawParkOutsideHazard(props, currentMs) {
  * bold editorial headline, animated yellow highlighter stroke, and optional rough.js annotation.
  */
 function drawHeadlineCard(props, currentMs, durationMs) {
+  const th = getThemePalette(props);
+  const hasImage = Boolean(props.image && loadedImages.get(props.image));
+
+  // V3.9 Mobile-First Frameless Editorial Headline (when no evidence screenshot image is attached):
+  // Zero heavy center box, wide 1620px safe area, 1 clean kicker max, giant 74-106px Newsreader Display!
+  if (!hasImage) {
+    const intro = enterBlock(currentMs / 1000, 0, 0.34, 24);
+    const hlDelay = Number(props.highlightDelayMs ?? 480);
+    const hlDur = Number(props.highlightDurationMs ?? 620);
+    const hlProgress = clamp01((currentMs - hlDelay) / hlDur);
+    const hlColor = props.highlightColor || (th.isLight ? 'rgba(245, 198, 48, 0.62)' : 'rgba(229, 169, 60, 0.34)');
+
+    const isStory = isStoryToneProps(props);
+    const rawSourceCandidate =
+      props.source === ''
+        ? ''
+        : props.source || (isStory ? '' : isTurkishProps(props) ? 'KRİTİK NOKTA' : 'KEY POINT');
+    const localizedSource = rawSourceCandidate ? smartUpper(localizeLabel(rawSourceCandidate, props)) : '';
+    const kickerLabel = isStory && isCorporateBadgeForStory(localizedSource) ? '' : localizedSource;
+
+    const headline = formatNumbersInText(cleanDisplayText(props.headline || props.title || ''), _activeLang);
+    const highlightTarget = formatNumbersInText(cleanDisplayText(props.highlightText || ''), _activeLang);
+
+    const padX = 150;
+    const maxTextW = WIDTH - padX * 2;
+    const wordsCount = headline.split(/\s+/).filter(Boolean).length;
+    let fontSize = wordsCount <= 5 && headline.length <= 36 ? 104 : headline.length <= 58 ? 88 : headline.length <= 86 ? 78 : 70;
+    ctx.font = fontSpec('display', fontSize, 700);
+    let lines = wrapTextLines(headline, maxTextW);
+    while (lines.length > 4 && fontSize > 62) {
+      fontSize -= 6;
+      ctx.font = fontSpec('display', fontSize, 700);
+      lines = wrapTextLines(headline, maxTextW);
+    }
+    lines = lines.slice(0, 4);
+    const lineHeight = Math.round(fontSize * 1.24);
+    const blockH = lines.length * lineHeight;
+    const startY = Math.max(190, HEIGHT / 2 - blockH / 2 - 20) + intro.y;
+
+    ctx.save();
+    ctx.globalAlpha = intro.alpha;
+
+    // Single thin left editorial spine (frameless, clean, mobile-sharp)
+    drawRoundedRect(padX - 36, startY - (kickerLabel ? 68 : 16), 8, blockH + (kickerLabel ? 92 : 36), 4);
+    ctx.fillStyle = th.accent;
+    ctx.fill();
+
+    // At most 1 clean kicker above headline
+    if (kickerLabel) {
+      ctx.font = fontSpec('mono', 24, 600);
+      ctx.fillStyle = th.accent;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(kickerLabel, padX, startY - 46);
+    }
+
+    ctx.font = fontSpec('display', fontSize, 700);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const hlSpans = [];
+    if (highlightTarget) {
+      const contiguous = findContiguousHighlightSpans(ctx, lines, highlightTarget);
+      for (const sp of contiguous) {
+        const ly = startY + sp.lineIdx * lineHeight;
+        hlSpans.push({
+          hx: padX + sp.xOffset,
+          hy: ly + fontSize * 0.12,
+          sw: sp.width,
+          hh: fontSize * 0.94,
+          ulY: ly + fontSize * 1.06,
+        });
+      }
+    }
+
+    const ulProgress = easeOutCubic(clamp01((currentMs - (hlDelay + 120)) / Math.max(320, hlDur * 0.8)));
+    for (const sp of hlSpans) {
+      drawHighlighterStroke(sp.hx - 8, sp.hy, sp.sw + 16, sp.hh, hlProgress, hlColor);
+    }
+
+    ctx.fillStyle = th.text;
+    lines.forEach((line, idx) => {
+      drawEditorialLine(ctx, line, padX, startY + idx * lineHeight, 'left');
+    });
+
+    if (hlSpans.length > 0 && ulProgress > 0.02) {
+      hlSpans.forEach((sp, sIdx) => {
+        const x1 = sp.hx - 4;
+        const x2 = sp.hx + (sp.sw + 8) * ulProgress;
+        if (rc) {
+          rc.line(x1, sp.ulY, x2, sp.ulY + 2, {
+            stroke: th.danger,
+            strokeWidth: 4.8,
+            roughness: 1.4,
+            seed: 71 + sIdx * 7,
+          });
+        }
+      });
+    }
+
+    ctx.restore();
+    drawCardFooter(ctx, rc, {
+      props,
+      th,
+      currentMs,
+      durationMs,
+      contentBottomY: startY + blockH + 28,
+      zoneLeft: padX,
+      zoneRight: WIDTH - padX,
+      zoneBottom: HEIGHT - 58,
+      insideCard: false,
+    });
+    return;
+  }
+
   const alphaIn = easeOutCubic(clamp01(currentMs / 280));
   const cardSpring = easeOutBack(clamp01(currentMs / 580), 1.45);
   const progress = clamp01(currentMs / Math.max(1, durationMs));
@@ -3222,7 +3418,6 @@ function drawHeadlineCard(props, currentMs, durationMs) {
   const angleDeg = Number.isFinite(Number(props.angleDeg)) ? Number(props.angleDeg) : -1.6;
   const angleRad = ((angleDeg + (1 - cardSpring) * -3.5) * Math.PI) / 180;
 
-  const hasImage = Boolean(props.image && loadedImages.get(props.image));
   const cardW = Number(props.cardWidth) || 1260;
   const cardH = Number(props.cardHeight) || (hasImage ? 780 : 660);
   const cardX = -cardW / 2;
@@ -4845,29 +5040,24 @@ function drawCalloutZoom(props, currentMs, durationMs) {
   ctx.fillRect(docX, docY, docW, docH);
   ctx.restore();
 
-  const stripW = 1340;
-  const stripH = 420;
+  const stripW = 1600;
+  const stripH = 480;
   const stripX = (WIDTH - stripW) / 2;
   const stripY = (HEIGHT - stripH) / 2;
-  const popScale = 0.92 + 0.08 * zoomSpring;
+  const popScale = 0.94 + 0.06 * zoomSpring;
 
   ctx.save();
   ctx.translate(WIDTH / 2, HEIGHT / 2);
   ctx.scale(popScale, popScale);
-  ctx.rotate((-0.8 * Math.PI) / 180);
   ctx.translate(-WIDTH / 2, -HEIGHT / 2);
 
   applyCardShadow(THEMES.dark_slate);
-  drawRoundedRect(stripX, stripY, stripW, stripH, 16);
+  drawRoundedRect(stripX, stripY, stripW, stripH, 18);
   ctx.fillStyle = '#F5F2EC';
   ctx.fill();
   clearShadow();
 
-  ctx.strokeStyle = 'rgba(20, 21, 24, 0.18)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  drawRoundedRect(stripX, stripY, 14, stripH, [16, 0, 0, 16]);
+  drawRoundedRect(stripX, stripY, 12, stripH, [18, 0, 0, 18]);
   ctx.fillStyle = COLORS.danger;
   ctx.fill();
 
@@ -4879,30 +5069,30 @@ function drawCalloutZoom(props, currentMs, durationMs) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = COLORS.danger;
-    ctx.font = fontSpec('mono', 22, 800);
-    ctx.fillText(sourceLbl, stripX + 68, stripY + 58);
+    ctx.font = fontSpec('mono', 24, 600);
+    ctx.fillText(sourceLbl, stripX + 72, stripY + 62);
   }
 
   if (props.contextTop) {
     ctx.fillStyle = 'rgba(20, 21, 24, 0.36)';
-    ctx.font = fontSpec('body', 26, 600);
-    drawEditorialLine(ctx, clipTextAtWord(props.contextTop, 84), stripX + 68, stripY + 106, 'left');
+    ctx.font = fontSpec('body', 28, 600);
+    drawEditorialLine(ctx, clipTextAtWord(props.contextTop, 84), stripX + 72, stripY + 110, 'left');
   }
 
   const quote = formatNumbersInText(cleanDisplayText(props.highlightQuote || 'Every single mistake stays public.'), _activeLang);
-  const maxTextW = stripW - 136;
-  let qFontSize = quote.length > 82 ? 40 : quote.length > 56 ? 48 : 58;
-  ctx.font = fontSpec('display', qFontSize, 800);
+  const maxTextW = stripW - 144;
+  let qFontSize = quote.length > 82 ? 64 : quote.length > 56 ? 72 : 82;
+  ctx.font = fontSpec('display', qFontSize, 700);
   let lines = wrapTextLines(quote, maxTextW);
-  if (lines.length > 3 && qFontSize > 36) {
-    qFontSize = 38;
-    ctx.font = fontSpec('display', qFontSize, 800);
+  while (lines.length > 3 && qFontSize > 54) {
+    qFontSize -= 4;
+    ctx.font = fontSpec('display', qFontSize, 700);
     lines = wrapTextLines(quote, maxTextW);
   }
   lines = lines.slice(0, 3);
-  const qLineH = Math.round(qFontSize * 1.32);
+  const qLineH = Math.round(qFontSize * 1.26);
   const blockH = lines.length * qLineH;
-  const startTextY = stripY + (props.contextTop ? 142 : sourceLbl ? 114 : 96) + Math.max(0, (220 - blockH) / 2);
+  const startTextY = stripY + (props.contextTop ? 150 : sourceLbl ? 122 : 96) + Math.max(0, (280 - blockH) / 2);
 
   // V3.6.2: Highlight ONLY a focused 2-4 word phrase (<= 45% of quote), NEVER paint the entire quote yellow!
   let calloutFocus = formatNumbersInText(cleanDisplayText(props.highlightWord || ''), _activeLang);
@@ -5253,20 +5443,21 @@ function drawKineticBeat(props, currentMs, durationMs) {
   );
   const highlightWord = formatNumbersInText(cleanDisplayText(props.highlightWord || ''), _activeLang);
 
-  const safeMaxW = 1440;
-  let fontSize = fullText.length > 100 ? 58 : fullText.length > 72 ? 66 : fullText.length > 44 ? 78 : 94;
+  const safeMaxW = 1620;
+  const wordCnt = fullText.split(/\s+/).filter(Boolean).length;
+  let fontSize = wordCnt <= 5 && fullText.length <= 34 ? 110 : fullText.length > 96 ? 70 : fullText.length > 68 ? 80 : fullText.length > 44 ? 92 : 104;
   ctx.font = fontSpec('display', fontSize, 700);
   let displayLines = rawLines.length >= 2 && rawLines.every((l) => ctx.measureText(l).width <= safeMaxW)
     ? rawLines.slice(0, 4)
     : wrapTextLines(fullText, safeMaxW);
-  while (displayLines.length > 4 && fontSize > 44) {
+  while (displayLines.length > 4 && fontSize > 62) {
     fontSize -= 6;
     ctx.font = fontSpec('display', fontSize, 700);
     displayLines = wrapTextLines(fullText, safeMaxW);
   }
   displayLines = displayLines.slice(0, 4);
 
-  const lineHeight = Math.round(fontSize * 1.28);
+  const lineHeight = Math.round(fontSize * 1.24);
   const blockH = displayLines.length * lineHeight;
   const startY = HEIGHT / 2 - blockH / 2 + lineHeight * 0.5 + (props.kicker ? 14 : -18);
 
@@ -5973,61 +6164,75 @@ function drawQuoteCard(props, currentMs, durationMs) {
   const attribution = GENERIC_ATTRS.has(rawAttr.toLocaleLowerCase('tr-TR')) ? '' : rawAttr;
   const highlightWord = formatNumbersInText(cleanDisplayText(props.highlightWord || ''), _activeLang);
 
-  const cardW = 1380;
-  const maxTextW = cardW - 280;
-  let fontSize = quote.length > 105 ? 48 : quote.length > 76 ? 54 : quote.length > 48 ? 64 : 76;
+  // V3.9 Mobile-First Frameless Editorial Quote Layout (zero heavy center box, wide 1600px safe canvas, 68-96px display!)
+  const padX = 160;
+  const maxTextW = WIDTH - padX * 2 - 48;
+  const qWords = quote.split(/\s+/).filter(Boolean).length;
+  let fontSize = qWords <= 5 && quote.length <= 36 ? 96 : quote.length > 98 ? 68 : quote.length > 70 ? 76 : quote.length > 46 ? 84 : 92;
+  const quoteSentences = quote
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const useProgressiveQuote = quoteSentences.length >= 2 && quoteSentences.length <= 4;
+  let lines = [];
+  let lineSentenceIdx = [];
+  const buildWrappedQuoteLines = () => {
+    lines = [];
+    lineSentenceIdx = [];
+    if (useProgressiveQuote) {
+      quoteSentences.forEach((sent, sIdx) => {
+        const sLines = wrapTextLines(sent, maxTextW);
+        sLines.forEach((sl) => {
+          lines.push(sl);
+          lineSentenceIdx.push(sIdx);
+        });
+      });
+    } else {
+      lines = wrapTextLines(quote, maxTextW);
+      lineSentenceIdx = lines.map(() => 0);
+    }
+  };
   ctx.font = fontSpec('display', fontSize, 600);
-  let lines = wrapTextLines(quote, maxTextW);
-  while (lines.length > 4 && fontSize > 40) {
+  buildWrappedQuoteLines();
+  while (lines.length > 4 && fontSize > 58) {
     fontSize -= 4;
     ctx.font = fontSpec('display', fontSize, 600);
-    lines = wrapTextLines(quote, maxTextW);
+    buildWrappedQuoteLines();
   }
   lines = lines.slice(0, 4);
-  const lineH = Math.round(fontSize * 1.3);
-  const cardH = Math.max(480, Math.min(680, 260 + lines.length * lineH));
-  const cardX = (WIDTH - cardW) / 2;
-  const cardY = Math.max(96, (HEIGHT - cardH) / 2 - 44) + intro.y;
+  lineSentenceIdx = lineSentenceIdx.slice(0, lines.length);
+  const lineH = Math.round(fontSize * 1.26);
+  const blockH = lines.length * lineH;
+  const cardX = padX - 40;
+  const cardW = WIDTH - (padX - 40) * 2;
+  const cardH = Math.max(360, blockH + 170);
+  const cardY = Math.max(110, (HEIGHT - cardH) / 2 - 36) + intro.y;
 
   ctx.save();
   ctx.globalAlpha = intro.alpha;
 
-  applyCardShadow(th);
-  drawRoundedRect(cardX, cardY, cardW, cardH, 26);
-  ctx.fillStyle = th.cardFill;
-  ctx.fill();
-  clearShadow();
-  ctx.strokeStyle = th.cardBorder;
-  ctx.lineWidth = 2.4;
-  ctx.stroke();
-
-  // Left editorial accent spine
-  drawRoundedRect(cardX, cardY, 12, cardH, [26, 0, 0, 26]);
+  // Clean frameless left editorial accent spine only (no outer border rectangle box)
+  drawRoundedRect(cardX, cardY + 24, 9, cardH - 48, 5);
   ctx.fillStyle = th.accent;
   ctx.fill();
 
-  // Subtle decorative quotation mark (Newsreader Display)
-  // V3.7: Always anchor decorative “ cleanly top-right with >= 42px horizontal and >= 24px vertical clearance
-  // so it NEVER collides with either the kicker label OR the first letter of the quote in dark or light themes!
-  ctx.fillStyle = th.isLight ? 'rgba(196, 129, 18, 0.16)' : 'rgba(229, 169, 60, 0.17)';
-  ctx.font = fontSpec('display', 142, 700);
+  // Subtle decorative quotation mark anchored cleanly top-right
+  ctx.fillStyle = th.isLight ? 'rgba(196, 129, 18, 0.14)' : 'rgba(229, 169, 60, 0.15)';
+  ctx.font = fontSpec('display', 150, 700);
   ctx.textBaseline = 'top';
   ctx.textAlign = 'right';
-  ctx.fillText('“', cardX + cardW - 56, cardY + 20);
+  ctx.fillText('“', cardX + cardW - 12, cardY - 6);
 
   if (kicker) {
-    ctx.font = fontSpec('mono', 20, 600);
+    ctx.font = fontSpec('mono', 24, 600);
     ctx.fillStyle = th.accent;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     const kickerUpper = smartUpper(kicker);
-    ctx.fillText(kickerUpper, cardX + 104, cardY + 72);
-    const kw = Math.min(360, ctx.measureText(kickerUpper).width);
-    ctx.fillStyle = th.isLight ? 'rgba(196, 129, 18, 0.28)' : 'rgba(229, 169, 60, 0.32)';
-    ctx.fillRect(cardX + 104, cardY + 90, kw, 2);
+    ctx.fillText(kickerUpper, padX + 18, cardY + 46);
   }
 
-  const textStartY = cardY + (kicker ? 156 : 138) + Math.max(0, (cardH - 260 - lines.length * lineH) / 2);
+  const textStartY = cardY + (kicker ? 124 : 88);
   const hlLower = highlightWord.toLowerCase();
   const baseQuoteFont = fontSpec('display', fontSize, 600);
   const italicQuoteFont = fontSpec('display', fontSize, 700, 'italic');
@@ -6036,10 +6241,14 @@ function drawQuoteCard(props, currentMs, durationMs) {
   const quoteSpanByLine = new Map(quoteContigSpans.map((sp) => [sp.lineIdx, sp]));
 
   lines.forEach((ln, idx) => {
-    const st = staggerProgress(currentMs / 1000, idx, 0.08, 0.12, 0.34, 16);
+    const st = staggerProgress(currentMs / 1000, idx, 0.06, 0.12, 0.30, 14);
+    const sIdx = lineSentenceIdx[idx] ?? 0;
+    const prog = useProgressiveQuote
+      ? computeProgressiveLineAlpha(sIdx, quoteSentences.length, currentMs / 1000, durationMs / 1000, props._sceneWords)
+      : { alpha: Math.max(0.28, st.alpha), isActive: true };
     const ly = textStartY + idx * lineH + st.y;
     ctx.save();
-    ctx.globalAlpha = Math.max(0.25, st.alpha);
+    ctx.globalAlpha = intro.alpha * prog.alpha;
     ctx.font = baseQuoteFont;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -6048,30 +6257,30 @@ function drawQuoteCard(props, currentMs, durationMs) {
     const run = measureItalicHighlightRun(ctx, ln, targetForLine, baseQuoteFont, italicQuoteFont);
 
     if (run.matched) {
-      const bx = cardX + 104 + run.beforeW;
+      const bx = padX + 18 + run.beforeW;
       const bw = run.targetW;
-      const wipeP = drawStroke(currentMs / 1000, 0.34, 0.44);
+      const wipeP = drawStroke(currentMs / 1000, 0.30, 0.42);
       drawHighlighterStroke(
         bx - 6,
         ly - fontSize * 0.46,
         bw + 12,
         fontSize * 0.94,
         wipeP,
-        th.isLight ? 'rgba(245, 198, 48, 0.56)' : 'rgba(229, 169, 60, 0.30)'
+        th.isLight ? 'rgba(245, 198, 48, 0.56)' : 'rgba(229, 169, 60, 0.32)'
       );
     }
 
     ctx.fillStyle = th.text;
-    drawItalicHighlightRun(ctx, run, cardX + 104, ly, 'left', baseQuoteFont, italicQuoteFont);
+    drawItalicHighlightRun(ctx, run, padX + 18, ly, 'left', baseQuoteFont, italicQuoteFont);
     ctx.restore();
   });
 
   if (attribution && smartUpper(attribution) !== smartUpper(kicker)) {
-    ctx.font = fontSpec('mono', 22, 500);
+    ctx.font = fontSpec('mono', 24, 500);
     ctx.fillStyle = th.muted;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`— ${attribution}`, cardX + 104, cardY + cardH - 58);
+    ctx.fillText(`— ${attribution}`, padX + 18, textStartY + lines.length * lineH + 22);
   }
 
   ctx.restore();
@@ -6667,10 +6876,21 @@ function drawDocumentForensics(props, currentMs, durationMs) {
     const ly = lineStartY + li * lineSpacing;
     const textX = docX + 94;
     const maxLineW = docW - 148;
-    const lFs = fitFontSize(ln, maxLineW, 27, 19, 600, 'mono');
+    const lFs = fitFontSize(ln, maxLineW, 34, 24, 600, 'mono');
+    // V3.9 Progressive Line Focus: lines reveal sequentially synced to speech (active=1.0, past=0.42, upcoming=0.14)
+    const pf = computeProgressiveLineAlpha(li, lines.length, tSec, durSec, props._sceneWords);
 
-    ctx.fillStyle = 'rgba(20, 21, 24, 0.34)';
-    ctx.font = fontSpec('mono', 17, 700);
+    ctx.save();
+    ctx.globalAlpha = pageIn.alpha * pf.alpha;
+
+    if (pf.isActive) {
+      ctx.fillStyle = 'rgba(229, 169, 60, 0.14)';
+      drawRoundedRect(docX + 46, ly - lFs * 0.78, docW - 92, lFs * 1.56, 8);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = pf.isActive ? '#D93829' : 'rgba(20, 21, 24, 0.38)';
+    ctx.font = fontSpec('mono', 19, 700);
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(li + 1).padStart(2, '0'), docX + 78, ly);
@@ -6704,6 +6924,7 @@ function drawDocumentForensics(props, currentMs, durationMs) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(ln, textX, ly);
+    ctx.restore();
   });
 
   const bottomFillerY = lineStartY + lines.length * lineSpacing + 18;
@@ -9205,6 +9426,8 @@ function drawCustomScene(props, currentMs, durationMs) {
     drawStroke,
     cleanDisplayText,
     formatNumbersInText,
+    computeProgressiveLineAlpha,
+    sceneWords: Array.isArray(props._sceneWords) ? props._sceneWords : [],
     seed: _activeSceneSeed,
     isTr: isTurkishProps(props),
     WIDTH,
