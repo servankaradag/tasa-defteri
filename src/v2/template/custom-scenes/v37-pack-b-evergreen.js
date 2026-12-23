@@ -1917,61 +1917,58 @@ export const V38_PACK_B_EVERGREEN = [
       ctx.globalAlpha = intro.alpha;
       drawBadge(ctx, badge, 960, 118, th, h, th.accent, 1);
 
-      const cw = 940;
-      const ch = 480;
+      const cw = 1140;
+      const ch = 490;
       const cx = 960 - cw / 2;
-      const cy = 220 + intro.y;
-      cardSurface(ctx, cx, cy, cw, ch, 24, th);
+      const cy = 215 + intro.y;
+      const ui = h.ui;
+      const pal = ui.getUiTheme(th);
 
-      // Fake safe browser header bar
-      ctx.beginPath();
-      ctx.roundRect(cx + 34, cy + 32, cw - 68, 56, 12);
-      ctx.fillStyle = th.isLight ? '#E7E2D8' : 'rgba(255,255,255,0.06)';
-      ctx.fill();
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.font = h.fontSpec('mono', 22, 600);
-      ctx.fillStyle = '#3D8F6B';
-      ctx.fillText('🔒 https://', cx + 56, cy + 60);
-      ctx.fillStyle = th.text;
-      ctx.fillText(isTr ? 'resmi-kargo-odeme.xyz' : 'official-parcel-pay.xyz', cx + 210, cy + 60);
+      const win = ui.drawBrowserWindow(ctx, cx, cy, cw, ch, {
+        theme: th.isLight,
+        mode: 'browser',
+        url: isTr ? 'https://resmi-kargo-odeme.xyz' : 'https://official-parcel-pay.xyz',
+        suspiciousUrl: false,
+      });
 
-      // 3 misleading trust rows
+      // 3 misleading trust rows positioned cleanly on left with generous right clearance for stamp
       signals.forEach((sig, idx) => {
         const st = h.enterBlock(t, 0.14 + idx * 0.14, 0.32, 12);
         ctx.save();
         ctx.globalAlpha = st.alpha;
-        ctx.font = h.fontSpec('body', 28, 600);
-        ctx.fillStyle = th.text;
-        ctx.fillText(sig, cx + 56, cy + 165 + idx * 86 + st.y);
+        ctx.font = h.fontSpec('body', 29, 600);
+        ctx.fillStyle = pal.text;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(sig, win.contentX + 54, win.contentY + 96 + idx * 106 + st.y);
         ctx.restore();
       });
 
-      // Red angled hand-drawn stamp slamming down over the trust signals
+      // Compact angled red stamp in upper-right clearance zone (-8deg) — ZERO overlap with all 3 trust rows!
       const stampP = h.popEmphasis(t, 0.48, 0.36);
       if (t >= 0.46) {
         ctx.save();
-        ctx.translate(960, cy + 280);
-        ctx.rotate(-0.14);
-        const sc = h.lerp(1.45, 1.0, stampP);
+        ctx.translate(cx + cw - 215, win.contentY + 96);
+        ctx.rotate(-0.14); // -8 deg
+        const sc = h.lerp(1.32, 1.0, stampP);
         ctx.scale(sc, sc);
         ctx.globalAlpha = h.clamp01((t - 0.46) / 0.16);
-        const sw = 520;
-        const sh = 104;
-        ctx.fillStyle = th.isLight ? 'rgba(246,243,237,0.92)' : 'rgba(18,19,22,0.92)';
+        const sw = 336;
+        const sh = 68;
+        ctx.fillStyle = th.isLight ? 'rgba(246,243,237,0.95)' : 'rgba(18,21,26,0.94)';
         ctx.beginPath();
-        ctx.roundRect(-sw / 2, -sh / 2, sw, sh, 14);
+        ctx.roundRect(-sw / 2, -sh / 2, sw, sh, 12);
         ctx.fill();
         if (rc) {
           rc.rectangle(-sw / 2, -sh / 2, sw, sh, {
-            stroke: th.danger, strokeWidth: 5, roughness: 1.4, seed: h.seed + 1701,
+            stroke: pal.danger, strokeWidth: 3.6, roughness: 1.25, seed: h.seed + 1701,
           });
         }
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = h.fontSpec('mono', 38, 600);
-        ctx.fillStyle = th.danger;
-        ctx.fillText(up(stampText, isTr), 0, 2);
+        ctx.font = h.fontSpec('mono', 24, 600);
+        ctx.fillStyle = pal.danger;
+        ctx.fillText(up(stampText, isTr), 0, 1);
         ctx.restore();
       }
 

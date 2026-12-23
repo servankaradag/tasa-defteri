@@ -166,8 +166,8 @@ export const TEMPLATE_CATALOG = {
     family: 'evidence_ui',
     requiresNumbers: false,
     use_when: 'Web page, URL, domain, or social profile/post stats.',
-    not_when: 'Do NOT use for generic offline narration.',
-    schema: '{ "url": "x.com/handle", "badge": "LIVE", "title": "2-7 WORDS", "body": "optional short line", "metricPill": "10 Views • 0 Likes", "calloutStyle": "circle"|"underline"|"none", "icon": "globe" }',
+    not_when: 'Do NOT use for incoming phone/SMS notifications (use social_toast) or generic offline narration. NEVER invent view/like/follower counts (e.g. "1.200.000 Görüntülenme") if not spoken in the sentence!',
+    schema: '{ "url": "example.com/page", "badge": "LIVE", "title": "2-7 WORDS", "body": "optional short line", "metricPill": "", "calloutStyle": "underline"|"none", "icon": "globe" }',
   },
   social_toast: {
     family: 'evidence_ui',
@@ -2966,7 +2966,7 @@ function buildGroundedSocialToast(text) {
   const clean = normalizeEditorialText(text);
   const lower = clean.toLocaleLowerCase('tr-TR');
   const metrics = extractMetricsFromSentence(clean);
-  const isNeg = isDangerTone(clean) || /\b(0|zero|no |none|reject|fail|error|bug|sıfır|hata|ret)\b/i.test(lower);
+  const isNeg = isDangerTone(clean) || /\b(0|zero|no |none|reject|fail|error|bug|sıfır|hata|ret|eksik|iade|borç|askı|engellendi|durduruldu)\b/iu.test(lower);
   const isPos = !isNeg && /\b(paid|payout|earned|sold|gained|jumped|growth|launched|kazan|ödeme|artış)\b/i.test(lower);
   const tone = isNeg ? 'negative' : isPos ? 'positive' : 'neutral';
 
@@ -3022,8 +3022,9 @@ function buildGroundedSocialToast(text) {
     });
   }
 
+  const isTrKicker = /[çğıöşü]|\b(kargo|bildirim|adres|ücret|mesaj|banka|şifre)\b/iu.test(clean);
   return {
-    kicker: 'NOTIFICATIONS',
+    kicker: isTrKicker ? 'YENİ BİLDİRİM' : 'NOTIFICATIONS',
     toasts,
   };
 }
@@ -3874,13 +3875,15 @@ function evaluateSceneLocally(
     });
   }
 
-  // 14) social_toast — Notifications/receipts/social engagement
-  if (toastHits > 0) {
+  // 14) social_toast — Notifications/receipts/social engagement (high priority when an incoming phone/SMS notification drops!)
+  const isExplicitNotificationBeat =
+    /(ekrana\s+o?\s*bildirim|bildirim\s+düş|adres\s+eksik.*iade|kargonuz\s+iade|notification\s+pops|alert\s+drops)/iu.test(text);
+  if (toastHits > 0 || isExplicitNotificationBeat) {
     candidates.push({
       template: 'social_toast',
-      score: 82 - humorPenalty,
+      score: (isExplicitNotificationBeat ? 112 : 82) - humorPenalty,
       metricKeys: metrics.map((m) => m.metricKey),
-      aiReason: isTr ? 'Bildirim / fiş anı → Bildirim Yığını' : 'Notification / receipt beat → Social Toast selected',
+      aiReason: isTr ? 'Bildirim / SMS anı → Gerçekçi OS Bildirim Kartı' : 'Notification / receipt beat → Realistic OS Notification Card',
       props: buildGroundedSocialToast(text),
     });
   }
@@ -4530,18 +4533,42 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
       props.callout = truncateAtWordBoundary(props.callout || '', 34, { maxWords: 5 });
     }
   } else if (template === 'browser_card') {
-    const fb = buildGroundedBrowserCard(cleanExcerpt);
-    props.url = String(props.url || fb.url).trim().slice(0, 56);
-    props.badge = truncateAtWordBoundary(props.badge || fb.badge, 16, { maxWords: 2 });
-    props.title = truncateAtWordBoundary(props.title || fb.title, 62, { maxWords: 8 });
-    props.body = truncateAtWordBoundary(props.body || '', 110, { maxWords: 16 });
-    props.metricPill = truncateAtWordBoundary(props.metricPill || fb.metricPill, 40, { maxWords: 6 });
-    props.calloutStyle = ['circle', 'underline', 'none'].includes(String(props.calloutStyle || '').toLowerCase())
-      ? String(props.calloutStyle).toLowerCase()
-      : props.metricPill
-        ? 'circle'
-        : 'none';
-    props.icon = sanitizeIconName(props.icon || fb.icon, 'globe');
+    // V4.0.2: If the spoken scene is an incoming phone/SMS notification ("Ekrana o bildirim düşüyor: Adres eksik..."),
+    // route cleanly to V4.0.1 realistic OS social_toast instead of a browser_card!
+    if (/(ekrana\s+o?\s*bildirim|bildirim\s+düş|adres\s+eksik.*iade|kargonuz\s+iade)/iu.test(cleanExcerpt)) {
+      template = 'social_toast';
+      props = buildGroundedSocialToast(cleanExcerpt);
+      overrideReason = 'Incoming notification beat -> switched to realistic OS social_toast';
+    } else {
+      const fb = buildGroundedBrowserCard(cleanExcerpt);
+      props.url = String(props.url || fb.url).trim().slice(0, 56);
+      props.badge = truncateAtWordBoundary(props.badge || fb.badge, 16, { maxWords: 2 });
+      props.title = truncateAtWordBoundary(props.title || fb.title, 62, { maxWords: 8 });
+      props.body = truncateAtWordBoundary(props.body || '', 110, { maxWords: 16 });
+
+      // V4.0.2 Strict Anti-Hallucination Guard: NEVER allow fabricated social view/like counts
+      // (such as "1.200.000 Görüntülenme" or "10 Views") unless the spoken text actually mentions them!
+      let rawPill = truncateAtWordBoundary(props.metricPill || fb.metricPill, 40, { maxWords: 6 });
+      if (rawPill) {
+        const pillMentionsSocialViews = /(görüntülenme|izlenme|beğeni|takipçi|abone|views?|likes?|followers?|subscribers?)/iu.test(rawPill);
+        const excerptMentionsSocialViews = /(görüntülenme|izlenme|beğeni|takipçi|abone|views?|likes?|followers?|subscribers?)/iu.test(cleanExcerpt);
+        const pillDigits = (rawPill.match(/\d[\d.,]*/g) || []).map((d) => d.replace(/[.,]/g, ''));
+        const excerptDigits = (cleanExcerpt.match(/\d[\d.,]*/g) || []).map((d) => d.replace(/[.,]/g, ''));
+        const hasUnsourcedDigit =
+          pillDigits.length > 0 &&
+          !pillDigits.some((pd) => excerptDigits.includes(pd));
+        if ((pillMentionsSocialViews && !excerptMentionsSocialViews) || hasUnsourcedDigit) {
+          rawPill = fb.metricPill && !/(görüntülenme|izlenme|views?)/iu.test(fb.metricPill) ? fb.metricPill : '';
+        }
+      }
+      props.metricPill = rawPill;
+      props.calloutStyle = ['circle', 'underline', 'none'].includes(String(props.calloutStyle || '').toLowerCase())
+        ? (props.metricPill ? String(props.calloutStyle).toLowerCase() : 'none')
+        : props.metricPill
+          ? 'circle'
+          : 'none';
+      props.icon = sanitizeIconName(props.icon || fb.icon, 'globe');
+    }
   } else if (template === 'social_toast') {
     const fb = buildGroundedSocialToast(cleanExcerpt);
     props.kicker = truncateAtWordBoundary(props.kicker || fb.kicker, 26, { maxWords: 3 });

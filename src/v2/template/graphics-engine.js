@@ -5702,7 +5702,7 @@ function drawCodeWindow(props, currentMs, durationMs) {
   ctx.lineTo(winX + winW, winY + headerH);
   ctx.stroke();
 
-  ['#D93829', '#E5A93C', '#22C55E'].forEach((c, i) => {
+  ['#C85A5A', '#C99A45', '#5C7285'].forEach((c, i) => {
     ctx.beginPath();
     ctx.arc(winX + 34 + i * 24, winY + headerH / 2, 7.5, 0, Math.PI * 2);
     ctx.fillStyle = c;
@@ -5841,7 +5841,11 @@ function drawBrowserCard(props, currentMs, durationMs) {
   const badge = String(props.badge || '').trim();
   const title = String(props.title || 'Web Update').trim();
   const body = String(props.body || '').trim();
-  const metricPill = String(props.metricPill || '').trim();
+  const rawMetricPill = String(props.metricPill || '').trim();
+  // V4.0.2 Defense-in-depth guard: never draw fabricated "1.200.000 Görüntülenme" placeholder pills
+  const isFakeViewsBoilerplate =
+    /(?:^|\b)(?:1[.,]200[.,]000|1[.,]2\s*[mM])\s*(?:görüntülenme|izlenme|views?)\b/iu.test(rawMetricPill);
+  const metricPill = isFakeViewsBoilerplate ? '' : rawMetricPill;
   const calloutStyle = ['circle', 'underline', 'none'].includes(String(props.calloutStyle || '').toLowerCase())
     ? String(props.calloutStyle).toLowerCase()
     : 'circle';
@@ -5878,7 +5882,7 @@ function drawBrowserCard(props, currentMs, durationMs) {
   ctx.lineTo(cardX + cardW, cardY + chromeH);
   ctx.stroke();
 
-  ['#D93829', '#E5A93C', '#22C55E'].forEach((c, i) => {
+  ['#C85A5A', '#C99A45', '#5C7285'].forEach((c, i) => {
     ctx.beginPath();
     ctx.arc(cardX + 36 + i * 24, cardY + chromeH / 2, 7.5, 0, Math.PI * 2);
     ctx.fillStyle = c;
