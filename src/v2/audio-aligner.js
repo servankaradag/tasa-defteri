@@ -26,6 +26,8 @@ const CONJUNCTION_WORDS = new Set([
   'while',
   'which',
   'when',
+  'where',
+  'how',
   'although',
   'though',
   'whereas',
@@ -33,6 +35,7 @@ const CONJUNCTION_WORDS = new Set([
   'then',
   'yet',
   'or',
+  've',
   'ama',
   'fakat',
   'ancak',
@@ -43,6 +46,11 @@ const CONJUNCTION_WORDS = new Set([
   'derken',
   'oysa',
   'lakin',
+  'nasıl',
+  'nereye',
+  'neden',
+  'hatta',
+  'üstelik',
 ]);
 
 const SPOKEN_NUMBER_EQUIV = {
@@ -975,7 +983,8 @@ export function applyAntiFreezePass(
       }
     }
 
-    // 2) Fallback: if scene > maxSceneSec has internal sentence boundary or strong punctuation (;, :, —, ,)
+    // 2) Fallback: if scene > maxSceneSec has internal sentence boundary, punctuation (;, :, —, ,),
+    //    or natural conjunction / clause pivot ("ve", "ama", "nasıl", "nereye", "çünkü", etc.)
     let splitWordIdx = -1;
     if (bestCutSec !== null) {
       splitWordIdx = findBestTextSplitIdx(textWords, bestApproxWordIdx);
@@ -985,6 +994,8 @@ export function applyAntiFreezePass(
       const maxI = textWords.length - minSubWords;
       let strongIdx = -1;
       let strongDist = Infinity;
+
+      // Priority A: internal sentence/comma/semicolon/dash punctuation
       for (let i = minI; i <= maxI; i++) {
         if (/[.!?…;:—–,]["'”’)\]]*$/.test(textWords[i - 1])) {
           const d = Math.abs(i - approxMid);
@@ -994,12 +1005,53 @@ export function applyAntiFreezePass(
           }
         }
       }
+
+      // Priority B (V4.0.1): natural conjunction or clause-pivot boundary ("ve", "ama", "nasıl", "nereye", etc.)
+      if (strongIdx === -1) {
+        for (let i = minI; i <= maxI; i++) {
+          const cleanW = textWords[i].toLocaleLowerCase('tr-TR').replace(/^["'“(]+|["'”),.;:!?…]+$/g, '');
+          if (CONJUNCTION_WORDS.has(cleanW)) {
+            const d = Math.abs(i - approxMid);
+            // Slightly prefer splitting before "ve" / "ama" / "ancak" / "nasıl" / "nereye" near midpoint
+            if (d <= Math.max(5, Math.ceil(textWords.length * 0.42)) && d < strongDist) {
+              strongDist = d;
+              strongIdx = i;
+            }
+          }
+        }
+      }
+
+      // Priority C (V4.0.1 Anti-Freeze Hard Cap): if scene is still very long (> 9.2s) with zero punctuation/conjunctions,
+      // split cleanly at the midpoint word boundary so no 11-12s scene ever freezes on screen!
+      if (strongIdx === -1 && dur > 9.2) {
+        strongIdx = Math.max(minI, Math.min(maxI, Math.round(approxMid)));
+      }
+
       if (strongIdx !== -1) {
         const frac = strongIdx / textWords.length;
         let candidateCut = round3(startSec + dur * frac);
-        // Snap candidateCut to nearest timed word start if available
+        // Snap candidateCut to matching/nearest Whisper word timestamp when available
         if (timed.length >= 4) {
-          const wTargetIdx = Math.max(1, Math.min(timed.length - 1, Math.round(frac * timed.length)));
+          const splitToken = textWords[strongIdx].toLocaleLowerCase('tr-TR').replace(/[^a-z0-9çğıöşü]+/gi, '');
+          let matchedTimedIdx = -1;
+          let bestTokenDist = Infinity;
+          const approxTimedIdx = Math.round(frac * timed.length);
+          if (splitToken.length >= 2) {
+            for (let ti = 1; ti < timed.length - 1; ti++) {
+              const tw = timed[ti].w.toLocaleLowerCase('tr-TR').replace(/[^a-z0-9çğıöşü]+/gi, '');
+              if (tw === splitToken) {
+                const dist = Math.abs(ti - approxTimedIdx);
+                if (dist <= Math.max(3, Math.ceil(timed.length * 0.25)) && dist < bestTokenDist) {
+                  bestTokenDist = dist;
+                  matchedTimedIdx = ti;
+                }
+              }
+            }
+          }
+          const wTargetIdx =
+            matchedTimedIdx !== -1
+              ? matchedTimedIdx
+              : Math.max(1, Math.min(timed.length - 1, approxTimedIdx));
           const snapped = round3(Math.max(startSec + minSubSceneSec, Math.min(endSec - minSubSceneSec, timed[wTargetIdx].start - 0.04)));
           if (snapped - startSec >= minSubSceneSec && endSec - snapped >= minSubSceneSec) {
             candidateCut = snapped;

@@ -2161,6 +2161,7 @@ const DANGLING_QUANTIFIER_MODIFIERS = new Set([
   'milyonlarca', 'binlerce', 'yüzlerce', 'onlarca', 'küçücük', 'sıradan', 'sahte',
   'gerçek', 'küçük', 'büyük', 'yüksek', 'düşük', 'gizli', 'anlık', 'otomatik', 'dijital',
   'arkasında', 'arkasındaki', 'ardında', 'ardındaki', 'milyarlarca',
+  'tam', 'olarak', 'nasıl', 'nereye', 'neden', 'üzere', 'kendi', 'bütün', 'verilerinin',
 ]);
 
 const FRAGMENT_TRAILING_INCOMPLETE = new Set([
@@ -2254,17 +2255,17 @@ export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, max
     const fullSourceWords = s.split(/\s+/).filter(Boolean);
     s = truncateAtWordBoundary(s, maxChars, { maxWords });
 
-    // V4.0 Dangling Quantifier/Adjective Completion:
-    // If truncation stopped on "milyonlarca" / "binlerce" / "küçücük" / "sahte" / "sıradan",
-    // pull the immediately following 1-2 noun/predicate words from fullSourceWords so we get
-    // "Tek linkin arkasında milyonlarca liralık fabrika" instead of "...arkasında milyonlarca"!
+    // V4.0 / V4.0.1 Dangling Quantifier/Adverb Completion:
+    // If truncation stopped on "milyonlarca", "tam", "tam olarak", "nasıl", "nereye", etc.,
+    // pull the immediately following noun/verb phrase from fullSourceWords (trimming leading filler from front)
+    // so we NEVER display "...verilerinin tam" or "...arkasında milyonlarca"!
     const truncWords = s.split(/\s+/).filter(Boolean);
     if (truncWords.length >= 2 && truncWords.length < fullSourceWords.length) {
       let lastNorm = truncWords[truncWords.length - 1].replace(/[.,!?;:…)"'”’]+$/g, '').toLocaleLowerCase('tr-TR');
       let extIdx = truncWords.length;
       let added = 0;
       while (
-        added < 3 &&
+        added < 4 &&
         extIdx < fullSourceWords.length &&
         (DANGLING_QUANTIFIER_MODIFIERS.has(lastNorm) ||
           /liralık|dolarlık|kişilik|sayfalık|saniyelik/iu.test(lastNorm) ||
@@ -2279,7 +2280,13 @@ export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, max
         }
       }
       if (added > 0) {
-        while (truncWords.join(' ').length > maxChars + 14 && truncWords.length > 4) {
+        while (
+          (truncWords.length > maxWords + 1 || truncWords.join(' ').length > maxChars + 14) &&
+          truncWords.length > 4
+        ) {
+          truncWords.shift();
+        }
+        while (truncWords.length > 4 && FRAGMENT_LEADING_CONNECTORS_RX.test(`${truncWords[0]} x`)) {
           truncWords.shift();
         }
         s = truncWords.join(' ');
@@ -2986,12 +2993,31 @@ function buildGroundedSocialToast(text) {
       });
     });
   } else {
+    const quotedMatch = clean.match(/["“]([^"”]{10,130})["”]/);
+    const richBody = quotedMatch
+      ? normalizeEditorialText(quotedMatch[1])
+      : clean.length >= 16
+        ? truncateAtWordBoundary(clean, 112, { maxWords: 16 })
+        : pickExplicitDateOrDay(clean) || 'Live feed';
+    const isTrToast = /[çğıöşü]|\b(kargo|bildirim|adres|ücret|mesaj|banka|şifre)\b/iu.test(clean);
+    const isCargo = /\b(kargo|teslimat|adres|paket|parcel|delivery)\b/iu.test(clean);
     toasts.push({
-      icon: sanitizeIconName(pickIcon(), 'bell'),
-      app: /\b(stripe|bank|payout)\b/i.test(lower) ? 'STRIPE' : /\b(x\.com|twitter|follower)\b/i.test(lower) ? 'SOCIAL' : 'UPDATE',
-      title: buildDistilledHeadline(clean, 6, 42),
-      subtitle: pickExplicitDateOrDay(clean) || 'Live feed',
-      value: metrics[0] ? metrics[0].shortLabel : tone === 'negative' ? 'ALERT' : tone === 'positive' ? 'DONE' : 'LIVE',
+      icon: sanitizeIconName(isCargo ? 'receipt' : pickIcon(), 'bell'),
+      app: isCargo
+        ? (isTrToast ? 'KARGO-BİLGİ' : 'PARCEL ALERT')
+        : /\b(stripe|bank|banka|payout)\b/i.test(lower)
+          ? (isTrToast ? 'BANKA' : 'BANK')
+          : /\b(x\.com|twitter|follower)\b/i.test(lower)
+            ? 'SOCIAL'
+            : isTrToast
+              ? 'MESAJLAR'
+              : 'MESSAGES',
+      title: isCargo
+        ? (isTrToast ? 'Kargo Bildirimi' : 'Delivery Alert')
+        : buildDistilledHeadline(clean, 6, 42),
+      subtitle: richBody,
+      value: metrics[0] ? metrics[0].shortLabel : tone === 'negative' ? (isTrToast ? 'UYARI' : 'ALERT') : tone === 'positive' ? (isTrToast ? 'TAMAM' : 'DONE') : 'LIVE',
+      timeAgo: isTrToast ? 'şimdi' : 'now',
       tone,
     });
   }
@@ -4519,15 +4545,26 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
   } else if (template === 'social_toast') {
     const fb = buildGroundedSocialToast(cleanExcerpt);
     props.kicker = truncateAtWordBoundary(props.kicker || fb.kicker, 26, { maxWords: 3 });
+    const quotedSms = cleanExcerpt.match(/["“]([^"”]{10,140})["”]/)?.[1]?.trim() || '';
+    const richSpokenBody = quotedSms || (cleanExcerpt.split(/\s+/).length >= 6 ? truncateAtWordBoundary(cleanExcerpt, 118, { maxWords: 17 }) : '');
     const rawToasts = Array.isArray(props.toasts) && props.toasts.length > 0 ? props.toasts.slice(0, 3) : fb.toasts;
-    props.toasts = rawToasts.map((t) => ({
-      icon: sanitizeIconName(t?.icon || 'bell', 'bell'),
-      app: truncateAtWordBoundary(t?.app || 'ALERT', 20, { maxWords: 2 }),
-      title: truncateAtWordBoundary(t?.title || fb.toasts[0]?.title || 'Update', 48, { maxWords: 7 }),
-      subtitle: truncateAtWordBoundary(t?.subtitle || '', 50, { maxWords: 7 }),
-      value: truncateAtWordBoundary(t?.value || '', 20, { maxWords: 3 }),
-      tone: ['neutral', 'positive', 'negative'].includes(String(t?.tone || '').toLowerCase()) ? String(t.tone).toLowerCase() : 'neutral',
-    }));
+    props.toasts = rawToasts.map((t, tIdx) => {
+      let sub = truncateAtWordBoundary(t?.subtitle || '', 118, { maxWords: 17 });
+      // V4.0.1: Never leave a single-toast notification card with a bare 2-word stub ("Adres eksik")
+      // when the spoken script contains the full 2-line notification message!
+      if (rawToasts.length === 1 && tIdx === 0 && richSpokenBody && sub.split(/\s+/).filter(Boolean).length <= 3) {
+        sub = richSpokenBody;
+      }
+      return {
+        icon: sanitizeIconName(t?.icon || 'bell', 'bell'),
+        app: truncateAtWordBoundary(t?.app || (lang === 'tr' ? 'MESAJLAR' : 'MESSAGES'), 20, { maxWords: 2 }),
+        title: truncateAtWordBoundary(t?.title || fb.toasts[0]?.title || 'Update', 48, { maxWords: 7 }),
+        subtitle: sub,
+        value: truncateAtWordBoundary(t?.value || '', 20, { maxWords: 3 }),
+        timeAgo: truncateAtWordBoundary(t?.timeAgo || (lang === 'tr' ? 'şimdi' : 'now'), 16, { maxWords: 3 }),
+        tone: ['neutral', 'positive', 'negative'].includes(String(t?.tone || '').toLowerCase()) ? String(t.tone).toLowerCase() : 'neutral',
+      };
+    });
   } else if (template === 'claim_autopsy') {
     const rawParts = Array.isArray(props.parts) ? props.parts.slice(0, 4) : [];
     const cleanParts = rawParts

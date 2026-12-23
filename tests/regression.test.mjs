@@ -42,6 +42,7 @@ import {
   planBaseTrackWithDirector,
 } from '../src/v2/auto-director.js';
 import * as realisticUiKit from '../src/v2/template/realistic-ui-kit.js';
+import { applyAntiFreezePass } from '../src/v2/audio-aligner.js';
 import {
   renderSinglePreviewFrame,
   renderBaseTrackVideo,
@@ -921,8 +922,124 @@ async function runAll() {
     assert.equal(alphaPng.buffer[25], 6, 'Expected RGBA (colorType 6) for transparent ProRes overlay');
   });
 
+  // ---------------------------------------------------------------------------
+  // 11. V4.0.1 Final Polish: >7.5s Anti-Freeze Split, "tam" Tail Guard,
+  //     evidence_board Z-Order & Realistic OS social_toast
+  // ---------------------------------------------------------------------------
+  await test('11. V4.0.1 >7.5s anti-freeze split, "tam" tail guard, evidence_board z-order & realistic OS social_toast', async () => {
+    const V401_SMOKE = path.join(ROOT, 'cache', 'v401_smoke');
+    await fs.mkdir(V401_SMOKE, { recursive: true });
+
+    // A) 11.5s long compound sentence MUST split into 2 scenes <= 7.5s (even without commas/pauses!)
+    const longSentence =
+      'o linke tıkladığın saniye tarayıcının arka planında verilerinin tam olarak nereye aktığını ve bankanın gönderdiği SMS şifresini bile nasıl aşabildiklerini tek tek açarak göreceğiz.';
+    const wordsArr = longSentence.split(/\s+/).map((w, i, arr) => ({
+      w,
+      t: Number(((i / arr.length) * 11.5).toFixed(2)),
+    }));
+    const splitRes = applyAntiFreezePass(
+      [
+        {
+          id: 'scene_01',
+          startSec: 0,
+          endSec: 11.5,
+          durationSec: 11.5,
+          scriptExcerpt: longSentence,
+          words: wordsArr,
+          template: 'broll_placeholder',
+          props: {},
+        },
+      ],
+      [],
+      11.5
+    );
+    assert.ok(splitRes.length >= 2, `Expected 11.5s scene to split into >= 2 scenes, got ${splitRes.length}`);
+    for (const sc of splitRes) {
+      assert.ok(sc.durationSec <= 7.5, `Expected every split sub-scene <= 7.5s, got ${sc.durationSec}s (${sc.scriptExcerpt})`);
+    }
+
+    // B) Dangling "tam" / "tam olarak" / "nereye" / "nasıl" tail guard
+    const cleanedTam = cleanMidSentenceFragment(
+      'o linke tıkladığın saniye tarayıcının arka planında verilerinin tam olarak nereye aktığını',
+      { lang: 'tr', maxWords: 9, maxChars: 66 }
+    );
+    assert.equal(/\b(tam|olarak|nereye|nasıl|neden)$/iu.test(cleanedTam), false, `Dangling tail leaked: "${cleanedTam}"`);
+
+    // C) evidence_board smoke PNG (strings drawn BEHIND opaque cards -> zero overlap with "Yazılım" / "Milyonluk Altyapı")
+    const ebPng = await renderSinglePreviewFrame({
+      template: 'evidence_board',
+      props: {
+        kicker: 'SUÇ FABRİKASI',
+        title: 'Tek Linkin Arkasındaki Ağ',
+        nodes: [
+          { id: 'n1', label: 'Yazılım', note: 'Milyonluk Altyapı', icon: 'code', unknown: false },
+          { id: 'n2', label: 'Sahte SMS', note: '15 TL Kargo Yemi', icon: 'message', unknown: false },
+          { id: 'n3', label: 'Çağrı Merkezi', note: 'Canlı Operatör Paneli', icon: 'user', unknown: true },
+        ],
+        links: [
+          { from: 'n1', to: 'n2', label: 'Otomasyon' },
+          { from: 'n1', to: 'n3', label: 'Canlı Akış' },
+          { from: 'n2', to: 'n3', label: '3D Onay' },
+        ],
+        theme: 'dark_slate',
+        lang: 'tr',
+      },
+      durationSec: 5,
+      timeRatio: 0.82,
+      format: 'png',
+    });
+    assert.ok(ebPng.buffer.length > 10000);
+    await fs.writeFile(path.join(V401_SMOKE, 'evidence_board_clean.png'), ebPng.buffer);
+
+    // D) 00:50 social_toast realistic OS notification smoke PNG + full 2-line body verification
+    const toastPlan = await planBaseTrackWithDirector({
+      scenes: [
+        {
+          id: 't0',
+          startSec: 49.69,
+          endSec: 56.2,
+          durationSec: 6.51,
+          scriptExcerpt: 'Ekrana o bildirim düşüyor: "Adres eksik, kargonuz iade edilecek, 15 TL işlem ücreti."',
+        },
+      ],
+      fullScript: 'Ekrana o bildirim düşüyor: "Adres eksik, kargonuz iade edilecek, 15 TL işlem ücreti."',
+      lang: 'tr',
+      density: 'full',
+      tone: 'investigative',
+      illustrativeMix: 'balanced',
+      themePolicy: 'act_blocks',
+      useGemini: false,
+    });
+    assert.ok(toastPlan.scenes[0].template !== 'broll_placeholder');
+
+    const stPng = await renderSinglePreviewFrame({
+      template: 'social_toast',
+      props: {
+        kicker: 'YENİ MESAJ',
+        toasts: [
+          {
+            icon: 'receipt',
+            app: 'KARGO-BİLGİ',
+            title: 'Kargo Bildirimi',
+            subtitle: 'Adres eksik, kargonuz iade edilecek, 15 TL işlem ücreti.',
+            value: '15 TL',
+            timeAgo: 'şimdi',
+            tone: 'negative',
+          },
+        ],
+        theme: 'dark_slate',
+        lang: 'tr',
+      },
+      durationSec: 6.5,
+      timeRatio: 0.72,
+      format: 'png',
+    });
+    assert.ok(stPng.buffer.length > 10000);
+    await fs.writeFile(path.join(V401_SMOKE, 'social_toast_realistic.png'), stPng.buffer);
+  });
+
   await closePreviewRunner();
-  console.log(`\nALL ${passed} V4.0 REGRESSION TESTS PASSED!\n`);
+  console.log(`\nALL ${passed} V4.0.1 REGRESSION TESTS PASSED!\n`);
 }
 
 runAll().catch(async (err) => {

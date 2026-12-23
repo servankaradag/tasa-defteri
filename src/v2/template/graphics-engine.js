@@ -6011,14 +6011,20 @@ function drawBrowserCard(props, currentMs, durationMs) {
 
 function drawSocialToast(props, currentMs, durationMs) {
   const th = getThemePalette(props);
+  const pal = realisticUiKit.getUiTheme(th);
+  const isTr = isTurkishProps(props);
+  const tSec = currentMs / 1000;
+  const durSec = Math.max(0.4, durationMs / 1000);
+  const normT = clamp01(tSec / durSec);
   const introAlpha = easeOutCubic(clamp01(currentMs / 300));
   const defaultToasts = [
-    { icon: 'bell', app: 'NOTIFICATION', title: 'New Update', subtitle: 'Just now', value: '+1', tone: 'neutral' },
+    { icon: 'bell', app: isTr ? 'MESAJLAR' : 'MESSAGES', title: isTr ? 'Yeni Bildirim' : 'New Update', subtitle: isTr ? 'Detayları kontrol edin.' : 'Check the details now.', value: '+1', tone: 'neutral' },
   ];
   const toasts = (Array.isArray(props.toasts) && props.toasts.length > 0 ? props.toasts : defaultToasts).slice(0, 3);
+  const isSingle = toasts.length === 1;
 
-  const cardW = 1280;
-  const cardH = toasts.length === 3 ? 176 : 196;
+  const cardW = isSingle ? 1240 : 1260;
+  const cardH = isSingle ? 316 : toasts.length === 2 ? 226 : 194;
   const gap = 28;
   const totalH = toasts.length * cardH + (toasts.length - 1) * gap;
   const startY = (HEIGHT - totalH) / 2 + (props.kicker ? 36 : 0);
@@ -6026,13 +6032,20 @@ function drawSocialToast(props, currentMs, durationMs) {
 
   ctx.save();
   if (props.kicker) {
-    drawEditorialKicker(props.kicker, th, introAlpha, Math.max(106, startY - 72), 'bell');
+    const anyNeg = toasts.some((t) => String(t?.tone || '').toLowerCase() === 'negative');
+    realisticUiKit.drawStatusPill(ctx, WIDTH / 2, Math.max(108, startY - 68), smartUpper(cleanDisplayText(props.kicker)), {
+      theme: th.isLight,
+      variant: anyNeg ? 'danger' : 'amber',
+      align: 'center',
+      fontSize: 18,
+      pulseT: anyNeg ? tSec : undefined,
+    });
   }
 
-  const beatStepMs = Math.min(340, Math.max(180, (durationMs * 0.36) / Math.max(1, toasts.length)));
+  const beatStepMs = Math.min(340, Math.max(180, (durationMs * 0.34) / Math.max(1, toasts.length)));
 
   toasts.forEach((toast, idx) => {
-    const st = staggerProgress(currentMs / 1000, idx, 0.12, beatStepMs / 1000, 0.42, 46);
+    const st = staggerProgress(tSec, idx, 0.10, beatStepMs / 1000, 0.42, 42);
     if (st.alpha <= 0.01) return;
     const alpha = st.alpha;
     const pop = st.pop;
@@ -6041,106 +6054,159 @@ function drawSocialToast(props, currentMs, durationMs) {
     const tone = ['positive', 'negative', 'neutral'].includes(String(toast?.tone || '').toLowerCase())
       ? String(toast.tone).toLowerCase()
       : 'neutral';
-    const toneColor =
-      tone === 'positive'
-        ? '#22C55E'
-        : tone === 'negative'
-          ? th.danger
-          : th.accent;
-    const toneBg =
-      tone === 'positive'
-        ? 'rgba(34, 197, 94, 0.14)'
-        : tone === 'negative'
-          ? 'rgba(217, 56, 41, 0.15)'
-          : th.badgeFill;
+    const isNeg = tone === 'negative';
+    const isPos = tone === 'positive';
+    const toneColor = isPos ? pal.sage : isNeg ? pal.danger : pal.amber;
+    const toneVariant = isPos ? 'sage' : isNeg ? 'danger' : 'amber';
+
+    // Mid-scene living emphasis pulse so 5-6s notification scenes stay dynamic
+    const midBeat = clamp01((normT - 0.34) / 0.24);
+    const midEase = midBeat * midBeat * (3 - 2 * midBeat);
+    const liveScale = isSingle ? lerp(0.94 + 0.06 * pop, 1.028, midEase * 0.65) : 0.93 + 0.07 * pop;
 
     const cy = startY + idx * (cardH + gap) + slideY;
     const iconName = sanitizeIconName(toast?.icon || 'bell', 'bell');
-    const appLabel = smartUpper(String(toast?.app || 'ALERT').trim());
-    const titleStr = String(toast?.title || '').trim();
-    const subStr = String(toast?.subtitle || '').trim();
-    const valStr = String(toast?.value || '').trim();
+    const appLabel = smartUpper(cleanDisplayText(toast?.app || (isTr ? 'MESAJLAR' : 'MESSAGES')));
+    const titleStr = cleanDisplayText(toast?.title || '');
+    const subStr = cleanDisplayText(toast?.subtitle || '');
+    const valStr = cleanDisplayText(toast?.value || '');
+    const timeAgo = cleanDisplayText(toast?.timeAgo || (isTr ? 'şimdi' : 'now'));
 
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(WIDTH / 2, cy + cardH / 2);
-    ctx.scale(0.92 + 0.08 * pop, 0.92 + 0.08 * pop);
+    ctx.scale(liveScale, liveScale);
     ctx.translate(-WIDTH / 2, -(cy + cardH / 2));
 
-    applyCardShadow(th);
-    drawRoundedRect(cardX, cy, cardW, cardH, 22);
-    ctx.fillStyle = th.cardFill;
-    ctx.fill();
-    clearShadow();
+    // Authentic elevated OS glass/matte notification surface (ZERO red wireframe box!)
+    realisticUiKit.drawElevatedSurface(ctx, cardX, cy, cardW, cardH, {
+      theme: th.isLight,
+      radius: 28,
+      shadowStrength: isNeg ? 1.25 : 1.0,
+      surfaceTop: isNeg
+        ? th.isLight
+          ? '#FFFBF9'
+          : '#21181C'
+        : undefined,
+      surfaceBottom: isNeg
+        ? th.isLight
+          ? '#FDF4F2'
+          : '#171317'
+        : undefined,
+      borderColor: isNeg ? pal.dangerBorder : pal.borderStrong,
+      borderWidth: isNeg ? 1.5 : 1.2,
+      accentBarColor: toneColor,
+      accentBarWidth: 6,
+    });
 
-    ctx.strokeStyle = tone !== 'neutral' ? toneColor : th.cardBorder;
-    ctx.lineWidth = tone !== 'neutral' ? 2.6 : 2;
-    ctx.stroke();
-
-    drawRoundedRect(cardX, cy, 10, cardH, [22, 0, 0, 22]);
-    ctx.fillStyle = toneColor;
-    ctx.fill();
-
-    const iconBoxSize = 84;
-    const iconBoxX = cardX + 42;
-    const iconBoxY = cy + (cardH - iconBoxSize) / 2;
-    drawRoundedRect(iconBoxX, iconBoxY, iconBoxSize, iconBoxSize, 18);
-    ctx.fillStyle = toneBg;
-    ctx.fill();
-    ctx.strokeStyle = toneColor;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    drawIcon(ctx, iconName, iconBoxX + 22, iconBoxY + 22, 40, toneColor, 2.2);
-
-    let valPillW = 0;
-    if (valStr) {
-      const vFont = fitFontSize(valStr, 260, 34, 22, 800, 'mono');
-      ctx.font = fontSpec('mono', vFont, 800);
-      valPillW = Math.min(310, Math.max(136, ctx.measureText(valStr).width + 48));
-      const valPillH = 64;
-      const vx = cardX + cardW - valPillW - 36;
-      const vy = cy + (cardH - valPillH) / 2;
-      drawRoundedRect(vx, vy, valPillW, valPillH, 14);
-      ctx.fillStyle = toneBg;
-      ctx.fill();
-      ctx.strokeStyle = toneColor;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = tone === 'positive' ? (th.isLight ? '#15803D' : '#86EFAC') : tone === 'negative' ? (th.isLight ? th.danger : '#FCA5A5') : th.accent;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(valStr, vx + valPillW / 2, vy + valPillH / 2 + 1);
-
-      if (idx === toasts.length - 1 && valStr) {
-        drawEditorialAccent(
-          'hand_circle',
-          { cx: vx + valPillW / 2, cy: vy + valPillH / 2, w: valPillW + 38, h: valPillH + 26 },
-          currentMs,
-          (120 + idx * beatStepMs) + 420,
-          { color: toneColor, seed: 101 + idx }
-        );
-      }
+    // Left authentic squircle OS app icon (gradient fill + crisp white Lucide vector icon)
+    const iconBoxSize = isSingle ? 92 : 76;
+    const iconBoxX = cardX + 44;
+    const iconBoxY = cy + (isSingle ? 46 : Math.round((cardH - iconBoxSize) / 2));
+    const iconR = Math.round(iconBoxSize * 0.24);
+    const iconGrad = ctx.createLinearGradient(iconBoxX, iconBoxY, iconBoxX, iconBoxY + iconBoxSize);
+    if (isNeg) {
+      iconGrad.addColorStop(0, '#E05656');
+      iconGrad.addColorStop(1, '#B33232');
+    } else if (isPos) {
+      iconGrad.addColorStop(0, '#4A9E79');
+      iconGrad.addColorStop(1, '#2E6F53');
+    } else {
+      iconGrad.addColorStop(0, '#E0A432');
+      iconGrad.addColorStop(1, '#B27A18');
     }
+    drawRoundedRect(iconBoxX, iconBoxY, iconBoxSize, iconBoxSize, iconR);
+    ctx.fillStyle = iconGrad;
+    ctx.fill();
+    const icGlyph = Math.round(iconBoxSize * 0.46);
+    drawIcon(
+      ctx,
+      iconName,
+      iconBoxX + Math.round((iconBoxSize - icGlyph) / 2),
+      iconBoxY + Math.round((iconBoxSize - icGlyph) / 2),
+      icGlyph,
+      '#FFFFFF',
+      2.3
+    );
 
     const textX = iconBoxX + iconBoxSize + 32;
-    const textMaxW = cardW - (textX - cardX) - (valPillW > 0 ? valPillW + 64 : 44);
+    const rightPad = 42;
+
+    // Top row: Sender/App name left + timestamp right
+    const topRowY = cy + (isSingle ? 52 : 38);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-
-    ctx.font = fontSpec('mono', 18, 800);
+    ctx.font = fontSpec('mono', isSingle ? 19 : 17, 600);
     ctx.fillStyle = toneColor;
-    ctx.fillText(appLabel.slice(0, 28), textX, cy + (subStr ? 42 : 56));
+    ctx.fillText(appLabel.slice(0, 28), textX, topRowY);
 
-    const tSize = fitFontSize(titleStr, textMaxW, 38, 24, 800, 'body');
-    ctx.font = fontSpec('body', tSize, 800);
-    ctx.fillStyle = th.text;
-    ctx.fillText(titleStr, textX, cy + (subStr ? cardH * 0.52 : cardH * 0.62));
+    ctx.textAlign = 'right';
+    ctx.font = fontSpec('body', isSingle ? 18 : 16, 500);
+    ctx.fillStyle = pal.muted;
+    ctx.fillText(timeAgo, cardX + cardW - rightPad, topRowY);
 
+    // Value status pill (top-right / right side with smooth mid-scene highlight pulse)
+    let reservedRight = rightPad;
+    if (valStr) {
+      const pillFs = isSingle ? 24 : 20;
+      const pillH = isSingle ? 52 : 44;
+      const pillX = cardX + cardW - rightPad;
+      const pillY = isSingle ? cy + cardH - 58 : cy + cardH / 2 + 12;
+      ctx.save();
+      if (isSingle && midEase > 0.02) {
+        const pulseSc = 1 + 0.05 * midEase;
+        ctx.translate(pillX - 60, pillY);
+        ctx.scale(pulseSc, pulseSc);
+        ctx.translate(-(pillX - 60), -pillY);
+      }
+      const pillDims = realisticUiKit.drawStatusPill(ctx, pillX, pillY, valStr, {
+        theme: th.isLight,
+        variant: toneVariant,
+        align: 'right',
+        fontSize: pillFs,
+        height: pillH,
+        padX: 20,
+        pulseT: isNeg ? tSec : undefined,
+      });
+      ctx.restore();
+      if (!isSingle) reservedRight = pillDims.width + rightPad + 24;
+    }
+
+    const textMaxW = cardW - (textX - cardX) - reservedRight;
+
+    // Bold notification headline
+    const tSize = fitFontSize(titleStr, textMaxW, isSingle ? 40 : 32, 24, 700, 'body');
+    ctx.font = fontSpec('body', tSize, 700);
+    ctx.fillStyle = pal.text;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const titleY = isSingle ? cy + 106 : cy + (subStr ? 84 : cardH * 0.56);
+    ctx.fillText(titleStr, textX, titleY);
+
+    // Wrapped 2-line rich notification body (never a cramped single-line stub!)
     if (subStr) {
-      const sSize = fitFontSize(subStr, textMaxW, 24, 17, 600, 'body');
-      ctx.font = fontSpec('body', sSize, 600);
-      ctx.fillStyle = th.muted;
-      ctx.fillText(subStr, textX, cy + cardH - 36);
+      const sSize = isSingle ? 28 : 22;
+      ctx.font = fontSpec('body', sSize, 400);
+      ctx.fillStyle = th.isLight ? '#374151' : '#C9D0DA';
+      const subLines = wrapTextLines(subStr, isSingle ? cardW - (textX - cardX) - 220 : textMaxW).slice(0, isSingle ? 3 : 2);
+      const lineH = Math.round(sSize * 1.38);
+      const subStartY = isSingle ? cy + 162 : cy + 126;
+      subLines.forEach((ln, li) => {
+        ctx.fillText(ln, textX, subStartY + li * lineH);
+      });
+    }
+
+    // Subtle bottom interaction hint bar for single notification card
+    if (isSingle && isNeg) {
+      const barY = cy + cardH - 58;
+      ctx.font = fontSpec('mono', 17, 500);
+      ctx.fillStyle = lerp(0.55, 0.95, midEase) > 0.7 ? pal.iosBlue : pal.muted;
+      ctx.textAlign = 'left';
+      ctx.fillText(
+        isTr ? 'Onaylamak için bağlantıya dokunun →' : 'Tap link to confirm delivery →',
+        textX,
+        barY
+      );
     }
 
     ctx.restore();
@@ -7985,8 +8051,72 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
     nodeMap.set(nd.id, { ...nd, idx, cx, cy, w: cardW, h: cardH, tiltRad: (tiltDeg * Math.PI) / 180, pinX, pinY, beatT: nodeBeats[idx] });
   });
 
-  // Draw pinned cards first
+  // V4.0.1 Z-ORDER FIX: Draw connecting red detective strings FIRST (in background layer BEHIND all cards),
+  // anchored cleanly at outer card edges so NO red string can EVER cross over any card title or note!
   const unknownArriveSec = new Map();
+  const deferredLinkLabels = [];
+  validLinks.forEach((lk, li) => {
+    const a = nodeMap.get(lk.from);
+    const b = nodeMap.get(lk.to);
+    if (!a || !b) return;
+    const minNodeReady = Math.max(a.beatT, b.beatT) + 0.14;
+    const linkBeat = Math.max(
+      minNodeReady,
+      resolveBeatTime(props, lk.at, 0.34 + li * (0.36 / Math.max(1, validLinks.length)), durSec)
+    );
+    const lp = drawStroke(tSec, linkBeat, 0.42);
+    if (b.unknown) {
+      const prev = unknownArriveSec.get(b.id) ?? Infinity;
+      unknownArriveSec.set(b.id, Math.min(prev, linkBeat + 0.34));
+    }
+    if (a.unknown) {
+      const prev = unknownArriveSec.get(a.id) ?? Infinity;
+      unknownArriveSec.set(a.id, Math.min(prev, linkBeat + 0.34));
+    }
+    if (lp <= 0.01) return;
+
+    // Pick outer-edge anchor points facing each other (bottom->top for vertical links, side->side for horizontal)
+    const dx = b.cx - a.cx;
+    const dy = b.cy - a.cy;
+    let ax = a.cx;
+    let ay = a.cy;
+    let bx = b.cx;
+    let by = b.cy;
+    if (Math.abs(dy) >= Math.abs(dx) * 0.55) {
+      ay = dy > 0 ? a.cy + a.h / 2 - 4 : a.cy - a.h / 2 + 4;
+      by = dy > 0 ? b.cy - b.h / 2 + 4 : b.cy + b.h / 2 - 4;
+    } else {
+      ax = dx > 0 ? a.cx + a.w / 2 - 4 : a.cx - a.w / 2 + 4;
+      bx = dx > 0 ? b.cx - b.w / 2 + 4 : b.cx + b.w / 2 - 4;
+    }
+
+    const midX = (ax + bx) / 2;
+    const sag = Math.min(44, Math.max(16, Math.hypot(bx - ax, by - ay) * 0.08));
+    const midY = (ay + by) / 2 + sag;
+
+    if (rc) {
+      const strD = rc.generator.curve(
+        [
+          [ax, ay],
+          [midX, midY],
+          [bx, by],
+        ],
+        {
+          stroke: '#E04848',
+          strokeWidth: 3.4,
+          roughness: 1.05,
+          seed: _activeSceneSeed + 1501 + li * 13,
+        }
+      );
+      drawOnDrawable(ctx, rc, strD, lp, { stroke: '#E04848', strokeWidth: 3.4 });
+    }
+
+    if (lk.label && lp > 0.65) {
+      deferredLinkLabels.push({ label: lk.label, midX, midY, lAlpha: clamp01((lp - 0.65) / 0.35) });
+    }
+  });
+
+  // Draw solid opaque pinned cards ON TOP of strings so zero text is ever obscured
   nodes.forEach((nd) => {
     const g = nodeMap.get(nd.id);
     const pop = popEmphasis(tSec, g.beatT, 0.36, 1.4);
@@ -8009,7 +8139,7 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
       if (g.unknown) {
         ctx.save();
         ctx.setLineDash([10, 8]);
-        ctx.strokeStyle = '#D93829';
+        ctx.strokeStyle = '#E04848';
         ctx.lineWidth = 3;
         drawRoundedRect(-g.w / 2 + 3, -g.h / 2 + 3, g.w - 6, g.h - 6, 12);
         ctx.stroke();
@@ -8025,7 +8155,7 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
         rc.draw(frameD);
       }
       const cornerHat = rc.generator.rectangle(-g.w / 2 + 12, -g.h / 2 + 12, 46, 10, {
-        fill: g.unknown ? 'rgba(217, 56, 41, 0.35)' : 'rgba(229, 169, 60, 0.32)',
+        fill: g.unknown ? 'rgba(224, 72, 72, 0.35)' : 'rgba(229, 169, 60, 0.32)',
         fillStyle: 'hachure',
         hachureGap: 5,
         stroke: 'none',
@@ -8039,10 +8169,10 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
     const icX = -g.w / 2 + 24;
     const icY = -12;
     drawRoundedRect(icX, icY - icBoxSize / 2, icBoxSize, icBoxSize, 13);
-    ctx.fillStyle = g.unknown ? 'rgba(217, 56, 41, 0.16)' : 'rgba(229, 169, 60, 0.14)';
+    ctx.fillStyle = g.unknown ? 'rgba(224, 72, 72, 0.16)' : 'rgba(229, 169, 60, 0.14)';
     ctx.fill();
     if (g.unknown) {
-      ctx.fillStyle = '#D93829';
+      ctx.fillStyle = '#E04848';
       ctx.font = fontSpec('mono', 32, 900);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -8068,14 +8198,14 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
     if (g.note) {
       const nFs = fitFontSize(g.note, g.w - 48, 20, 15, 600, 'body');
       ctx.font = fontSpec('body', nFs, 600);
-      ctx.fillStyle = g.unknown ? '#D93829' : th.muted;
+      ctx.fillStyle = g.unknown ? '#E04848' : th.muted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(g.note, -g.w / 2 + 24, g.h / 2 - 32);
     }
 
     // Red pushpin at top-center
-    ctx.fillStyle = '#D93829';
+    ctx.fillStyle = '#E04848';
     ctx.beginPath();
     ctx.arc(0, -g.h / 2 + 16, 10, 0, Math.PI * 2);
     ctx.fill();
@@ -8087,66 +8217,23 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
     ctx.restore();
   });
 
-  // Draw drooping red Rough.js detective strings between pushpins
-  validLinks.forEach((lk, li) => {
-    const a = nodeMap.get(lk.from);
-    const b = nodeMap.get(lk.to);
-    if (!a || !b) return;
-    const minNodeReady = Math.max(a.beatT, b.beatT) + 0.14;
-    const linkBeat = Math.max(
-      minNodeReady,
-      resolveBeatTime(props, lk.at, 0.34 + li * (0.36 / Math.max(1, validLinks.length)), durSec)
-    );
-    const lp = drawStroke(tSec, linkBeat, 0.42);
-    if (b.unknown) {
-      const prev = unknownArriveSec.get(b.id) ?? Infinity;
-      unknownArriveSec.set(b.id, Math.min(prev, linkBeat + 0.34));
-    }
-    if (a.unknown) {
-      const prev = unknownArriveSec.get(a.id) ?? Infinity;
-      unknownArriveSec.set(a.id, Math.min(prev, linkBeat + 0.34));
-    }
-    if (lp <= 0.01) return;
-
-    const midX = (a.pinX + b.pinX) / 2;
-    const sag = Math.min(54, Math.max(22, Math.hypot(b.pinX - a.pinX, b.pinY - a.pinY) * 0.09));
-    const midY = (a.pinY + b.pinY) / 2 + sag;
-
-    if (rc) {
-      const strD = rc.generator.curve(
-        [
-          [a.pinX, a.pinY],
-          [midX, midY],
-          [b.pinX, b.pinY],
-        ],
-        {
-          stroke: '#D93829',
-          strokeWidth: 3.4,
-          roughness: 1.1,
-          seed: _activeSceneSeed + 1501 + li * 13,
-        }
-      );
-      drawOnDrawable(ctx, rc, strD, lp, { stroke: '#D93829', strokeWidth: 3.4 });
-    }
-
-    if (lk.label && lp > 0.65) {
-      const lAlpha = clamp01((lp - 0.65) / 0.35);
-      ctx.save();
-      ctx.globalAlpha = lAlpha;
-      ctx.font = fontSpec('body', 17, 700);
-      const lw = ctx.measureText(lk.label).width + 24;
-      drawRoundedRect(midX - lw / 2, midY - 15, lw, 30, 999);
-      ctx.fillStyle = th.isLight ? '#181A1F' : '#252934';
-      ctx.fill();
-      ctx.strokeStyle = '#D93829';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      ctx.fillStyle = '#F2EFE9';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(lk.label, midX, midY + 1);
-      ctx.restore();
-    }
+  // Render optional link label pills in the clear gap between cards
+  deferredLinkLabels.forEach((lbl) => {
+    ctx.save();
+    ctx.globalAlpha = lbl.lAlpha;
+    ctx.font = fontSpec('body', 17, 700);
+    const lw = ctx.measureText(lbl.label).width + 24;
+    drawRoundedRect(lbl.midX - lw / 2, lbl.midY - 15, lw, 30, 999);
+    ctx.fillStyle = th.isLight ? '#181A1F' : '#252934';
+    ctx.fill();
+    ctx.strokeStyle = '#E04848';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = '#F2EFE9';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lbl.label, lbl.midX, lbl.midY + 1);
+    ctx.restore();
   });
 
   // Unknown node 8 FPS boilSeed red Rough.js ellipse highlight once a string lands on it
@@ -8156,13 +8243,13 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
     const trig = unknownArriveSec.get(nd.id) ?? durSec * 0.62;
     const ep = drawStroke(tSec, trig, 0.40);
     if (rc && ep > 0.01) {
-      const ell = rc.generator.ellipse(g.cx, g.cy, g.w + 46, g.h + 44, {
-        stroke: '#D93829',
-        strokeWidth: 4.2,
-        roughness: 1.55,
+      const ell = rc.generator.ellipse(g.cx, g.cy, g.w + 96, g.h + 78, {
+        stroke: '#E04848',
+        strokeWidth: 4.0,
+        roughness: 1.45,
         seed: boilSeed(_activeSceneSeed + 1621 + g.idx * 17, tSec, 8),
       });
-      drawOnDrawable(ctx, rc, ell, ep, { stroke: '#D93829', strokeWidth: 4.2 });
+      drawOnDrawable(ctx, rc, ell, ep, { stroke: '#E04848', strokeWidth: 4.0 });
     }
   });
 
