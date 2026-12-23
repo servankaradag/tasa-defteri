@@ -2380,7 +2380,7 @@ function drawHighlighterStroke(x, y, w, h, progress, color = 'rgba(255, 224, 51,
 /**
  * Minimal Editorial Money / Currency Coin Icon (for rolling_counter icon: "money").
  */
-function drawMoneyIcon(cx, cy, size = 116, pulse = 0, accent = COLORS.amber) {
+function drawMoneyIcon(cx, cy, size = 116, pulse = 0, accent = COLORS.amber, symbol = '$') {
   const s = size / 116;
   ctx.save();
   ctx.translate(cx, cy);
@@ -2404,7 +2404,7 @@ function drawMoneyIcon(cx, cy, size = 116, pulse = 0, accent = COLORS.amber) {
   ctx.font = fontSpec('mono', 62, 800);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('$', 0, 3);
+  ctx.fillText(symbol, 0, 3);
   ctx.restore();
 }
 
@@ -2496,11 +2496,18 @@ function drawRollingCounter(props, currentMs, durationMs) {
   });
 
   // Local Lucide icons ONLY — legacy red exclamation car icon completely removed!
+  // V4.0.2: On Turkish / TL / lira scenes, NEVER draw a "$" dollar icon under a TL metric — draw crisp "₺" instead!
   const rawIcon = String(props.icon || 'none').trim().toLowerCase();
+  const isTlScene =
+    (isTurkishProps(props) || /\b(tl|lira)\b|₺/iu.test(`${props.prefix || ''} ${props.suffix || ''} ${props.topBadge || ''} ${props.subtitle || ''}`)) &&
+    !/\$|\b(usd|dolar)\b/iu.test(`${props.prefix || ''} ${props.suffix || ''}`);
+  const isLiraBadgeIcon = isTlScene && (rawIcon === 'dollar' || rawIcon === 'money' || rawIcon === 'lira');
   const resolvedIcon =
     !rawIcon || rawIcon === 'none' || rawIcon === 'car' || rawIcon === 'car_alert'
       ? 'none'
-      : sanitizeIconName(rawIcon, 'sparkles');
+      : isLiraBadgeIcon
+        ? 'lira_glyph'
+        : sanitizeIconName(rawIcon, 'sparkles');
   const hasBottomElement = resolvedIcon !== 'none' || Boolean(props.subtitle);
 
   ctx.save();
@@ -2622,7 +2629,15 @@ function drawRollingCounter(props, currentMs, durationMs) {
       ctx.lineWidth = 2.6;
       ctx.stroke();
       const iconSz = 56 * popScale;
-      drawIcon(ctx, resolvedIcon, WIDTH / 2 - iconSz / 2, iconY - iconSz / 2, iconSz, accent, 2.2);
+      if (resolvedIcon === 'lira_glyph') {
+        ctx.fillStyle = accent;
+        ctx.font = fontSpec('mono', Math.round(58 * popScale), 700);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('₺', WIDTH / 2, iconY + 3);
+      } else {
+        drawIcon(ctx, resolvedIcon, WIDTH / 2 - iconSz / 2, iconY - iconSz / 2, iconSz, accent, 2.2);
+      }
       ctx.restore();
     }
   } else if (props.subtitle) {

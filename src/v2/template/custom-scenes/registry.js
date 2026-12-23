@@ -74,7 +74,11 @@ export function listCustomScenes() {
 // ============================================================================
 
 function fmtText(text, helpers) {
-  const clean = helpers.cleanDisplayText(text || '');
+  let raw = String(text || '');
+  // V4.0.2: Strip lone unmatched double quotes so no custom scene displays a broken open quote ("Ya iyi)
+  if ((raw.match(/"/g) || []).length % 2 === 1) raw = raw.replace(/"/g, '');
+  if ((raw.match(/“/g) || []).length !== (raw.match(/”/g) || []).length) raw = raw.replace(/[“”]/g, '');
+  const clean = helpers.cleanDisplayText(raw);
   if (!clean) return '';
   return typeof helpers.formatNumbersInText === 'function'
     ? helpers.formatNumbersInText(clean, helpers.isTr ? 'tr' : 'en')
@@ -1121,11 +1125,11 @@ registerCustomScene({
     const ink = pal.text;
     const subInk = pal.muted;
 
-    // V4.0 Realistic Titanium Smartphone (520x840, ~78% canvas height) on left + bold frameless editorial copy on right
+    // V4.0 / V4.0.2 Realistic Titanium Smartphone (500x840) on left + generous >= 110px horizontal gap before right editorial block
     const phoneIn = enterBlock(t, 0.04, 0.40, 28);
-    const phoneW = 520;
+    const phoneW = 500;
     const phoneH = 840;
-    const phoneX = 205;
+    const phoneX = 185;
     const phoneY = 120 + phoneIn.y * 0.5;
 
     const hookDropP = drawStroke(t, 0.36, 0.66);
@@ -1283,10 +1287,10 @@ registerCustomScene({
       fx.drawMicroLife(ctx, rc, 'ripple', { x: snagX - 84, y: snagY - 84, w: 168, h: 168 }, t, seed + 131, { color: danger, count: 2, alpha: ripAlpha * 0.72 });
     }
 
-    // Right-side clean frameless editorial message block (mobile-legible 68-80px!)
+    // Right-side clean frameless editorial message block (guaranteed >= 110px clearance from phone/hook!)
     const rightIn = enterBlock(t, 0.16, 0.40, 22);
-    const rx = 860;
-    const maxRw = 880;
+    const rx = 884;
+    const maxRw = 856;
     const cap = props.caption !== undefined && props.caption !== ''
       ? props.caption
       : (isTr ? 'Küçük bir ücret. Görünmeyen bir kanca.' : 'One tiny fee. One hidden hook.');

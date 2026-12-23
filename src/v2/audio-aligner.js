@@ -123,6 +123,55 @@ function restoreDots(text) {
   return String(text || '').replace(new RegExp(DOT_SENTINEL, 'g'), '.');
 }
 
+const NO_SPLIT_AFTER_MODIFIER = new Set([
+  'yüzlerce', 'binlerce', 'milyonlarca', 'milyarlarca', 'onlarca',
+  'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz', 'on',
+  'her', 'bu', 'şu', 'o', 'tüm', 'bütün', 'hiçbir', 'sadece', 'yalnızca',
+  'en', 'çok', 'daha', 'kredi', 'banka', 'kargo', 'gerçek', 'sahte', 'teknik',
+  'karşıdaki', 'yeni', 'eski', 'son', 'ilk', 'görüşmek', 'olmak', 'tam',
+  'a', 'an', 'the', 'every', 'each', 'hundreds', 'thousands', 'millions',
+]);
+
+const NO_SPLIT_BEFORE_HEAD_NOUN = new Set([
+  'kişi', 'kişiye', 'kişinin', 'kişiyi', 'kişiden', 'lira', 'liralık', 'tl', 'dolar', 'euro',
+  'mesaj', 'mesajı', 'mesajlar', 'kart', 'kartı', 'kartını', 'numara', 'numaranı',
+  'site', 'sitesi', 'sitesinde', 'uygulama', 'şifre', 'şifreyi', 'şifresini', 'kod', 'kodu', 'koda',
+  'haneli', 'dakika', 'saniye', 'saat', 'gün', 'yıl', 'kez', 'defa', 'tane', 'adet',
+  'üzere', 'olarak', 'bilgi', 'bilgiye', 'kuyumcu', 'dolandırıcıya', 'fabrika', 'fabrikası',
+]);
+
+/**
+ * V4.0.2: Prevents splitting right between a quantifier/adjective/number and its immediately following noun
+ * (e.g. "Sahada yüzlerce | kişi de..." -> shifts split before "Sahada" / "yüzlerce" so the noun phrase stays whole!).
+ */
+function adjustSplitForModifierNoun(words, splitIdx, minIdx, maxIdx) {
+  let idx = splitIdx;
+  for (let guard = 0; guard < 3; guard++) {
+    if (idx <= minIdx || idx >= words.length) break;
+    const prevRaw = words[idx - 1] || '';
+    const nextRaw = words[idx] || '';
+    // Never shift across explicit sentence/clause punctuation
+    if (/[.!?…;:—–,]["'”’)\]]*$/.test(prevRaw)) break;
+    const prevNorm = prevRaw.toLocaleLowerCase('tr-TR').replace(/^["'“(]+|["'”),.;:!?…]+$/g, '');
+    const nextNorm = nextRaw.toLocaleLowerCase('tr-TR').replace(/^["'“(]+|["'”),.;:!?…]+$/g, '');
+    const isNumMod = /^\d[\d.,]*$/.test(prevNorm);
+    const badBoundary =
+      NO_SPLIT_AFTER_MODIFIER.has(prevNorm) ||
+      isNumMod ||
+      NO_SPLIT_BEFORE_HEAD_NOUN.has(nextNorm);
+    if (!badBoundary) break;
+    if (idx - 1 >= minIdx) {
+      idx -= 1;
+    } else if (idx + 1 <= maxIdx) {
+      idx += 1;
+      break;
+    } else {
+      break;
+    }
+  }
+  return idx;
+}
+
 function countWords(str) {
   return String(str || '').trim().split(/\s+/).filter(Boolean).length;
 }
@@ -188,6 +237,8 @@ function splitLongSentenceNaturally(sentence, { maxWords = 22, minHalfWords = 5,
       return [words.join(' ')];
     }
   }
+
+  splitAt = adjustSplitForModifierNoun(words, splitAt, minHalfWords, words.length - minHalfWords);
 
   const left = words.slice(0, splitAt).join(' ').trim();
   const right = words.slice(splitAt).join(' ').trim();
@@ -926,8 +977,8 @@ export function applyAntiFreezePass(
       }
     }
     if (bestConj !== -1) return bestConj;
-    // Priority 4: exact pause-projected word index clamped into [minI, maxI]
-    return Math.max(minI, Math.min(maxI, Math.round(approxIdx)));
+    // Priority 4: exact pause-projected word index clamped into [minI, maxI], keeping modifier+noun phrases intact
+    return adjustSplitForModifierNoun(words, Math.max(minI, Math.min(maxI, Math.round(approxIdx))), minI, maxI);
   };
 
   const splitSingleScene = (scene) => {
@@ -1066,6 +1117,17 @@ export function applyAntiFreezePass(
 
     if (bestCutSec === null || splitWordIdx < minSubWords || textWords.length - splitWordIdx < minSubWords) {
       return null;
+    }
+
+    // V4.0.2: Guarantee splitWordIdx never cuts between quantifier/modifier and noun ("yüzlerce | kişi")
+    const safeSplitIdx = adjustSplitForModifierNoun(textWords, splitWordIdx, minSubWords, textWords.length - minSubWords);
+    if (safeSplitIdx !== splitWordIdx) {
+      splitWordIdx = safeSplitIdx;
+      const newFrac = splitWordIdx / textWords.length;
+      const recut = round3(startSec + dur * newFrac);
+      if (recut - startSec >= minSubSceneSec && endSec - recut >= minSubSceneSec) {
+        bestCutSec = recut;
+      }
     }
 
     const leftText = textWords.slice(0, splitWordIdx).join(' ').trim();

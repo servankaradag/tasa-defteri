@@ -39,6 +39,11 @@ import {
   sanitizeHighlightWord,
   pickMicroSketchForSentence,
   deriveCloudPipelineStagesFromText,
+  isForbiddenVerdictScene,
+  isFinanceSceneContext,
+  isUrgencySceneContext,
+  hasEnoughMagnifierDetail,
+  deriveDecisionBranchFromText,
   planBaseTrackWithDirector,
 } from '../src/v2/auto-director.js';
 import * as realisticUiKit from '../src/v2/template/realistic-ui-kit.js';
@@ -1042,8 +1047,127 @@ async function runAll() {
     await fs.writeFile(path.join(V401_SMOKE, 'trust_badge_illusion.png'), tbiPng.buffer);
   });
 
+  // ---------------------------------------------------------------------------
+  // 12. V4.0.2 Clean Director Polish: Verdict Outro/Bridge Ban, TR TL Zero-$ Icon,
+  //     Magnifier Min-Words & Open Quote Strip, Topic Gates & Modifier-Noun Split Ban
+  // ---------------------------------------------------------------------------
+  await test('12. V4.0.2 verdict outro/bridge ban, TR 15 TL zero-$, magnifier guard, topic gates & modifier-noun split ban', async () => {
+    const V402_SMOKE = path.join(ROOT, 'cache', 'v402_smoke');
+    await fs.mkdir(V402_SMOKE, { recursive: true });
+
+    // A) "Bir sonraki otopside görüşmek üzere" preserves "üzere" AND forbids verdict_stamp_card!
+    const keptOutro = cleanMidSentenceFragment('Bir sonraki otopside görüşmek üzere.', { lang: 'tr', maxWords: 8, maxChars: 64 });
+    assert.ok(/görüşmek üzere/iu.test(keptOutro), `Expected "görüşmek üzere" preserved, got "${keptOutro}"`);
+    assert.equal(isForbiddenVerdictScene('Bir sonraki otopside görüşmek üzere.', 10, 12), true);
+    assert.equal(isForbiddenVerdictScene('Ve daha önemlisi', 4, 12), true);
+    assert.equal(hasEnoughMagnifierDetail('"Ya iyi'), false);
+
+    // B) Bare digit & dangling adjective preservation ("asla sadece 6 haneli koda bakma" NEVER ends in "6")
+    const cleanedSix = cleanMidSentenceFragment(
+      '3D Secure mesajı geldiğinde asla sadece 6 haneli koda bakma.',
+      { lang: 'tr', maxWords: 6, maxChars: 44 }
+    );
+    assert.equal(/\b6$/u.test(cleanedSix), false, `Bare digit "6" truncation leaked: "${cleanedSix}"`);
+    assert.ok(/6 haneli/iu.test(cleanedSix), `Expected "6 haneli" intact in "${cleanedSix}"`);
+
+    // C) Quantifier-noun split ban ("Sahada yüzlerce kişi de..." MUST NOT split as "yüzlerce | kişi")
+    const longQuantLine =
+      'Bu şebeke sadece bir yazılımcıdan oluşmuyor sahada yüzlerce kişi de aynı anda bu sahte panelleri kullanarak çağrı yapıyor.';
+    const qWords = longQuantLine.split(/\s+/).map((w, i, arr) => ({ w, t: Number(((i / arr.length) * 10.0).toFixed(2)) }));
+    const qSplit = applyAntiFreezePass(
+      [{ id: 'q1', startSec: 0, endSec: 10.0, durationSec: 10.0, scriptExcerpt: longQuantLine, words: qWords, template: 'broll_placeholder', props: {} }],
+      [],
+      10.0
+    );
+    assert.ok(qSplit.length >= 2);
+    for (const sc of qSplit) {
+      assert.equal(/yüzlerce$/iu.test(sc.scriptExcerpt.trim()), false, `Split broke "yüzlerce | kişi": "${sc.scriptExcerpt}"`);
+      assert.equal(/^kişi\b/iu.test(sc.scriptExcerpt.trim()), false, `Next scene started with orphan "kişi": "${sc.scriptExcerpt}"`);
+    }
+
+    // D) Full Director Scenario Audit (verdict ban, TR TL zero-$, topic gates, sms_phishing_hook <= 1, zero generic decision_branch)
+    const v402Scenes = [
+      { id: 'd0', startSec: 0, endSec: 5, durationSec: 5, scriptExcerpt: '15.000 lira istese anında silersin ama 15 TL bir simit parası bile değil.' },
+      { id: 'd1', startSec: 5, endSec: 10, durationSec: 5, scriptExcerpt: 'Beyin o an tehlike alarmını kapatıyor ve ödeme ekranına geçiyorsun.' },
+      { id: 'd2', startSec: 10, endSec: 15, durationSec: 5, scriptExcerpt: 'Sızmış e-ticaret veri tabanları üzerinden milyonlarca numara toplanıyor.' },
+      { id: 'd3', startSec: 15, endSec: 20, durationSec: 5, scriptExcerpt: 'Ve daha önemlisi' },
+      { id: 'd4', startSec: 20, endSec: 25, durationSec: 5, scriptExcerpt: '"Ya iyi' },
+      { id: 'd5', startSec: 25, endSec: 30, durationSec: 5, scriptExcerpt: 'O sahte mesajı gidip gerçek kargo şirketinin eski mesajlarının hemen altına diziyor.' },
+      { id: 'd6', startSec: 30, endSec: 35, durationSec: 5, scriptExcerpt: 'Seni o ekrana kredi kartı numaranı yazmaya ikna etmeye çalışıyorlar.' },
+      { id: 'd7', startSec: 35, endSec: 40, durationSec: 5, scriptExcerpt: 'Bir sonraki otopside görüşmek üzere.' },
+    ];
+    const v402Plan = await planBaseTrackWithDirector({
+      scenes: v402Scenes,
+      fullScript: v402Scenes.map((s) => s.scriptExcerpt).join(' '),
+      lang: 'tr',
+      density: 'full',
+      tone: 'investigative',
+      illustrativeMix: 'balanced',
+      themePolicy: 'act_blocks',
+      useGemini: false,
+    });
+    const pOut = v402Plan.scenes;
+
+    // d3 ("Ve daha önemlisi") & d7 ("Bir sonraki otopside görüşmek üzere.") NEVER verdict_stamp_card!
+    assert.notEqual(pOut[3].props?.sceneId, 'verdict_stamp_card', 'Short bridge got verdict_stamp_card!');
+    assert.notEqual(pOut[7].props?.sceneId, 'verdict_stamp_card', 'Outro got verdict_stamp_card!');
+    // d4 ('"Ya iyi') NEVER magnifying_glass_scan AND zero lone open quote!
+    assert.notEqual(pOut[4].props?.sceneId, 'magnifying_glass_scan', 'Short opener got magnifying_glass_scan!');
+    assert.equal(/"[^"]*$/.test(pOut[4].props?.caption || pOut[4].props?.text || ''), false);
+    // d1 ("Beyin o an tehlike alarmını kapatıyor") NEVER gets finance pipe!
+    assert.equal(['revenue_split_chain', 'hidden_cost_stack', 'balance_ledger', 'leaking_pipe_money'].includes(pOut[1].props?.sceneId), false);
+    // d5 ("eski mesajların hemen altına diziyor") NEVER gets urgency_countdown!
+    assert.notEqual(pOut[5].props?.sceneId, 'urgency_countdown', 'Technical SMS thread line got urgency_countdown!');
+    // sms_phishing_hook <= 1 and zero generic "Şüpheli Mesaj Geldiğinde" decision_branch
+    assert.ok(pOut.filter((s) => s.props?.sceneId === 'sms_phishing_hook').length <= 1);
+    assert.equal(/Şüpheli Mesaj Geldiğinde/iu.test(JSON.stringify(pOut)), false);
+    // Zero "$" icon or "$" prefix on Turkish TL scenes
+    for (const sc of pOut) {
+      if (sc.template === 'rolling_counter') {
+        assert.notEqual(sc.props?.icon, 'dollar', 'Turkish TL rolling_counter emitted dollar icon!');
+      }
+    }
+
+    // E) Visual smoke PNGs: TR 15 TL rolling_counter (even with legacy icon:'dollar', MUST render "₺", zero "$") + sms_phishing_hook hook clearance!
+    const tr15Png = await renderSinglePreviewFrame({
+      template: 'rolling_counter',
+      props: {
+        topBadge: 'TUZAK YEMİ',
+        fromValue: 0,
+        toValue: 15,
+        suffix: ' TL',
+        icon: 'dollar', // must auto-convert to crisp "₺" on TR TL scenes!
+        theme: 'dark_slate',
+        lang: 'tr',
+      },
+      durationSec: 4,
+      timeRatio: 0.8,
+      format: 'png',
+    });
+    assert.ok(tr15Png.buffer.length > 8000);
+    await fs.writeFile(path.join(V402_SMOKE, 'tr_15_tl_counter.png'), tr15Png.buffer);
+
+    const smsGapPng = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: {
+        sceneId: 'sms_phishing_hook',
+        title: '15 TL Kargo Ücreti',
+        caption: 'TUTAR TUZAĞI: Küçük bir ücretle tüm kart bilgilerini kopyalıyor.',
+        smsSender: 'KARGO BİLDİRİMİ',
+        smsLink: 'kargo-onay.co/odeme',
+        theme: 'dark_slate',
+        lang: 'tr',
+      },
+      durationSec: 5,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    assert.ok(smsGapPng.buffer.length > 10000);
+    await fs.writeFile(path.join(V402_SMOKE, 'sms_phishing_hook_v402.png'), smsGapPng.buffer);
+  });
+
   await closePreviewRunner();
-  console.log(`\nALL ${passed} V4.0.1 REGRESSION TESTS PASSED!\n`);
+  console.log(`\nALL ${passed} V4.0.2 REGRESSION TESTS PASSED!\n`);
 }
 
 runAll().catch(async (err) => {
