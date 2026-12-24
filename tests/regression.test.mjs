@@ -1166,8 +1166,157 @@ async function runAll() {
     await fs.writeFile(path.join(V402_SMOKE, 'sms_phishing_hook_v402.png'), smsGapPng.buffer);
   });
 
+  // ---------------------------------------------------------------------------
+  // 13. V4.1 Clean Canvas (0 Grid, 0 Top Badges, 0 Bottom Captions), Hard SMS Cap,
+  //     Zero "BUG REPORT" / "Forensic Insight" & Zero-Electron Desktop Launcher Dry-Run
+  // ---------------------------------------------------------------------------
+  await test('13. V4.1 Clean Canvas (0 grid/badges/captions), SMS cap <= 1, zero BUG REPORT/Forensic Insight & Desktop launcher dry-run', async () => {
+    const V41_SMOKE = path.join(ROOT, 'cache', 'v41_smoke');
+    await fs.mkdir(V41_SMOKE, { recursive: true });
+
+    // A) Clean Canvas smoke PNGs (default V4.1: showBackgroundGrid=false, showTopBadges=false, showInfographicCaption=false)
+    const nfClean = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: { sceneId: 'notification_flood', theme: 'dark_slate', lang: 'tr' },
+      durationSec: 6,
+      timeRatio: 0.72,
+      format: 'png',
+    });
+    assert.ok(nfClean.buffer.length > 10000);
+    await fs.writeFile(path.join(V41_SMOKE, 'notification_flood.png'), nfClean.buffer);
+
+    const kbClean = await renderSinglePreviewFrame({
+      template: 'kinetic_beat',
+      props: {
+        kicker: 'UYARI',
+        text: 'Küçük bir 15 TL ücreti, tüm zihinsel güvenlik duvarını kapatır.',
+        highlightWord: '15 TL',
+        theme: 'dark_slate',
+        lang: 'tr',
+      },
+      durationSec: 5,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    const kbWithGridAndBadge = await renderSinglePreviewFrame({
+      template: 'kinetic_beat',
+      props: {
+        kicker: 'UYARI',
+        text: 'Küçük bir 15 TL ücreti, tüm zihinsel güvenlik duvarını kapatır.',
+        highlightWord: '15 TL',
+        theme: 'dark_slate',
+        lang: 'tr',
+        showBackgroundGrid: true,
+        showTopBadges: true,
+      },
+      durationSec: 5,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    assert.ok(kbClean.buffer.length > 8000);
+    assert.notEqual(
+      Buffer.compare(kbClean.buffer, kbWithGridAndBadge.buffer),
+      0,
+      'V4.1 Clean Canvas default must visibly differ from legacy grid+badge mode'
+    );
+    await fs.writeFile(path.join(V41_SMOKE, 'kinetic_beat.png'), kbClean.buffer);
+
+    const tbiClean = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: { sceneId: 'trust_badge_illusion', theme: 'dark_slate', lang: 'tr' },
+      durationSec: 6,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    assert.ok(tbiClean.buffer.length > 10000);
+    await fs.writeFile(path.join(V41_SMOKE, 'trust_badge_illusion.png'), tbiClean.buffer);
+
+    const smsClean = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: {
+        sceneId: 'sms_phishing_hook',
+        title: '15 TL Kargo Ücreti',
+        caption: 'Tek bir sahte bağlantı tüm kart bilgilerini kopyalıyor.',
+        smsSender: 'KARGO-BİLGİ',
+        smsLink: 'kargo-onay.co/odeme',
+        theme: 'dark_slate',
+        lang: 'tr',
+      },
+      durationSec: 5,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    assert.ok(smsClean.buffer.length > 10000);
+    await fs.writeFile(path.join(V41_SMOKE, 'sms_phishing_hook.png'), smsClean.buffer);
+
+    const hlLightClean = await renderSinglePreviewFrame({
+      template: 'headline_card',
+      props: {
+        badge: 'ANALİZ',
+        headline: 'Sızdırılan veriler saniyeler içinde sahte kargo mesajına dönüşüyor.',
+        highlightText: 'sahte kargo mesajına',
+        theme: 'newsprint',
+        lang: 'tr',
+      },
+      durationSec: 5,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    assert.ok(hlLightClean.buffer.length > 8000);
+    await fs.writeFile(path.join(V41_SMOKE, 'headline_light_clean.png'), hlLightClean.buffer);
+
+    // B) Hard sms_phishing_hook <= 1 cap + zero "BUG REPORT" / "Forensic Insight"
+    const multiSmsScenes = [
+      { id: 'ms0', startSec: 0, endSec: 5, durationSec: 5, scriptExcerpt: 'Telefonuna bir kargo SMS linki düşüyor ve adres eksik diyor.' },
+      { id: 'ms1', startSec: 5, endSec: 10, durationSec: 5, scriptExcerpt: 'Ertesi gün yine sahte kargo SMS linki gönderip 15 TL istiyorlar.' },
+      { id: 'ms2', startSec: 10, endSec: 15, durationSec: 5, scriptExcerpt: 'Üçüncü kez aynı sahte kargo SMS bağlantısıyla oltalama deniyorlar.' },
+      { id: 'ms3', startSec: 15, endSec: 20, durationSec: 5, scriptExcerpt: 'Sistemde ciddi bir teknik hata ve güvenlik açığı tespit edildi.' },
+    ];
+    const multiSmsPlan = await planBaseTrackWithDirector({
+      scenes: multiSmsScenes,
+      fullScript: multiSmsScenes.map((s) => s.scriptExcerpt).join(' '),
+      lang: 'tr',
+      density: 'full',
+      tone: 'investigative',
+      illustrativeMix: 'balanced',
+      themePolicy: 'act_blocks',
+      useGemini: false,
+    });
+    const smsCount = multiSmsPlan.scenes.filter(
+      (s) => s.props?.sceneId === 'sms_phishing_hook' || s.props?.sceneId === 'phishing_hook'
+    ).length;
+    assert.ok(smsCount <= 1, `Expected sms_phishing_hook <= 1 globally, got ${smsCount}`);
+    const serializedPlan = JSON.stringify(multiSmsPlan.scenes);
+    assert.equal(/BUG REPORT/i.test(serializedPlan), false, 'BUG REPORT leaked into director plan!');
+    assert.equal(/Forensic Insight/i.test(serializedPlan), false, 'Forensic Insight leaked into director plan!');
+
+    const directorSrc = await fs.readFile(path.join(ROOT, 'src/v2/auto-director.js'), 'utf-8');
+    assert.equal(/'BUG REPORT'|"BUG REPORT"/.test(directorSrc), false, 'BUG REPORT string still exists in auto-director.js');
+
+    // C) Desktop app icons & zero-Electron launcher dry-run verification
+    const icoBuf = await fs.readFile(path.join(ROOT, 'assets', 'app-icon.ico'));
+    assert.equal(icoBuf.subarray(0, 4).toString('hex'), '00000100', 'Invalid ICO magic header in assets/app-icon.ico');
+    assert.ok((await fs.stat(path.join(ROOT, 'assets', 'app-icon.png'))).size > 2000);
+    assert.ok((await fs.stat(path.join(ROOT, 'assets', 'app-icon.svg'))).size > 500);
+
+    const { stdout: launcherDryOut } = await execFileAsync(process.execPath, [
+      path.join(ROOT, 'launcher', 'desktop-app.mjs'),
+      '--dry-run',
+    ]);
+    const launcherInfo = JSON.parse(launcherDryOut);
+    assert.equal(launcherInfo.ok, true, 'launcher/desktop-app.mjs --dry-run failed');
+    assert.ok(launcherInfo.browser?.executable, 'No browser executable discovered by launcher');
+
+    const { stdout: installDryOut } = await execFileAsync(process.execPath, [
+      path.join(ROOT, 'launcher', 'install-desktop.mjs'),
+      '--dry-run',
+    ]);
+    const installInfo = JSON.parse(installDryOut);
+    assert.equal(installInfo.ok, true, 'launcher/install-desktop.mjs --dry-run failed');
+  });
+
   await closePreviewRunner();
-  console.log(`\nALL ${passed} V4.0.2 REGRESSION TESTS PASSED!\n`);
+  console.log(`\nALL ${passed} V4.1 REGRESSION TESTS PASSED!\n`);
 }
 
 runAll().catch(async (err) => {

@@ -37,6 +37,8 @@ function up(text, isTr = false) {
 }
 
 function drawCap(ctx, caption, yPos, th, h, alpha = 1) {
+  // V4.1 Clean Canvas: Infographic bottom captions are OFF by default (showInfographicCaption: false)
+  if (h?.showInfographicCaption !== true) return;
   const clean = capFirst(fmt(caption, h), h.isTr);
   if (!clean || alpha <= 0.01) return;
   ctx.save();
@@ -51,6 +53,8 @@ function drawCap(ctx, caption, yPos, th, h, alpha = 1) {
 }
 
 function drawBadge(ctx, text, x, y, th, h, color = null, alpha = 1) {
+  // V4.1 Clean Canvas: Artificial top slide pills (y <= 165) are OFF by default (showTopBadges: false)
+  if (y <= 165 && h?.showTopBadges !== true) return;
   const clean = fmt(text, h);
   if (!clean || alpha <= 0.01) return;
   const lbl = up(clean, h.isTr);
@@ -1086,15 +1090,17 @@ export const V38_PACK_B_EVERGREEN = [
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      ui.drawStatusPill(ctx, 960, 118, badge, {
-        theme: th.isLight,
-        variant: 'danger',
-        align: 'center',
-        fontSize: 18,
-        pulseT: t,
-      });
+      if (h.showTopBadges === true) {
+        ui.drawStatusPill(ctx, 960, 118, badge, {
+          theme: th.isLight,
+          variant: 'danger',
+          align: 'center',
+          fontSize: 18,
+          pulseT: t,
+        });
+      }
 
-      const y = 264 + intro.y;
+      const y = (h.showTopBadges === true ? 264 : 330) + intro.y;
       const bh = 380;
       const bw = 440;
       const lx = 136;
@@ -1240,19 +1246,21 @@ export const V38_PACK_B_EVERGREEN = [
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      ui.drawStatusPill(ctx, 960, 118, badge, {
-        theme: th.isLight,
-        variant: activeStage === 2 ? 'danger' : 'amber',
-        align: 'center',
-        fontSize: 18,
-        pulseT: t,
-      });
+      if (h.showTopBadges === true) {
+        ui.drawStatusPill(ctx, 960, 118, badge, {
+          theme: th.isLight,
+          variant: activeStage === 2 ? 'danger' : 'amber',
+          align: 'center',
+          fontSize: 18,
+          pulseT: t,
+        });
+      }
 
       const cw = 480;
       const ch = 410;
       const gap = 84;
       const startX = (1920 - (cw * 3 + gap * 2)) / 2;
-      const y = 260 + intro.y;
+      const y = (h.showTopBadges === true ? 260 : 326) + intro.y;
       const midY = y + ch / 2;
 
       // Draw animated connector data pipes FIRST behind windows
@@ -1497,7 +1505,7 @@ export const V38_PACK_B_EVERGREEN = [
       const cardW = 1140;
       const cardH = 580;
       const cardX = (1920 - cardW) / 2;
-      const cardY = 175 + intro.y;
+      const cardY = (h.showInfographicCaption === true ? 175 : 242) + intro.y;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
@@ -1920,7 +1928,7 @@ export const V38_PACK_B_EVERGREEN = [
       const cw = 1140;
       const ch = 490;
       const cx = 960 - cw / 2;
-      const cy = 215 + intro.y;
+      const cy = (h.showTopBadges === true ? 215 : 288) + intro.y;
       const ui = h.ui;
       const pal = ui.getUiTheme(th);
 

@@ -137,6 +137,7 @@ function getThemePalette(props) {
 
 let _activeLang = 'en';
 let _activeTone = 'documentary';
+let _activeProps = {};
 
 /**
  * Locale-aware number formatter:
@@ -709,7 +710,7 @@ function drawRoundedRect(x, y, w, h, r) {
   ctx.roundRect(x, y, w, h, r);
 }
 
-function drawEditorialBackdrop(accentColor = COLORS.amber, zoomScale = 1.0, theme = THEMES.dark_slate, panX = 0, panY = 0) {
+function drawEditorialBackdrop(accentColor = COLORS.amber, zoomScale = 1.0, theme = THEMES.dark_slate, panX = 0, panY = 0, showGrid = false) {
   const th = theme || THEMES.dark_slate;
   ctx.save();
   if (zoomScale !== 1.0 || panX !== 0 || panY !== 0) {
@@ -724,40 +725,42 @@ function drawEditorialBackdrop(accentColor = COLORS.amber, zoomScale = 1.0, them
   ctx.fillStyle = grad;
   ctx.fillRect(-140, -140, WIDTH + 280, HEIGHT + 280);
 
-  // Subtle millimeter / blueprint minor grid (3% opacity) + major architectural grid (5%)
-  ctx.strokeStyle = th.isLight ? 'rgba(20, 21, 24, 0.026)' : 'rgba(242, 239, 233, 0.024)';
-  ctx.lineWidth = 1;
-  const minorStep = 30;
-  ctx.beginPath();
-  for (let x = -120; x < WIDTH + 120; x += minorStep) {
-    ctx.moveTo(x + 0.5, -120);
-    ctx.lineTo(x + 0.5, HEIGHT + 120);
-  }
-  for (let y = -120; y < HEIGHT + 120; y += minorStep) {
-    ctx.moveTo(-120, y + 0.5);
-    ctx.lineTo(WIDTH + 120, y + 0.5);
-  }
-  ctx.stroke();
+  // V4.1 Clean Canvas: background notebook/architectural grid & border lines are OFF by default (showBackgroundGrid: false)
+  if (showGrid) {
+    ctx.strokeStyle = th.isLight ? 'rgba(20, 21, 24, 0.026)' : 'rgba(242, 239, 233, 0.024)';
+    ctx.lineWidth = 1;
+    const minorStep = 30;
+    ctx.beginPath();
+    for (let x = -120; x < WIDTH + 120; x += minorStep) {
+      ctx.moveTo(x + 0.5, -120);
+      ctx.lineTo(x + 0.5, HEIGHT + 120);
+    }
+    for (let y = -120; y < HEIGHT + 120; y += minorStep) {
+      ctx.moveTo(-120, y + 0.5);
+      ctx.lineTo(WIDTH + 120, y + 0.5);
+    }
+    ctx.stroke();
 
-  ctx.strokeStyle = th.grid;
-  ctx.lineWidth = 1.1;
-  const majorStep = 120;
-  ctx.beginPath();
-  for (let x = -120; x < WIDTH + 120; x += majorStep) {
-    ctx.moveTo(x + 0.5, -120);
-    ctx.lineTo(x + 0.5, HEIGHT + 120);
+    ctx.strokeStyle = th.grid;
+    ctx.lineWidth = 1.1;
+    const majorStep = 120;
+    ctx.beginPath();
+    for (let x = -120; x < WIDTH + 120; x += majorStep) {
+      ctx.moveTo(x + 0.5, -120);
+      ctx.lineTo(x + 0.5, HEIGHT + 120);
+    }
+    for (let y = -120; y < HEIGHT + 120; y += majorStep) {
+      ctx.moveTo(-120, y + 0.5);
+      ctx.lineTo(WIDTH + 120, y + 0.5);
+    }
+    ctx.stroke();
   }
-  for (let y = -120; y < HEIGHT + 120; y += majorStep) {
-    ctx.moveTo(-120, y + 0.5);
-    ctx.lineTo(WIDTH + 120, y + 0.5);
-  }
-  ctx.stroke();
 
   if (!th.isLight) {
-    const glow = ctx.createRadialGradient(WIDTH / 2, HEIGHT * 0.45, 40, WIDTH / 2, HEIGHT * 0.45, 560);
+    const glow = ctx.createRadialGradient(WIDTH / 2, HEIGHT * 0.48, 40, WIDTH / 2, HEIGHT * 0.48, 600);
     glow.addColorStop(
       0,
-      accentColor === COLORS.danger ? 'rgba(239, 68, 68, 0.14)' : 'rgba(255, 170, 0, 0.13)'
+      accentColor === COLORS.danger ? 'rgba(239, 68, 68, 0.11)' : 'rgba(255, 170, 0, 0.10)'
     );
     glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = glow;
@@ -767,13 +770,15 @@ function drawEditorialBackdrop(accentColor = COLORS.amber, zoomScale = 1.0, them
   // Soft editorial edge vignette for depth
   const vig = ctx.createRadialGradient(WIDTH / 2, HEIGHT / 2, 420, WIDTH / 2, HEIGHT / 2, 1220);
   vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  vig.addColorStop(1, th.isLight ? 'rgba(42, 35, 24, 0.13)' : 'rgba(0, 0, 0, 0.34)');
+  vig.addColorStop(1, th.isLight ? 'rgba(42, 35, 24, 0.11)' : 'rgba(0, 0, 0, 0.34)');
   ctx.fillStyle = vig;
   ctx.fillRect(-140, -140, WIDTH + 280, HEIGHT + 280);
 
-  ctx.strokeStyle = th.frameStroke;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(48, 48, WIDTH - 96, HEIGHT - 96);
+  if (showGrid) {
+    ctx.strokeStyle = th.frameStroke;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(48, 48, WIDTH - 96, HEIGHT - 96);
+  }
   ctx.restore();
 }
 
@@ -1882,6 +1887,8 @@ function resolveFooterVisualMode(props = {}) {
  * - ProRes 4444 alpha safe: watermark is skipped in transparent/chroma modes.
  */
 function drawCardFooter(ctx2d, roughCanvas, opts = {}) {
+  // V4.1 Clean Canvas: bottom footer / caption overlays are OFF by default (keeps bottom clear for YouTube captions)
+  if (opts?.props?.showInfographicCaption !== true) return;
   const {
     props = {},
     th = THEMES.dark_slate,
@@ -2515,10 +2522,10 @@ function drawRollingCounter(props, currentMs, durationMs) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Top minimal badge with spring pop (localized for TR/EN: TOTAL -> TOPLAM)
-  const rawTopBadge = cleanDisplayText(props.topBadge || props.yearBadge || props.eyebrow || '');
-  const topBadge = smartUpper(localizeLabel(rawTopBadge, props));
-  const numBaseY = hasBottomElement ? 470 : topBadge ? 520 : 500;
+  // V4.1 Clean Canvas: Top pill badges are OFF by default (showTopBadges: false)
+  const rawTopBadge = props.showTopBadges === true ? cleanDisplayText(props.topBadge || props.yearBadge || props.eyebrow || '') : '';
+  const topBadge = rawTopBadge ? smartUpper(localizeLabel(rawTopBadge, props)) : '';
+  const numBaseY = hasBottomElement ? 465 : 530;
   const pillBaseY = hasBottomElement ? 265 : 315;
   const barBaseY = numBaseY + 128;
 
@@ -2674,6 +2681,8 @@ function smartUpper(str) {
 }
 
 function drawEditorialKicker(kicker, th, alpha = 1, yPos = 96, iconName = '') {
+  // V4.1 Clean Canvas: Artificial top slide kicker pills are OFF by default (showTopBadges: false)
+  if (_activeProps?.showTopBadges !== true) return;
   const txt = String(kicker || '').trim();
   if (!txt) return;
   ctx.save();
@@ -3326,7 +3335,7 @@ function drawHeadlineCard(props, currentMs, durationMs) {
 
     const isStory = isStoryToneProps(props);
     const rawSourceCandidate =
-      props.source === ''
+      props.showTopBadges !== true || props.source === ''
         ? ''
         : props.source || (isStory ? '' : isTurkishProps(props) ? 'KRİTİK NOKTA' : 'KEY POINT');
     const localizedSource = rawSourceCandidate ? smartUpper(localizeLabel(rawSourceCandidate, props)) : '';
@@ -5078,7 +5087,9 @@ function drawCalloutZoom(props, currentMs, durationMs) {
   ctx.fill();
 
   const isStory = isStoryToneProps(props);
-  const rawSourceCandidate = props.sourceLabel === '' ? '' : props.sourceLabel || (isStory ? '' : 'KEY EXCERPT');
+  const rawSourceCandidate = props.showTopBadges === true
+    ? (props.sourceLabel === '' ? '' : props.sourceLabel || (isStory ? '' : 'KEY EXCERPT'))
+    : '';
   const localizedSource = rawSourceCandidate ? smartUpper(localizeLabel(rawSourceCandidate, props)) : '';
   const sourceLbl = isStory && isCorporateBadgeForStory(localizedSource) ? '' : localizedSource;
   if (sourceLbl) {
@@ -6046,11 +6057,12 @@ function drawSocialToast(props, currentMs, durationMs) {
   const cardH = isSingle ? 316 : toasts.length === 2 ? 226 : 194;
   const gap = 28;
   const totalH = toasts.length * cardH + (toasts.length - 1) * gap;
-  const startY = (HEIGHT - totalH) / 2 + (props.kicker ? 36 : 0);
+  const showKicker = props.showTopBadges === true && Boolean(props.kicker);
+  const startY = (HEIGHT - totalH) / 2 + (showKicker ? 36 : 0);
   const cardX = (WIDTH - cardW) / 2;
 
   ctx.save();
-  if (props.kicker) {
+  if (showKicker) {
     const anyNeg = toasts.some((t) => String(t?.tone || '').toLowerCase() === 'negative');
     realisticUiKit.drawStatusPill(ctx, WIDTH / 2, Math.max(108, startY - 68), smartUpper(cleanDisplayText(props.kicker)), {
       theme: th.isLight,
@@ -6242,12 +6254,19 @@ function drawQuoteCard(props, currentMs, durationMs) {
   const th = getThemePalette(props);
   const intro = enterBlock(currentMs / 1000, 0, 0.38, 22);
   const quote = formatNumbersInText(cleanDisplayText(props.quote || props.text || 'Clarity beats complexity.'), _activeLang);
-  const rawKicker = cleanDisplayText(props.kicker || '');
+  const rawKicker = props.showTopBadges === true ? cleanDisplayText(props.kicker || '') : '';
   const localizedKicker = rawKicker ? localizeLabel(rawKicker, props) : '';
   const kicker = isStoryToneProps(props) && isCorporateBadgeForStory(localizedKicker) ? '' : localizedKicker;
   const rawAttr = cleanDisplayText(props.attribution || '');
-  const GENERIC_ATTRS = new Set(['yazar', 'author', 'temel ilke', 'core principle', 'anonim', 'anonymous', 'unknown', 'editör', 'editor', 'kaynak', 'source', 'not', 'note']);
-  const attribution = GENERIC_ATTRS.has(rawAttr.toLocaleLowerCase('tr-TR')) ? '' : rawAttr;
+  const GENERIC_ATTRS = new Set([
+    'yazar', 'author', 'temel ilke', 'core principle', 'anonim', 'anonymous', 'unknown',
+    'editör', 'editor', 'kaynak', 'source', 'not', 'note',
+    'forensic insight', 'editorial insight', 'system insight', 'key insight', 'analysis', 'analiz', 'adli analiz',
+  ]);
+  const attribution =
+    props.showTopBadges !== true || GENERIC_ATTRS.has(rawAttr.toLocaleLowerCase('tr-TR'))
+      ? ''
+      : rawAttr;
   const highlightWord = formatNumbersInText(cleanDisplayText(props.highlightWord || ''), _activeLang);
 
   // V3.9 Mobile-First Frameless Editorial Quote Layout (zero heavy center box, wide 1600px safe canvas, 68-96px display!)
@@ -8173,14 +8192,16 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
         });
         rc.draw(frameD);
       }
-      const cornerHat = rc.generator.rectangle(-g.w / 2 + 12, -g.h / 2 + 12, 46, 10, {
-        fill: g.unknown ? 'rgba(224, 72, 72, 0.35)' : 'rgba(229, 169, 60, 0.32)',
-        fillStyle: 'hachure',
-        hachureGap: 5,
-        stroke: 'none',
-        seed: _activeSceneSeed + 1451 + g.idx,
-      });
-      rc.draw(cornerHat);
+      if (props.showBackgroundGrid === true) {
+        const cornerHat = rc.generator.rectangle(-g.w / 2 + 12, -g.h / 2 + 12, 46, 10, {
+          fill: g.unknown ? 'rgba(224, 72, 72, 0.35)' : 'rgba(229, 169, 60, 0.32)',
+          fillStyle: 'hachure',
+          hachureGap: 5,
+          stroke: 'none',
+          seed: _activeSceneSeed + 1451 + g.idx,
+        });
+        rc.draw(cornerHat);
+      }
     }
 
     // Icon or "?" badge
@@ -9270,6 +9291,7 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
   const p = props || {};
+  _activeProps = p;
   _activeLang = isTurkishProps(p) ? 'tr' : 'en';
   _activeTone = String(p.tone || p._tone || 'documentary').trim().toLowerCase() || 'documentary';
   _activeSceneSeed = computeDeterministicSeed(
@@ -9323,7 +9345,7 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
     ctx.fillStyle = COLORS.chromaGreen;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
   } else if (!isTransparent) {
-    drawEditorialBackdrop(p.accentColor || COLORS.amber, bgScale, getThemePalette(p), bgPanX, bgPanY);
+    drawEditorialBackdrop(p.accentColor || COLORS.amber, bgScale, getThemePalette(p), bgPanX, bgPanY, p.showBackgroundGrid === true);
   }
 
   const tSec = currentMs / 1000;
@@ -9539,6 +9561,9 @@ function drawCustomScene(props, currentMs, durationMs) {
     formatNumbersInText,
     computeProgressiveLineAlpha,
     ui: realisticUiKit,
+    showBackgroundGrid: Boolean(props.showBackgroundGrid === true),
+    showTopBadges: Boolean(props.showTopBadges === true),
+    showInfographicCaption: Boolean(props.showInfographicCaption === true),
     sceneWords: Array.isArray(props._sceneWords) ? props._sceneWords : [],
     seed: _activeSceneSeed,
     isTr: isTurkishProps(props),

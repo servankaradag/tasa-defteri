@@ -12,6 +12,8 @@ output/merged_audio/
 frames/
 tmp/
 cache/
+logs/
+launcher/launch-hidden.vbs
 *.log
 
 # Large Media Files (Audio / Video / Images)
@@ -23,6 +25,7 @@ cache/
 *.wav
 *.m4a
 *.png
+!assets/app-icon.png
 *.jpg
 *.jpeg
 

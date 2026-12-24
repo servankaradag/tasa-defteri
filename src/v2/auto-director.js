@@ -1031,7 +1031,7 @@ function pickCategoryTag(excerpt = '') {
   const l = String(excerpt || '').toLocaleLowerCase('tr-TR');
   if (/\b(episode|bölüm)\b/i.test(l)) return 'EPISODE LOG';
   if (/\b(rule|kural|constraint)\b/i.test(l)) return 'THE RULE';
-  if (/\b(bug|error|crash|fix|broken|hata)\b/i.test(l)) return 'BUG REPORT';
+  if (/\b(bug|error|crash|fix|broken|hata)\b/i.test(l)) return /[çğıöşü]|\bhata\b/i.test(l) ? 'TEKNİK HATA' : 'SYSTEM ISSUE';
   if (/\b(code|script|api|whisper|ffmpeg|playwright|rough\.js|engine|render)\b/i.test(l)) return 'ENGINEERING';
   if (/\b(dollar|\$|fund|budget|cost|price|revenue|payout|stripe|para|bütçe|gelir)\b/i.test(l)) return 'FINANCE';
   if (/\b(follower|views|likes|x\.com|youtube|tiktok|twitter|post|viral|audience|takipçi)\b/i.test(l)) return 'SOCIAL';
@@ -5880,7 +5880,23 @@ function enforceDirectorGuardrails(
         mustReplace = true;
       } else if (sid === 'sms_phishing_hook' || sid === 'phishing_hook') {
         smsPhishSeen++;
-        if (isUnderEightMin && smsPhishSeen > 1) mustReplace = true;
+        if (smsPhishSeen > 1) {
+          const altId = !usedIdsFinal.has('database_leak_grid') && /veri|numara|taban|sız/iu.test(ex)
+            ? 'database_leak_grid'
+            : !usedIdsFinal.has('sms_thread_spoof') && /sms|mesaj|kargo|bildirim/iu.test(ex)
+              ? 'sms_thread_spoof'
+              : null;
+          if (altId) {
+            sc.props = buildCustomScenePropsForText(altId, ex, { lang });
+            usedIdsFinal.add(altId);
+            sc.aiReason = isTr ? `Tekil kanca limiti (<= 1) → ${altId}` : `Single phishing hook cap (<= 1) → ${altId}`;
+            continue;
+          }
+          sc.template = 'quote_card';
+          sc.props = buildGroundedQuoteCard(ex);
+          sc.aiReason = isTr ? 'Tekil kanca limiti (<= 1) → Alıntı Kartı' : 'Single phishing hook cap (<= 1) → Quote Card';
+          continue;
+        }
       }
 
       if (mustReplace) {

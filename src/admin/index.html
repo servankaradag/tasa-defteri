@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tasa Defteri — Multi-Episode Studio & CapCut Infographic Engine</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/app-icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -2821,6 +2822,61 @@
       background: var(--amber);
       color: #111214;
     }
+
+    .engine-health-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.28);
+      color: #86efac;
+      white-space: nowrap;
+    }
+
+    .engine-health-pill.offline {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+
+    .engine-health-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
+    }
+
+    .engine-health-pill.offline .engine-health-dot {
+      background: #ef4444;
+      box-shadow: none;
+    }
+
+    .desktop-quit-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .desktop-quit-btn:hover {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
   </style>
 </head>
 <body>
@@ -2864,11 +2920,18 @@
       </div>
 
       <div class="topbar-right">
+        <div id="engineHealthPill" class="engine-health-pill" title="Render Engine Active">
+          <span class="engine-health-dot"></span>
+          <span id="engineHealthText">Engine Live</span>
+        </div>
         <div class="lang-switch" role="group" aria-label="Interface Language">
           <button id="langBtnEn" class="lang-btn active" type="button" data-lang="en">EN</button>
           <button id="langBtnTr" class="lang-btn" type="button" data-lang="tr">TR</button>
         </div>
         <div id="statusPill" class="status-pill">Ready</div>
+        <button id="desktopShutdownBtn" class="desktop-quit-btn" type="button" title="Stop engine and close studio">
+          ⏻ Quit
+        </button>
       </div>
     </div>
   </header>
@@ -4176,6 +4239,8 @@
       ['Auto-Mascot', 'Otomatik Maskot'],
       ['Transition SFX', 'Geçiş SFX'],
       ['Clean Audio', 'Temiz Ses'],
+      ['Engine Live', 'Motor Aktif'],
+      ['⏻ Quit', '⏻ Kapat'],
       // V2 Audio Merger
       ['Audio Merger', 'Ses Birleştirici'],
       ['1. Add & Order Audio Tracks', '1. Ses Parçalarını Ekle & Sırala'],
@@ -11206,8 +11271,64 @@ Fund Next Build | dollar | fund</textarea>
         } else if (savedSub === 'audiomerger') {
           switchV2SubTab('audiomerger');
         }
-        if (window.location.hash === '#v2' || savedTab === 'v2') {
+        if (window.location.hash.startsWith('#v2') || savedTab === 'v2') {
           switchStudioTab('v2');
+        }
+
+        const shutdownBtn = document.getElementById('desktopShutdownBtn');
+        const healthPill = document.getElementById('engineHealthPill');
+        const healthText = document.getElementById('engineHealthText');
+        const isDesktopMode =
+          window.location.search.includes('desktop=1') || window.location.hash.includes('desktop=1');
+        if (isDesktopMode) {
+          document.title = 'Tasa Defteri Stüdyo';
+        }
+        fetch('/api/health')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((info) => {
+            if (info?.ok && healthPill) {
+              healthPill.classList.remove('offline');
+              healthPill.title = `${info.rev || 'v4.1'} · Port ${info.port || 3001}`;
+            }
+          })
+          .catch(() => {
+            if (healthPill) healthPill.classList.add('offline');
+          });
+
+        if (shutdownBtn) {
+          shutdownBtn.addEventListener('click', async () => {
+            const isTr = uiLang === 'tr';
+            const ok = window.confirm(
+              isTr
+                ? 'Render motorunu durdurup Tasa Defteri Stüdyo penceresini kapatmak istiyor musun?'
+                : 'Stop the render engine and close Tasa Defteri Studio?'
+            );
+            if (!ok) return;
+            shutdownBtn.disabled = true;
+            try {
+              const res = await fetch('/api/system/shutdown', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({}),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                shutdownBtn.disabled = false;
+                window.alert(data.error || (isTr ? 'Kapatılamadı.' : 'Failed to stop engine.'));
+                return;
+              }
+              if (healthPill) healthPill.classList.add('offline');
+              if (healthText) healthText.textContent = isTr ? 'Durduruldu' : 'Stopped';
+              window.close();
+              setTimeout(() => {
+                document.body.innerHTML =
+                  '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0e1015;color:#eaeaea;font-family:sans-serif;text-align:center;padding:32px;"><div><h2 style="font-size:22px;margin-bottom:10px;">Tasa Defteri Stüdyo kapatıldı</h2><p style="color:#9ca3af;font-size:14px;">Arka plan motoru güvenle durduruldu. Bu pencereyi kapatabilirsiniz.</p></div></div>';
+              }, 260);
+            } catch (err) {
+              shutdownBtn.disabled = false;
+              window.alert(err.message);
+            }
+          });
         }
       })
       .catch((err) => appendConsoleLine(`[Başlatma Hatası] ${err.message}`, 'error'));

@@ -45,6 +45,7 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 dotenv.config({ path: path.join(PROJECT_ROOT, '.env') });
 
 const PORT = Number(process.env.ADMIN_PORT) || 3001;
+const ENGINE_REV = 'v4.1.0-clean-canvas-desktop';
 const EPISODES_DIR = path.join(PROJECT_ROOT, 'data', 'episodes');
 const BASE_TRACK_PROJECTS_DIR = path.join(PROJECT_ROOT, 'data', 'basetracks');
 const LEGACY_SCRIPT_PATH = path.join(PROJECT_ROOT, 'data', 'script.json');
@@ -83,6 +84,12 @@ app.use('/assets/audio', express.static(AUDIO_DIR));
 app.use('/assets/voice', express.static(VOICE_DIR));
 app.use('/assets/broll', express.static(BROLL_DIR));
 app.use('/assets/memes', express.static(MEMES_DIR));
+app.get('/assets/app-icon.svg', (_req, res) => {
+  res.sendFile(path.join(PROJECT_ROOT, 'assets', 'app-icon.svg'));
+});
+app.get('/assets/app-icon.png', (_req, res) => {
+  res.sendFile(path.join(PROJECT_ROOT, 'assets', 'app-icon.png'));
+});
 
 const sseClients = new Set();
 const logHistory = [];
@@ -3319,6 +3326,49 @@ app.get('/api/media/temp-stream/:token', (req, res) => {
   res.sendFile(info.filePath);
 });
 
+let httpServer = null;
+
+app.get('/api/health', (_req, res) => {
+  const qState = renderQueue.getState();
+  res.json({
+    ok: true,
+    rev: ENGINE_REV,
+    port: PORT,
+    uptimeSec: Math.round(process.uptime()),
+    busy: Boolean(qState?.isProcessing),
+  });
+});
+
+app.post('/api/system/shutdown', (req, res) => {
+  const remote = String(req.socket?.remoteAddress || req.ip || '');
+  const isLocal =
+    remote === '127.0.0.1' ||
+    remote === '::1' ||
+    remote === '::ffff:127.0.0.1' ||
+    remote === 'localhost';
+  if (!isLocal) {
+    return res.status(403).json({ ok: false, error: 'Shutdown only allowed from localhost.' });
+  }
+  const qState = renderQueue.getState();
+  if (qState?.isProcessing && req.body?.force !== true) {
+    return res.status(409).json({
+      ok: false,
+      busy: true,
+      error: 'Aktif bir render devam ediyor. Kapatmak için işlemin bitmesini bekleyin.',
+    });
+  }
+  res.json({ ok: true, shuttingDown: true });
+  broadcast({ type: 'log', text: '[Sistem] Masaüstü Stüdyo kapatma isteği alındı, sunucu durduruluyor...' });
+  setTimeout(() => {
+    try {
+      if (httpServer) httpServer.close();
+    } catch {
+      // ignore close errors
+    }
+    process.exit(0);
+  }, 300);
+});
+
 startSocialScheduler({
   schedulePath: SCHEDULE_PATH,
   videoPath: DEFAULT_VIDEO_PATH,
@@ -3328,8 +3378,8 @@ startSocialScheduler({
   onScheduleUpdate: (items) => broadcast({ type: 'schedule_update', items }),
 });
 
-app.listen(PORT, '127.0.0.1', () => {
-  console.log(`\n[Tasa Defteri Admin] VPS Coklu Bolum Paneli hazir -> http://localhost:${PORT}`);
+httpServer = app.listen(PORT, '127.0.0.1', () => {
+  console.log(`\n[Tasa Defteri Admin] VPS Coklu Bolum Paneli hazir -> http://localhost:${PORT} (${ENGINE_REV})`);
   console.log('[Kuyruk] Sirali FIFO render iscisi aktif (concurrency: 1).');
   console.log('[Zamanlayici] Dakikalik sosyal medya yayin dongusu aktif.');
 });

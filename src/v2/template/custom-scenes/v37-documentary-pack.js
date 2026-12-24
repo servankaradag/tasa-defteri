@@ -31,6 +31,8 @@ function up(text, isTr = false) {
 }
 
 function drawCap(ctx, caption, yPos, th, helpers, alpha = 1) {
+  // V4.1 Clean Canvas: Infographic bottom captions are OFF by default (showInfographicCaption: false)
+  if (helpers?.showInfographicCaption !== true) return;
   const clean = capFirst(fmt(caption, helpers), helpers.isTr);
   if (!clean || alpha <= 0.01) return;
   ctx.save();
@@ -45,6 +47,8 @@ function drawCap(ctx, caption, yPos, th, helpers, alpha = 1) {
 }
 
 function drawBadge(ctx, text, x, y, th, helpers, color = null, alpha = 1) {
+  // V4.1 Clean Canvas: Artificial top slide pills (y <= 165) are OFF by default (showTopBadges: false)
+  if (y <= 165 && helpers?.showTopBadges !== true) return;
   const clean = fmt(text, helpers);
   if (!clean || alpha <= 0.01) return;
   const lbl = up(clean, helpers.isTr);
@@ -1282,12 +1286,14 @@ export const V37_DOCUMENTARY_PACK = [
       ctx.roundRect(rx - 32, 300 + rightIn.y, 7, 390, 4);
       ctx.fill();
 
-      ui.drawStatusPill(ctx, rx, 330 + rightIn.y, props.badgeText || (isTr ? 'SMS BAŞLIK TAKLİDİ' : 'SMS SENDER SPOOFING'), {
-        theme: th.isLight,
-        variant: 'danger',
-        fontSize: 18,
-        pulseT: t,
-      });
+      if (h.showTopBadges === true) {
+        ui.drawStatusPill(ctx, rx, 330 + rightIn.y, props.badgeText || (isTr ? 'SMS BAŞLIK TAKLİDİ' : 'SMS SENDER SPOOFING'), {
+          theme: th.isLight,
+          variant: 'danger',
+          fontSize: 18,
+          pulseT: t,
+        });
+      }
 
       const headline = capFirst(
         fmt(props.caption || (isTr ? 'Sahte mesaj gerçek geçmişin altına düşer.' : 'The spoofed SMS lands inside the real thread.'), h),
@@ -1466,13 +1472,15 @@ export const V37_DOCUMENTARY_PACK = [
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      ui.drawStatusPill(ctx, 960, 130, props.badgeText || (isTr ? 'ELE GEÇİRİLEN KART ALANLARI' : 'CAPTURED CARD FIELDS'), {
-        theme: th.isLight,
-        variant: 'danger',
-        align: 'center',
-        fontSize: 18,
-        pulseT: t,
-      });
+      if (h.showTopBadges === true) {
+        ui.drawStatusPill(ctx, 960, 130, props.badgeText || (isTr ? 'ELE GEÇİRİLEN KART ALANLARI' : 'CAPTURED CARD FIELDS'), {
+          theme: th.isLight,
+          variant: 'danger',
+          align: 'center',
+          fontSize: 18,
+          pulseT: t,
+        });
+      }
 
       // Front of metallic dark debit/credit card
       ui.drawElevatedSurface(ctx, fxX, fy, cw, ch, {
@@ -1788,13 +1796,15 @@ export const V37_DOCUMENTARY_PACK = [
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      ui.drawStatusPill(ctx, 960, 134, proto, {
-        theme: th.isLight,
-        variant: 'danger',
-        align: 'center',
-        fontSize: 18,
-        pulseT: t,
-      });
+      if (h.showTopBadges === true) {
+        ui.drawStatusPill(ctx, 960, 134, proto, {
+          theme: th.isLight,
+          variant: 'danger',
+          align: 'center',
+          fontSize: 18,
+          pulseT: t,
+        });
+      }
 
       // Left: Realistic browser checkout form window
       const leftWin = ui.drawBrowserWindow(ctx, lx, y, boxW, boxH, {
@@ -2129,13 +2139,15 @@ export const V37_DOCUMENTARY_PACK = [
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
-      ui.drawStatusPill(ctx, 960, 128, props.badgeText || (isTr ? 'ALAN ADI DENETİMİ' : 'URL INSPECTION'), {
-        theme: th.isLight,
-        variant: 'danger',
-        align: 'center',
-        fontSize: 18,
-        pulseT: t,
-      });
+      if (h.showTopBadges === true) {
+        ui.drawStatusPill(ctx, 960, 128, props.badgeText || (isTr ? 'ALAN ADI DENETİMİ' : 'URL INSPECTION'), {
+          theme: th.isLight,
+          variant: 'danger',
+          align: 'center',
+          fontSize: 18,
+          pulseT: t,
+        });
+      }
 
       // Top: Realistic suspicious macOS browser window zoomed on URL
       const ty = 220 + intro.y;

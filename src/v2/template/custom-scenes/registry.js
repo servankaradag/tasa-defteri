@@ -95,6 +95,8 @@ function capitalizeCaptionStart(text, isTr = false) {
 }
 
 function drawSceneCaption(ctx, caption, yPos, th, helpers, alpha = 1) {
+  // V4.1 Clean Canvas: Infographic bottom captions are OFF by default (showInfographicCaption: false)
+  if (helpers?.showInfographicCaption !== true) return;
   const clean = capitalizeCaptionStart(fmtText(caption, helpers), helpers.isTr);
   if (!clean || alpha <= 0.01) return;
   ctx.save();
@@ -109,6 +111,8 @@ function drawSceneCaption(ctx, caption, yPos, th, helpers, alpha = 1) {
 }
 
 function drawTopBadgePill(ctx, text, yPos, th, helpers, color = null, alpha = 1) {
+  // V4.1 Clean Canvas: Artificial top slide pills are OFF by default (showTopBadges: false)
+  if (helpers?.showTopBadges !== true) return;
   const clean = fmtText(text, helpers);
   if (!clean || alpha <= 0.01) return;
   const upper = clean.toLocaleUpperCase(helpers.isTr ? 'tr-TR' : 'en-US');
@@ -1303,12 +1307,15 @@ registerCustomScene({
     ctx.roundRect(rx - 32, 326 + rightIn.y, 7, 360, 4);
     ctx.fill();
 
-    ui.drawStatusPill(ctx, rx, 354 + rightIn.y, isTr ? 'OLTALAMA MEKANİZMASI' : 'PHISHING MECHANISM', {
-      theme: isLight,
-      variant: 'danger',
-      fontSize: 18,
-      pulseT: t,
-    });
+    const showPill = helpers.showTopBadges === true;
+    if (showPill) {
+      ui.drawStatusPill(ctx, rx, 354 + rightIn.y, isTr ? 'OLTALAMA MEKANİZMASI' : 'PHISHING MECHANISM', {
+        theme: isLight,
+        variant: 'danger',
+        fontSize: 18,
+        pulseT: t,
+      });
+    }
 
     const capWords = cleanCap.split(/\s+/).filter(Boolean);
     const capFs = cleanCap.length > 52 ? 68 : 80;
@@ -1321,11 +1328,12 @@ registerCustomScene({
       else { capLines.push(curLine); curLine = capWords[i]; }
     }
     if (curLine) capLines.push(curLine);
+    const headlineStartY = showPill ? 456 : 426;
     ctx.fillStyle = ink;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     capLines.slice(0, 3).forEach((ln, li) => {
-      ctx.fillText(ln, rx, 456 + li * Math.round(capFs * 1.24) + rightIn.y);
+      ctx.fillText(ln, rx, headlineStartY + li * Math.round(capFs * 1.24) + rightIn.y);
     });
 
     ctx.font = fontSpec('body', 34, 500);
@@ -1333,7 +1341,7 @@ registerCustomScene({
     ctx.fillText(
       isTr ? 'Tek bir tıklama sahte ödeme ekranına götürür.' : 'One tap pulls you straight into a cloned checkout.',
       rx,
-      488 + Math.min(3, capLines.length) * Math.round(capFs * 1.24) + rightIn.y
+      headlineStartY + 32 + Math.min(3, capLines.length) * Math.round(capFs * 1.24) + rightIn.y
     );
     ctx.restore();
   },

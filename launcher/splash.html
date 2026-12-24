@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tasa Defteri Stüdyo — Başlatılıyor</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/app-icon.svg" />
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --surface: #151821;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3efe6;
+      --muted: #9aa1ad;
+      --amber: #e5a93c;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 50% 28%, rgba(229, 169, 60, 0.11), transparent 55%),
+        linear-gradient(180deg, #11141c 0%, #0b0d11 100%);
+      color: var(--text);
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      user-select: none;
+    }
+
+    .splash-card {
+      width: 100%;
+      max-width: 500px;
+      background: rgba(21, 24, 33, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 36px 34px 32px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+
+    .logo-wrap {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 18px;
+      border-radius: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    .logo-wrap img {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .title-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+      color: var(--text);
+    }
+
+    .ver-pill {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(229, 169, 60, 0.15);
+      border: 1px solid rgba(229, 169, 60, 0.4);
+      color: var(--amber);
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 28px;
+    }
+
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-align: left;
+      margin-bottom: 22px;
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 13.5px;
+      color: var(--muted);
+      transition: all 0.2s ease;
+    }
+
+    .step.active {
+      color: var(--text);
+      background: rgba(229, 169, 60, 0.08);
+      border-color: rgba(229, 169, 60, 0.3);
+    }
+
+    .step.done {
+      color: #dcfce7;
+      background: rgba(34, 197, 94, 0.08);
+      border-color: rgba(34, 197, 94, 0.26);
+    }
+
+    .step.error {
+      color: #fecaca;
+      background: rgba(239, 68, 68, 0.1);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .step-indicator {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--muted);
+    }
+
+    .step.active .step-indicator {
+      background: rgba(229, 169, 60, 0.22);
+      color: var(--amber);
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+
+    .step.done .step-indicator {
+      background: rgba(34, 197, 94, 0.22);
+      color: var(--success);
+      animation: none;
+    }
+
+    .step.error .step-indicator {
+      background: rgba(239, 68, 68, 0.22);
+      color: var(--danger);
+      animation: none;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.12); opacity: 0.7; }
+    }
+
+    .status-line {
+      font-size: 12.5px;
+      color: var(--muted);
+      min-height: 20px;
+    }
+
+    .error-box {
+      display: none;
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 14px;
+      background: rgba(239, 68, 68, 0.09);
+      border: 1px solid rgba(239, 68, 68, 0.32);
+      text-align: left;
+    }
+
+    .error-box.visible {
+      display: block;
+    }
+
+    .error-msg {
+      font-size: 13px;
+      color: #fca5a5;
+      line-height: 1.5;
+      margin-bottom: 14px;
+      word-break: break-word;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      flex: 1;
+      min-width: 112px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .btn-primary {
+      background: var(--amber);
+      border-color: var(--amber);
+      color: #12141a;
+    }
+
+    .btn-primary:hover {
+      background: #f0b84b;
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+
+    .log-panel {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #0a0c10;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      font-family: Consolas, 'Cascadia Mono', monospace;
+      font-size: 11px;
+      line-height: 1.45;
+      max-height: 180px;
+      overflow: auto;
+      white-space: pre-wrap;
+      user-select: text;
+    }
+
+    .log-panel.visible {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <main class="splash-card">
+    <div class="logo-wrap">
+      <img src="/assets/app-icon.svg" alt="Tasa Defteri Stüdyo" />
+    </div>
+    <div class="title-row">
+      <h1>Tasa Defteri Stüdyo</h1>
+      <span class="ver-pill">V4.1</span>
+    </div>
+    <p class="subtitle">Editoryal İnfografik &amp; Base Track Üretim Motoru</p>
+
+    <div class="steps">
+      <div id="step1" class="step active">
+        <span class="step-indicator">1</span>
+        <span>Port 3001 kontrol ediliyor</span>
+      </div>
+      <div id="step2" class="step">
+        <span class="step-indicator">2</span>
+        <span>Render motoru başlatılıyor</span>
+      </div>
+      <div id="step3" class="step">
+        <span class="step-indicator">3</span>
+        <span>Stüdyo hazırlanıyor</span>
+      </div>
+    </div>
+
+    <div id="statusLine" class="status-line">Bağlantı denetleniyor...</div>
+
+    <div id="errorBox" class="error-box">
+      <div id="errorMsg" class="error-msg">Sunucu başlatılamadı.</div>
+      <div class="actions">
+        <button id="retryBtn" class="btn btn-primary" type="button">↻ Yeniden Dene</button>
+        <button id="logsBtn" class="btn" type="button">📄 Logları Gör</button>
+        <button id="quitBtn" class="btn btn-danger" type="button">⏻ Kapat</button>
+      </div>
+      <pre id="logPanel" class="log-panel"></pre>
+    </div>
+  </main>
+
+  <script>
+    const stepEls = [
+      document.getElementById('step1'),
+      document.getElementById('step2'),
+      document.getElementById('step3'),
+    ];
+    const statusLine = document.getElementById('statusLine');
+    const errorBox = document.getElementById('errorBox');
+    const errorMsg = document.getElementById('errorMsg');
+    const logPanel = document.getElementById('logPanel');
+    const retryBtn = document.getElementById('retryBtn');
+    const logsBtn = document.getElementById('logsBtn');
+    const quitBtn = document.getElementById('quitBtn');
+
+    let redirected = false;
+
+    function applyStepState(idx, state) {
+      const el = stepEls[idx];
+      if (!el) return;
+      el.classList.remove('active', 'done', 'error');
+      const ind = el.querySelector('.step-indicator');
+      if (state === 'done') {
+        el.classList.add('done');
+        ind.textContent = '✓';
+      } else if (state === 'active') {
+        el.classList.add('active');
+        ind.textContent = String(idx + 1);
+      } else if (state === 'error') {
+        el.classList.add('error');
+        ind.textContent = '!';
+      } else {
+        ind.textContent = String(idx + 1);
+      }
+    }
+
+    async function poll() {
+      if (redirected) return;
+      try {
+        const res = await fetch('/api/splash-status', { cache: 'no-store' });
+        const data = await res.json();
+        const step = Number(data.step || 1);
+        statusLine.textContent = data.message || '';
+
+        if (data.state === 'error') {
+          for (let i = 0; i < 3; i++) {
+            if (i + 1 < step) applyStepState(i, 'done');
+            else if (i + 1 === step) applyStepState(i, 'error');
+            else applyStepState(i, 'idle');
+          }
+          errorMsg.textContent = data.error || 'Motor başlatılırken beklenmedik bir hata oluştu.';
+          errorBox.classList.add('visible');
+          return;
+        }
+
+        errorBox.classList.remove('visible');
+
+        if (data.state === 'ready') {
+          applyStepState(0, 'done');
+          applyStepState(1, 'done');
+          applyStepState(2, 'done');
+          statusLine.textContent = 'Hazır! Stüdyo açılıyor...';
+          redirected = true;
+          setTimeout(() => {
+            window.location.replace(data.targetUrl || 'http://localhost:3001/?desktop=1#v2');
+          }, 340);
+          return;
+        }
+
+        for (let i = 0; i < 3; i++) {
+          if (i + 1 < step) applyStepState(i, 'done');
+          else if (i + 1 === step) applyStepState(i, 'active');
+          else applyStepState(i, 'idle');
+        }
+      } catch {
+        // retry shortly
+      }
+      setTimeout(poll, 260);
+    }
+
+    retryBtn.addEventListener('click', async () => {
+      errorBox.classList.remove('visible');
+      logPanel.classList.remove('visible');
+      statusLine.textContent = 'Yeniden deneniyor...';
+      await fetch('/api/splash-retry', { method: 'POST' }).catch(() => {});
+      poll();
+    });
+
+    logsBtn.addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/splash-logs', { cache: 'no-store' });
+        const data = await res.json();
+        logPanel.textContent = data.logs || '(Henüz log kaydı yok)';
+        logPanel.classList.toggle('visible');
+      } catch (err) {
+        logPanel.textContent = 'Log okunamadı: ' + err.message;
+        logPanel.classList.add('visible');
+      }
+    });
+
+    quitBtn.addEventListener('click', async () => {
+      await fetch('/api/splash-quit', { method: 'POST' }).catch(() => {});
+      window.close();
+    });
+
+    poll();
+  </script>
+</body>
+</html>
