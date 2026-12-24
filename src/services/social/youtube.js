@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import { google } from 'googleapis';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -76,6 +75,7 @@ export async function publishYouTubeShort({
   }
 
   try {
+    const { google } = await import('googleapis');
     const oauth2Client = new google.auth.OAuth2(
       process.env.YOUTUBE_CLIENT_ID.trim(),
       process.env.YOUTUBE_CLIENT_SECRET.trim()

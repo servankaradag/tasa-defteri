@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,8 +17,23 @@ const APP_ICON_SVG_PATH = path.join(PROJECT_ROOT, 'assets', 'app-icon.svg');
 const LOGS_DIR = path.join(PROJECT_ROOT, 'logs');
 const LOG_FILE_PATH = path.join(LOGS_DIR, 'desktop-studio.log');
 const PROFILE_DIR = path.join(PROJECT_ROOT, 'cache', 'desktop_app_profile');
-const SERVER_ENTRY = path.join(PROJECT_ROOT, 'src', 'server.js');
-const BOOT_TIMEOUT_MS = 15000;
+const SERVER_ENTRY = fs.existsSync(path.join(PROJECT_ROOT, 'src', 'server.js'))
+  ? path.join(PROJECT_ROOT, 'src', 'server.js')
+  : path.join(PROJECT_ROOT, 'server.js');
+const BOOT_TIMEOUT_MS = 20000;
+
+function appendLog(text) {
+  try {
+    fs.mkdirSync(LOGS_DIR, { recursive: true });
+    fs.appendFileSync(LOG_FILE_PATH, text, 'utf-8');
+  } catch {
+    // ignore log disk write failure
+  }
+}
+
+function appendLogLine(line) {
+  appendLog(`[${new Date().toISOString()}] ${line}\n`);
+}
 
 function firstExisting(candidates) {
   for (const candidate of candidates) {
@@ -80,6 +96,58 @@ export async function findAppBrowser() {
   return null;
 }
 
+function checkTcpPortOpen(port, host = '127.0.0.1', timeoutMs = 800) {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ port, host });
+    let settled = false;
+    const finish = (isOpen) => {
+      if (settled) return;
+      settled = true;
+      try {
+        socket.destroy();
+      } catch {
+        // ignore
+      }
+      resolve(isOpen);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish(true));
+    socket.once('timeout', () => finish(false));
+    socket.once('error', () => finish(false));
+  });
+}
+
+function getPortOwnerInfo(port) {
+  try {
+    if (process.platform === 'win32') {
+      const cmd =
+        `$c = Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; ` +
+        `if ($c) { $p = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue; ` +
+        `@{ pid = $c.OwningProcess; name = $p.ProcessName } | ConvertTo-Json -Compress }`;
+      const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], {
+        encoding: 'utf-8',
+        windowsHide: true,
+        timeout: 3000,
+      }).trim();
+      if (out) {
+        const parsed = JSON.parse(out);
+        if (parsed?.pid) return { pid: parsed.pid, name: parsed.name || 'unknown' };
+      }
+    } else {
+      const out = execFileSync('lsof', ['-iTCP:' + port, '-sTCP:LISTEN', '-n', '-P', '-Fp', '-Fc'], {
+        encoding: 'utf-8',
+        timeout: 2000,
+      });
+      const pidMatch = out.match(/^p(\d+)/m);
+      const cmdMatch = out.match(/^c(.+)/m);
+      if (pidMatch) return { pid: Number(pidMatch[1]), name: cmdMatch ? cmdMatch[1] : 'unknown' };
+    }
+  } catch {
+    // best-effort diagnostics
+  }
+  return null;
+}
+
 async function checkHealth(timeoutMs = 1200) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -90,6 +158,21 @@ async function checkHealth(timeoutMs = 1200) {
     return data?.ok ? data : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function checkLegacyTasaStudio(timeoutMs = 1200) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`http://127.0.0.1:${PORT}/`, { signal: controller.signal });
+    if (!res.ok) return false;
+    const html = await res.text();
+    return /Tasa Defteri/i.test(html);
+  } catch {
+    return false;
   } finally {
     clearTimeout(timer);
   }
@@ -108,6 +191,7 @@ function readTailLogs(maxChars = 6000) {
 async function main() {
   const args = new Set(process.argv.slice(2));
   const isDryRun = args.has('--dry-run');
+  const isNoGui = args.has('--no-gui');
 
   const browserInfo = await findAppBrowser();
   if (isDryRun) {
@@ -117,6 +201,9 @@ async function main() {
       platform: process.platform,
       port: PORT,
       targetUrl: TARGET_URL,
+      nodeExecPath: process.execPath,
+      projectRoot: PROJECT_ROOT,
+      serverEntry: SERVER_ENTRY,
       browser: browserInfo,
       splashExists: fs.existsSync(SPLASH_HTML_PATH),
       iconSvgExists: fs.existsSync(APP_ICON_SVG_PATH),
@@ -128,7 +215,7 @@ async function main() {
     process.exit(summary.ok ? 0 : 1);
   }
 
-  if (!browserInfo) {
+  if (!isNoGui && !browserInfo) {
     console.error('[Tasa Defteri Launcher] Uygun Chromium/Edge/Chrome tarayıcısı bulunamadı.');
     process.exit(1);
   }
@@ -139,7 +226,7 @@ async function main() {
   const state = {
     state: 'booting', // booting | ready | error
     step: 1,
-    message: 'Port 3001 kontrol ediliyor...',
+    message: `Port ${PORT} kontrol ediliyor...`,
     error: null,
     targetUrl: TARGET_URL,
   };
@@ -147,7 +234,6 @@ async function main() {
   let serverProc = null;
   let spawnedByLauncher = false;
   let browserProc = null;
-  let logStream = null;
   let shuttingDown = false;
   let bootRunId = 0;
 
@@ -166,11 +252,6 @@ async function main() {
     if (shuttingDown) return;
     shuttingDown = true;
     killOwnedServer();
-    try {
-      if (logStream) logStream.end();
-    } catch {
-      // ignore
-    }
     try {
       splashServer.close();
     } catch {
@@ -193,36 +274,73 @@ async function main() {
     state.message = `Port ${PORT} kontrol ediliyor...`;
     state.error = null;
 
-    // 1) Single-instance guard: check if server is already live
+    appendLog(`\n===== [Tasa Defteri Stüdyo] Başlatma: ${new Date().toISOString()} =====\n`);
+    appendLogLine(`[Launcher] cwd=${PROJECT_ROOT} node=${process.execPath} server=${SERVER_ENTRY}`);
+
+    // 1) Check if Port 3001 already has a live Tasa Defteri server or a conflicting process
     const existing = await checkHealth(1200);
     if (runId !== bootRunId) return;
     if (existing) {
+      const owner = getPortOwnerInfo(PORT);
+      appendLogLine(
+        `[Launcher] Aktif Tasa Defteri sunucusu zaten calisiyor (rev=${existing.rev || 'V4.1'}, pid=${owner?.pid || '?'}), dogrudan baglaniliyor.`
+      );
       spawnedByLauncher = false;
       state.step = 3;
       state.message = `Aktif motor bulundu (${existing.rev || 'V4.1'}), bağlanılıyor...`;
-      await new Promise((r) => setTimeout(r, 220));
+      await new Promise((r) => setTimeout(r, 180));
       if (runId !== bootRunId) return;
       state.state = 'ready';
       state.message = 'Hazır! Stüdyo açılıyor...';
       return;
     }
 
-    // 2) Spawn server.js silently and pipe logs to logs/desktop-studio.log
+    const portInUse = await checkTcpPortOpen(PORT, '127.0.0.1', 800);
+    if (runId !== bootRunId) return;
+    if (portInUse) {
+      const owner = getPortOwnerInfo(PORT);
+      const isLegacyTasa = await checkLegacyTasaStudio(1200);
+      if (runId !== bootRunId) return;
+      if (isLegacyTasa) {
+        appendLogLine(
+          `[Launcher] Port ${PORT} uzerinde mevcut bir Tasa Defteri sunucusu bulundu (PID=${owner?.pid || '?'}, surec=${owner?.name || '?'}). Yeniden baslatmadan baglaniliyor.`
+        );
+        spawnedByLauncher = false;
+        state.step = 3;
+        state.message = 'Mevcut Tasa Defteri motoruna bağlanılıyor...';
+        await new Promise((r) => setTimeout(r, 180));
+        if (runId !== bootRunId) return;
+        state.state = 'ready';
+        state.message = 'Hazır! Stüdyo açılıyor...';
+        return;
+      }
+
+      const ownerText = owner ? `PID: ${owner.pid} (${owner.name})` : 'bilinmeyen süreç';
+      const errMsg = `Port ${PORT} başka bir uygulama tarafından tutuluyor (${ownerText}). Lütfen ilgili uygulamayı kapatıp "Yeniden Dene" butonuna tıklayın.`;
+      appendLogLine(`[Launcher] PORT CAKISMASI: ${errMsg}`);
+      state.state = 'error';
+      state.step = 1;
+      state.error = errMsg;
+      return;
+    }
+
+    // 2) Verify server entry exists & spawn directly with process.execPath (never npm)
+    if (!fs.existsSync(SERVER_ENTRY)) {
+      const errMsg = `Sunucu dosyası bulunamadı: ${SERVER_ENTRY}`;
+      appendLogLine(`[Launcher] HATA: ${errMsg}`);
+      state.state = 'error';
+      state.step = 2;
+      state.error = errMsg;
+      return;
+    }
+
     state.step = 2;
     state.message = 'Render motoru başlatılıyor...';
     killOwnedServer();
 
-    try {
-      if (logStream) {
-        try { logStream.end(); } catch {}
-      }
-      logStream = fs.createWriteStream(LOG_FILE_PATH, { flags: 'a' });
-      logStream.write(`\n===== [Tasa Defteri Stüdyo] Başlatma: ${new Date().toISOString()} =====\n`);
-    } catch {
-      logStream = null;
-    }
+    let earlyFailure = null;
+    let lastErrorLine = '';
 
-    let earlyExitCode = null;
     try {
       serverProc = spawn(process.execPath, [SERVER_ENTRY], {
         cwd: PROJECT_ROOT,
@@ -231,64 +349,84 @@ async function main() {
         windowsHide: true,
       });
       spawnedByLauncher = true;
+      appendLogLine(`[Launcher] Sunucu sureci baslatildi (PID=${serverProc.pid})`);
 
-      if (logStream) {
-        serverProc.stdout?.pipe(logStream, { end: false });
-        serverProc.stderr?.pipe(logStream, { end: false });
-      }
+      serverProc.stdout?.on('data', (chunk) => {
+        const text = chunk.toString('utf-8');
+        appendLog(text);
+      });
 
-      serverProc.on('exit', (code) => {
-        earlyExitCode = code ?? 1;
-        if (logStream) {
-          try {
-            logStream.write(`\n[Launcher] Sunucu süreci sonlandı (code=${earlyExitCode}).\n`);
-          } catch {}
+      serverProc.stderr?.on('data', (chunk) => {
+        const text = chunk.toString('utf-8');
+        appendLog(`[STDERR] ${text}`);
+        const lines = text
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        if (lines.length > 0) {
+          lastErrorLine = lines[lines.length - 1];
         }
       });
 
       serverProc.on('error', (err) => {
-        earlyExitCode = 1;
-        if (logStream) {
-          try {
-            logStream.write(`\n[Launcher] Sunucu başlatma hatası: ${err.message}\n`);
-          } catch {}
+        earlyFailure = `Sunucu başlatma hatası: ${err.message}`;
+        appendLogLine(`[Launcher] ERROR: ${err.stack || err.message}`);
+      });
+
+      serverProc.on('exit', (code, signal) => {
+        if (!earlyFailure) {
+          const detail = lastErrorLine ? ` — ${lastErrorLine}` : '';
+          earlyFailure = `Render motoru erken sonlandı (kod: ${code ?? 'null'}, sinyal: ${signal || 'yok'})${detail}`;
         }
+        appendLogLine(`[Launcher] EXIT: code=${code} signal=${signal || 'none'}`);
       });
     } catch (err) {
+      const errMsg = `Node sunucu süreci başlatılamadı: ${err.message}`;
+      appendLogLine(`[Launcher] SPAWN CATCH: ${err.stack || err.message}`);
       state.state = 'error';
       state.step = 2;
-      state.error = `Node sunucu süreci başlatılamadı: ${err.message}`;
+      state.error = errMsg;
       return;
     }
 
-    // 3) Wait for /api/health up to 15 seconds
+    // 3) Poll /api/health until ready — abort immediately if child crashes/exits
     const startedAt = Date.now();
     while (Date.now() - startedAt < BOOT_TIMEOUT_MS) {
       if (runId !== bootRunId || shuttingDown) return;
-      if (earlyExitCode !== null) {
+      if (earlyFailure) {
         state.state = 'error';
         state.step = 2;
-        state.error = `Render motoru beklenmedik şekilde kapandı (kod: ${earlyExitCode}). Detaylar için "Logları Gör" butonuna tıklayın.`;
+        state.error = earlyFailure;
         return;
       }
 
       const health = await checkHealth(900);
       if (runId !== bootRunId || shuttingDown) return;
       if (health) {
+        const elapsedMs = Date.now() - startedAt;
+        appendLogLine(`[Launcher] /api/health 200 OK (${elapsedMs}ms, rev=${health.rev || 'V4.1'}) -> Stüdyo açılıyor.`);
         state.step = 3;
         state.message = 'Stüdyo hazırlanıyor...';
-        await new Promise((r) => setTimeout(r, 200));
+        await new Promise((r) => setTimeout(r, 180));
         if (runId !== bootRunId || shuttingDown) return;
         state.state = 'ready';
         state.message = 'Hazır! Stüdyo açılıyor...';
         return;
       }
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise((r) => setTimeout(r, 200));
     }
 
+    const owner = getPortOwnerInfo(PORT);
+    const extra = owner
+      ? ` (Port ${PORT} sahibi: PID ${owner.pid} / ${owner.name})`
+      : lastErrorLine
+        ? ` — Son hata: ${lastErrorLine}`
+        : '';
+    const timeoutMsg = `Sunucu ${Math.round(BOOT_TIMEOUT_MS / 1000)} saniye içinde yanıt vermedi (Port ${PORT})${extra}`;
+    appendLogLine(`[Launcher] TIMEOUT: ${timeoutMsg}`);
     state.state = 'error';
     state.step = 2;
-    state.error = `Sunucu 15 saniye içinde yanıt vermedi (Port ${PORT}). Port başka bir uygulama tarafından kullanılıyor olabilir.`;
+    state.error = timeoutMsg;
   }
 
   const splashServer = http.createServer((req, res) => {
@@ -333,6 +471,15 @@ async function main() {
   const splashPort = splashServer.address().port;
   const splashUrl = `http://127.0.0.1:${splashPort}/`;
 
+  if (isNoGui) {
+    // Headless live verification mode: boots real server.js via launcher & verifies splash transition
+    await bootEngine();
+    console.log(JSON.stringify({ splashUrl, state, logTail: readTailLogs(1200) }, null, 2));
+    const ok = state.state === 'ready';
+    shutdownAll(ok ? 0 : 1);
+    return;
+  }
+
   const browserLaunchTime = Date.now();
   const browserArgs = [
     `--app=${splashUrl}`,
@@ -350,14 +497,15 @@ async function main() {
   });
 
   browserProc.on('exit', () => {
-    // If browser stayed open long enough to be the real window (not delegated to existing instance),
-    // cleanly shut down the Node server we spawned so zero orphan processes remain.
     const aliveMs = Date.now() - browserLaunchTime;
     if (aliveMs > 2000 || state.state !== 'ready') {
       shutdownAll(0);
     } else {
-      // Rare case where browser delegated immediately to an existing app window
-      try { splashServer.close(); } catch {}
+      try {
+        splashServer.close();
+      } catch {
+        // ignore
+      }
       process.exit(0);
     }
   });
@@ -373,6 +521,7 @@ const isDirectRun =
   process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
 if (isDirectRun) {
   main().catch((err) => {
+    appendLogLine(`[Launcher FATAL] ${err.stack || err.message}`);
     console.error('[Tasa Defteri Launcher Error]', err);
     process.exit(1);
   });
