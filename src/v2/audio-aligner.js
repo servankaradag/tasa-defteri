@@ -302,20 +302,45 @@ export function smartSplitSentences(scriptText, { maxWordsPerScene = 22, minHalf
     }
   }
 
-  // Merge ONLY tiny 1-2 word interjections/orphans (e.g. "Wait."), NEVER merging two full sentences (>= 3 words)
+  // V4.2: Merge short <= 3-word incomplete/predicate-less fragments (e.g. "Seni o ekrana", "İnternette satılan")
+  // into adjacent scenes — EXCEPT standalone chronological chapter stamps ("Dakika sıfır.", "Üç ay sonra.", "Bugün.").
+  const CHRONO_STAMP_EXEMPT_RX =
+    /^(?:dakika\s+(?:sıfır|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|\d+)|(?:bir|iki|üç|dört|beş|altı|\d+)\s+(?:dakika|saniye|saat|gün|hafta|ay|yıl)\s+sonra|(?:ve\s+)?(?:şimdi\s+)?bugün\p{L}*|ertesi\s+gün|minute\s+(?:zero|one|two|three|four|five|\d+)|\d+\s+(?:minutes?|hours?|days?|months?|years?)\s+later|today)[.!?…]*$/iu;
+  const INCOMPLETE_TAIL_RX =
+    /(?:ekrana|satılan|olan|edilen|yapılan|gelen|giden|kalan|üretilen|verilen|için|ile|gibi|kadar|doğru|üzere|ve|veya|ama|fakat|ancak|bir|bu|şu|o)$/iu;
+  const isWeakShortFragment = (chunk) => {
+    const trimmed = String(chunk || '').trim();
+    if (!trimmed || CHRONO_STAMP_EXEMPT_RX.test(trimmed)) return false;
+    const wc = countWords(trimmed);
+    if (wc <= 2) return true;
+    if (wc === 3) {
+      const noPunct = trimmed.replace(/[.!?…,"'”’)\]]+$/g, '').trim();
+      const hasSentenceEnd = /[.!?…]["'”’)\]]*$/.test(trimmed);
+      if (!hasSentenceEnd || INCOMPLETE_TAIL_RX.test(noPunct)) return true;
+    }
+    return false;
+  };
+
   const merged = [];
-  for (const chunk of expanded) {
+  for (let i = 0; i < expanded.length; i++) {
+    const chunk = expanded[i];
     const wc = countWords(chunk);
     const prev = merged.length > 0 ? merged[merged.length - 1] : '';
     const prevHasSentenceEnd = /[.!?…]["'”’)\]]*$/.test(prev);
-    const chunkIsShortInterjection = wc <= 2 && countWords(prev) <= 14;
-    if (wc <= 2 && merged.length > 0 && (!prevHasSentenceEnd || chunkIsShortInterjection)) {
+    const weakShort = isWeakShortFragment(chunk);
+    // If chunk is an incomplete <=3-word opener with NO ending punctuation and there's a next chunk, merge forward
+    const hasEndPunct = /[.!?…]["'”’)\]]*$/.test(chunk);
+    if (weakShort && !hasEndPunct && i + 1 < expanded.length && countWords(expanded[i + 1]) <= 16) {
+      expanded[i + 1] = `${chunk} ${expanded[i + 1]}`.trim();
+      continue;
+    }
+    if (weakShort && merged.length > 0 && (!prevHasSentenceEnd || countWords(prev) <= 15)) {
       merged[merged.length - 1] = `${prev} ${chunk}`.trim();
     } else {
       merged.push(chunk);
     }
   }
-  if (merged.length >= 2 && countWords(merged[0]) <= 2 && countWords(merged[1]) <= 14) {
+  if (merged.length >= 2 && isWeakShortFragment(merged[0]) && countWords(merged[1]) <= 15) {
     merged[1] = `${merged[0]} ${merged[1]}`.trim();
     merged.shift();
   }

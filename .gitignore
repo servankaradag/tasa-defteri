@@ -9,6 +9,7 @@ node_modules/
 # Generated Outputs & Temp Frames
 output/
 output/merged_audio/
+output/cleaned_audio/
 frames/
 tmp/
 cache/

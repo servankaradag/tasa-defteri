@@ -140,10 +140,23 @@ let _activeTone = 'documentary';
 let _activeProps = {};
 
 /**
+ * V4.2 Currency Normalization: NEVER allow double Turkish currency ("₺50.000 TL" -> "50.000 TL").
+ */
+function normalizeCurrencyDisplay(str) {
+  let s = String(str || '');
+  if (!s) return '';
+  s = s.replace(/₺\s*([\d.,]+(?:\s*(?:bin|milyon|milyar|K|M|B))?)\s*(?:TL|₺)\b/giu, '$1 TL');
+  s = s.replace(/₺\s*₺/g, '₺');
+  s = s.replace(/\bTL\s+TL\b/giu, 'TL');
+  return s;
+}
+
+/**
  * Locale-aware number formatter:
  * - lang === 'tr': 4+ digit integers use Turkish dot grouping (5.500, 10.000) and comma decimals
  * - lang === 'en': English comma grouping (5,500, 10,000) and dot decimals
  * - Never inserts thousands separators into standalone calendar years (1900..2099) without affixes.
+ * - V4.2: Eliminates double currency ("₺50.000 TL" -> "50.000 TL").
  */
 function formatLocaleNumber(val, { prefix = '', suffix = '', decimals = null, useCommas = true, lang = null } = {}) {
   const num = Number(val);
@@ -165,12 +178,17 @@ function formatLocaleNumber(val, { prefix = '', suffix = '', decimals = null, us
       : dec > 0 && resolvedLang === 'tr'
         ? rounded.toFixed(dec).replace('.', ',')
         : rounded.toFixed(dec);
+  let cleanPrefix = String(prefix || '');
   let cleanSuffix = String(suffix || '');
+  // V4.2: If prefix has "₺" AND suffix already has "TL"/"lira"/"₺", strip duplicate "₺" prefix
+  if (/₺/.test(cleanPrefix) && /(?:TL|lira|₺)/iu.test(cleanSuffix)) {
+    cleanPrefix = cleanPrefix.replace(/₺\s*/g, '');
+  }
   // V3.8: Guarantee single space before word units ("99.500 Kişi", "38.500 TL") while keeping tight %, x, +, K/M/B
   if (cleanSuffix && !/^\s/.test(cleanSuffix) && /^[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}/.test(cleanSuffix)) {
     cleanSuffix = ` ${cleanSuffix}`;
   }
-  return `${prefix || ''}${numStr}${cleanSuffix}`;
+  return normalizeCurrencyDisplay(`${cleanPrefix}${numStr}${cleanSuffix}`);
 }
 
 /**
@@ -201,15 +219,15 @@ function formatNumbersInText(text, lang = null) {
       if (digits.length === 4 && n >= 1900 && n <= 2099) return m;
       return `${pre}${n.toLocaleString('tr-TR')}`;
     });
-    return out;
+    return normalizeCurrencyDisplay(out);
   }
 
   // English: format bare 4+ digit integers (e.g. 5500 -> 5,500) while preserving years 1900..2099, versions, decimals, ports
-  return s.replace(/(^|[\s($€£₺])(\d{4,})(?=$|[\s.,!?;:…)%'"”’])/g, (m, pre, digits) => {
+  return normalizeCurrencyDisplay(s.replace(/(^|[\s($€£₺])(\d{4,})(?=$|[\s.,!?;:…)%'"”’])/g, (m, pre, digits) => {
     const n = Number(digits);
     if (digits.length === 4 && n >= 1900 && n <= 2099) return m;
     return `${pre}${n.toLocaleString('en-US')}`;
-  });
+  }));
 }
 
 /**
@@ -3507,7 +3525,7 @@ function drawHeadlineCard(props, currentMs, durationMs) {
   const sourceLabel = isStory && isCorporateBadgeForStory(localizedSource) ? '' : localizedSource;
   const rawDate = props.date ? smartUpper(cleanDisplayText(props.date)) : '';
   const dateLabel = rawDate && rawDate !== sourceLabel ? rawDate : '';
-  const rawBadge = props.badge ? smartUpper(localizeLabel(props.badge, props)) : '';
+  const rawBadge = props.showTopBadges === true && props.badge ? smartUpper(localizeLabel(props.badge, props)) : '';
   const safeBadge = isStory && isCorporateBadgeForStory(rawBadge) ? '' : rawBadge;
   const badgeTxt = safeBadge && safeBadge !== sourceLabel && safeBadge !== dateLabel ? safeBadge : '';
 
@@ -6176,9 +6194,13 @@ function drawSocialToast(props, currentMs, durationMs) {
     ctx.fillStyle = pal.muted;
     ctx.fillText(timeAgo, cardX + cardW - rightPad, topRowY);
 
-    // Value status pill (top-right / right side with smooth mid-scene highlight pulse)
+    // Value status pill (V4.2 Clean Canvas: suppress synthetic slide warning pills like DİKKAT/UYARI/ALERT when showTopBadges !== true!)
+    const isSyntheticAlertPill = /^(?:DİKKAT|UYARI|ALERT|WARNING|CAUTION|KRİTİK|ANALİZ|ÖZET|TAMAM|DONE|LIVE|BUG REPORT|TEKNİK HATA)$/iu.test(
+      valStr.trim()
+    );
+    const shouldShowValPill = Boolean(valStr) && (props.showTopBadges === true || !isSyntheticAlertPill);
     let reservedRight = rightPad;
-    if (valStr) {
+    if (shouldShowValPill) {
       const pillFs = isSingle ? 24 : 20;
       const pillH = isSingle ? 52 : 44;
       const pillX = cardX + cardW - rightPad;

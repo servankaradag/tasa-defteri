@@ -46,11 +46,13 @@ function drawCap(ctx, caption, yPos, th, helpers, alpha = 1) {
   ctx.restore();
 }
 
+const SYNTHETIC_PILL_RX = /^(?:DİKKAT|UYARI|ALERT|WARNING|CAUTION|KRİTİK|ANALİZ|ÖZET|ACİLİYET|TEHLİKE|BUG REPORT|TEKNİK HATA)$/iu;
+
 function drawBadge(ctx, text, x, y, th, helpers, color = null, alpha = 1) {
-  // V4.1 Clean Canvas: Artificial top slide pills (y <= 165) are OFF by default (showTopBadges: false)
-  if (y <= 165 && helpers?.showTopBadges !== true) return;
+  // V4.1/V4.2 Clean Canvas: Artificial top slide pills (y <= 165) & stray DİKKAT/UYARI pills are OFF by default
   const clean = fmt(text, helpers);
   if (!clean || alpha <= 0.01) return;
+  if (helpers?.showTopBadges !== true && (y <= 165 || SYNTHETIC_PILL_RX.test(clean.trim()))) return;
   const lbl = up(clean, helpers.isTr);
   const accent = color || th.accent;
   ctx.save();
@@ -912,13 +914,15 @@ export const V37_DOCUMENTARY_PACK = [
       ctx.fillStyle = pal.amber;
       ctx.fillText(planName, x + 64, y + 72);
 
-      ui.drawStatusPill(ctx, x + w - 58, y + 72, up(badgeText, isTr), {
-        theme: th.isLight,
-        variant: 'danger',
-        align: 'right',
-        fontSize: 17,
-        pulseT: t,
-      });
+      if (h.showTopBadges === true || /\d/.test(badgeText)) {
+        ui.drawStatusPill(ctx, x + w - 58, y + 72, up(badgeText, isTr), {
+          theme: th.isLight,
+          variant: 'danger',
+          align: 'right',
+          fontSize: 17,
+          pulseT: t,
+        });
+      }
 
       const pFs = h.fitFontSize(priceTag, w - 140, 66, 36, 700, 'display');
       ctx.font = h.fontSpec('display', pFs, 700);

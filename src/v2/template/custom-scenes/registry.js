@@ -12,6 +12,7 @@
 
 import { V37_DOCUMENTARY_PACK } from './v37-documentary-pack.js';
 import { V38_PACK_B_EVERGREEN } from './v37-pack-b-evergreen.js';
+import { V42_PACK_C_CHRONOLOGY_FINANCE } from './v42-pack-c-chronology-finance.js';
 
 const SCENE_MAP = new Map();
 
@@ -1889,3 +1890,5 @@ registerCustomScene({
 registerCustomScenePack(V37_DOCUMENTARY_PACK);
 // Register V3.8 Modular Pack B Evergreen Documentary & Economy Pack (+21 scenes -> 51 total)
 registerCustomScenePack(V38_PACK_B_EVERGREEN);
+// Register V4.2 Modular Pack C Chronology & Financial Crime Pack (+5 scenes -> 56 total)
+registerCustomScenePack(V42_PACK_C_CHRONOLOGY_FINANCE);

@@ -12,6 +12,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import fetch from 'node-fetch';
 import { createRenderQueue } from './services/queue.js';
+import { cleanSpeechAudio } from './audio/smart-audio-cleaner.js';
 import { getAudioDurationSec, resolveTrack } from './services/stitcher.js';
 import {
   buildEditGuideMarkdown,
@@ -45,7 +46,7 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 dotenv.config({ path: path.join(PROJECT_ROOT, '.env') });
 
 const PORT = Number(process.env.ADMIN_PORT) || 3001;
-const ENGINE_REV = 'v4.1.0-clean-canvas-desktop';
+const ENGINE_REV = 'v4.2.0-smart-audio-ep02-pack';
 const EPISODES_DIR = path.join(PROJECT_ROOT, 'data', 'episodes');
 const BASE_TRACK_PROJECTS_DIR = path.join(PROJECT_ROOT, 'data', 'basetracks');
 const LEGACY_SCRIPT_PATH = path.join(PROJECT_ROOT, 'data', 'script.json');
@@ -56,6 +57,7 @@ const VIDEOS_DIR = path.join(OUTPUT_DIR, 'videos');
 const CAPCUT_CLIPS_DIR = path.join(OUTPUT_DIR, 'capcut_clips');
 const BASE_TRACKS_OUT_DIR = path.join(OUTPUT_DIR, 'base_tracks');
 const MERGED_AUDIO_DIR = path.join(OUTPUT_DIR, 'merged_audio');
+const CLEANED_AUDIO_DIR = path.join(OUTPUT_DIR, 'cleaned_audio');
 const DEFAULT_VIDEO_PATH = path.join(VIDEOS_DIR, 'episode_01.mp4');
 const AUDIO_DIR = path.join(PROJECT_ROOT, 'assets', 'audio');
 const VOICE_DIR = path.join(PROJECT_ROOT, 'assets', 'voice');
@@ -70,6 +72,7 @@ fs.mkdirSync(VIDEOS_DIR, { recursive: true });
 fs.mkdirSync(CAPCUT_CLIPS_DIR, { recursive: true });
 fs.mkdirSync(BASE_TRACKS_OUT_DIR, { recursive: true });
 fs.mkdirSync(MERGED_AUDIO_DIR, { recursive: true });
+fs.mkdirSync(CLEANED_AUDIO_DIR, { recursive: true });
 fs.mkdirSync(VOICE_DIR, { recursive: true });
 fs.mkdirSync(BROLL_DIR, { recursive: true });
 fs.mkdirSync(MEMES_DIR, { recursive: true });
@@ -3259,6 +3262,161 @@ app.post(
     }
   }
 );
+
+app.post('/api/audio/clean-speech', async (req, res) => {
+  try {
+    const projectId = req.body?.projectId ? sanitizeBaseTrackId(req.body.projectId) : '';
+    const deBreath = req.body?.deBreath !== false;
+    const trimLongSilences = req.body?.trimLongSilences !== false;
+    const breathAttenuationDb = Number.isFinite(Number(req.body?.breathAttenuationDb))
+      ? Number(req.body.breathAttenuationDb)
+      : -20;
+    const maxSilenceSec = Number.isFinite(Number(req.body?.maxSilenceSec))
+      ? Number(req.body.maxSilenceSec)
+      : 0.75;
+    const targetSilenceSec = Number.isFinite(Number(req.body?.targetSilenceSec))
+      ? Number(req.body.targetSilenceSec)
+      : 0.30;
+    const normalizeLufs = req.body?.normalizeLufs !== false;
+
+    if (!deBreath && !trimLongSilences) {
+      return res.status(400).json({ ok: false, error: 'En az bir temizleme seçeneği (Nefes veya Boşluk) açık olmalıdır.' });
+    }
+
+    if (projectId) {
+      const projPath = path.join(BASE_TRACK_PROJECTS_DIR, `${projectId}.json`);
+      if (!fs.existsSync(projPath)) {
+        return res.status(404).json({ ok: false, error: 'Ana video projesi bulunamadi.' });
+      }
+      const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
+      // Always preserve the untouched raw original voice metadata
+      if (!project.originalVoicePath) {
+        project.originalVoicePath = project.voicePath;
+        project.originalVoiceUrl = project.voiceUrl;
+        project.originalDurationSec = project.durationSec;
+      }
+      const rawAbsPath = path.resolve(PROJECT_ROOT, project.originalVoicePath || project.voicePath || '');
+      if (!rawAbsPath || !fs.existsSync(rawAbsPath)) {
+        return res.status(404).json({ ok: false, error: 'Orijinal ham ses dosyası diskte bulunamadı.' });
+      }
+
+      broadcast({
+        type: 'log',
+        text: `[Akıllı Ses] "${project.title || project.id}" temizleniyor (nefes=${deBreath ? breathAttenuationDb + 'dB' : 'kapalı'}, boşluk=${trimLongSilences ? '>' + maxSilenceSec + 's->' + targetSilenceSec + 's' : 'kapalı'})...`,
+      });
+
+      const result = await cleanSpeechAudio({
+        inputPath: rawAbsPath,
+        outputDir: CLEANED_AUDIO_DIR,
+        outputName: project.id,
+        deBreath,
+        trimLongSilences,
+        breathAttenuationDb,
+        maxSilenceSec,
+        targetSilenceSec,
+        normalizeLufs,
+      });
+
+      const relCleaned = path.relative(PROJECT_ROOT, result.cleanedAudioPath).replace(/\\/g, '/');
+      project.cleanedVoicePath = relCleaned;
+      project.cleanedVoiceUrl = result.cleanedUrl;
+      project.cleanedDurationSec = result.cleanedDurationSec;
+      project.cleanAudioMeta = {
+        cleanedFileName: result.cleanedFileName,
+        originalDurationSec: result.originalDurationSec,
+        cleanedDurationSec: result.cleanedDurationSec,
+        savedSec: result.savedSec,
+        breathsAttenuatedCount: result.breathsAttenuatedCount,
+        silencesTrimmedCount: result.silencesTrimmedCount,
+        deBreath,
+        trimLongSilences,
+        breathAttenuationDb,
+        maxSilenceSec,
+        targetSilenceSec,
+        whisperProvider: result.whisperProvider,
+        cleanedAt: new Date().toISOString(),
+      };
+      // Activate cleaned audio automatically so AI Director & Render use it seamlessly
+      project.activeAudioMode = 'cleaned';
+      project.voicePath = relCleaned;
+      project.voiceUrl = result.cleanedUrl;
+      project.durationSec = result.cleanedDurationSec;
+      project.alignedScenes = null;
+      project.updatedAt = new Date().toISOString();
+
+      await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
+      broadcast({
+        type: 'log',
+        text: `[Akıllı Ses] Hazır: ${result.breathsAttenuatedCount} nefes bastırıldı · ${result.savedSec.toFixed(1)} sn ölü boşluk kısaltıldı (${result.originalDurationSec.toFixed(1)}s → ${result.cleanedDurationSec.toFixed(1)}s).`,
+      });
+
+      return res.json({ ok: true, project, result });
+    }
+
+    // Standalone audioPath cleaning (e.g. API / CLI calls)
+    const rawRel = String(req.body?.audioPath || '').trim();
+    if (!rawRel) {
+      return res.status(400).json({ ok: false, error: 'projectId veya audioPath belirtilmelidir.' });
+    }
+    const resolvedInput = path.resolve(PROJECT_ROOT, rawRel);
+    if (!resolvedInput.startsWith(PROJECT_ROOT) || !fs.existsSync(resolvedInput)) {
+      return res.status(404).json({ ok: false, error: 'Ses dosyası bulunamadı.' });
+    }
+    const result = await cleanSpeechAudio({
+      inputPath: resolvedInput,
+      outputDir: CLEANED_AUDIO_DIR,
+      outputName: req.body?.outputName || path.basename(resolvedInput, path.extname(resolvedInput)),
+      deBreath,
+      trimLongSilences,
+      breathAttenuationDb,
+      maxSilenceSec,
+      targetSilenceSec,
+      normalizeLufs,
+    });
+    return res.json({ ok: true, result });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.stderr ? String(err.stderr).slice(-280) : err.message });
+  }
+});
+
+app.post('/api/v2/basetracks/:id/audio-mode', async (req, res) => {
+  try {
+    const id = sanitizeBaseTrackId(req.params.id);
+    const projPath = path.join(BASE_TRACK_PROJECTS_DIR, `${id}.json`);
+    if (!id || !fs.existsSync(projPath)) {
+      return res.status(404).json({ ok: false, error: 'Ana video projesi bulunamadi.' });
+    }
+    const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
+    const mode = req.body?.mode === 'cleaned' ? 'cleaned' : 'raw';
+    if (mode === 'cleaned') {
+      if (!project.cleanedVoicePath || !fs.existsSync(path.resolve(PROJECT_ROOT, project.cleanedVoicePath))) {
+        return res.status(400).json({ ok: false, error: 'Bu proje için henüz temizlenmiş ses üretilmedi.' });
+      }
+      if (!project.originalVoicePath) {
+        project.originalVoicePath = project.voicePath;
+        project.originalVoiceUrl = project.voiceUrl;
+        project.originalDurationSec = project.durationSec;
+      }
+      project.activeAudioMode = 'cleaned';
+      project.voicePath = project.cleanedVoicePath;
+      project.voiceUrl = project.cleanedVoiceUrl;
+      project.durationSec = project.cleanedDurationSec || project.durationSec;
+    } else {
+      project.activeAudioMode = 'raw';
+      if (project.originalVoicePath) {
+        project.voicePath = project.originalVoicePath;
+        project.voiceUrl = project.originalVoiceUrl;
+        project.durationSec = project.originalDurationSec || project.durationSec;
+      }
+    }
+    project.alignedScenes = null;
+    project.updatedAt = new Date().toISOString();
+    await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
+    res.json({ ok: true, project });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
 
 app.get('/api/audio/merged', async (_req, res) => {
   try {

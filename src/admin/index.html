@@ -3605,6 +3605,31 @@
                 <span id="btActiveDurBadge" class="badge-ok" style="font-size: 11px; padding: 3px 8px;">0.0 sn</span>
               </div>
               <audio id="btVoicePlayer" controls style="width: 100%; height: 36px;"></audio>
+              <!-- V4.2 Akıllı Ses Temizleyici (Nefes Bastırma + Ölü Boşluk Sıkıştırıcı) -->
+              <div id="btCleanAudioBar" style="margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(34, 197, 94, 0.22); display: flex; flex-direction: column; gap: 8px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                  <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                    <label class="bt-automascot-wrap" for="btDeBreathCheck" style="font-size: 12px;">
+                      <input id="btDeBreathCheck" type="checkbox" checked />
+                      <span>Nefesleri Bastır (-20 dB)</span>
+                    </label>
+                    <label class="bt-automascot-wrap" for="btTrimSilencesCheck" style="font-size: 12px;">
+                      <input id="btTrimSilencesCheck" type="checkbox" checked />
+                      <span>Uzun Boşlukları Sıkıştır (&gt;0.75 sn)</span>
+                    </label>
+                  </div>
+                  <button id="btCleanSpeechBtn" class="btn" type="button" style="padding: 5px 12px; font-size: 12px; border-color: rgba(229, 169, 60, 0.5); color: var(--amber);">
+                    ✨ Sesi Temizle
+                  </button>
+                </div>
+                <div id="btCleanAudioResultRow" style="display: none; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                  <span id="btCleanAudioSummary" class="card-sub" style="color: #bbf7d0; font-size: 12px;"></span>
+                  <div id="btAudioModeGroup" class="lang-switch" role="group" aria-label="Audio Source">
+                    <button id="btAudioRawBtn" class="lang-btn" type="button" data-audio-mode="raw">Ham Ses</button>
+                    <button id="btAudioCleanBtn" class="lang-btn active" type="button" data-audio-mode="cleaned">Temiz Ses</button>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <!-- Kayıtlı Base Track Projeleri -->
@@ -3623,7 +3648,7 @@
                 <div class="card-sub">AI Yönetmen sahnelerin ~%35–50'sini en vurucu grafiklere ayırır; her sahneyi elle değiştirebilirsin</div>
               </div>
               <div class="bt-director-bar">
-                <span id="btLibraryStatsBadge" class="bt-lib-badge" title="Active V2 Graphic Library (29 core templates + 51 modular custom scenes)">🎨 80 grafik · 51 özel sahne</span>
+                <span id="btLibraryStatsBadge" class="bt-lib-badge" title="Active V2 Graphic Library (29 core templates + 56 modular custom scenes)">🎨 85 grafik · 56 özel sahne</span>
                 <span id="btSyncBadge" class="bt-sync-badge">Senkron: Tahmini</span>
                 <span id="btDirectorBadge" class="bt-director-badge">✨ AI Yönetmen · Yerel Motor</span>
                 <span id="btGraphicCountBadge" class="mini-pill" style="margin: 0;">0 sahne</span>
@@ -4241,6 +4266,11 @@
       ['Clean Audio', 'Temiz Ses'],
       ['Engine Live', 'Motor Aktif'],
       ['⏻ Quit', '⏻ Kapat'],
+      ['Suppress Breaths (-20 dB)', 'Nefesleri Bastır (-20 dB)'],
+      ['Trim Long Silences (>0.75s)', 'Uzun Boşlukları Sıkıştır (>0.75 sn)'],
+      ['✨ Clean Speech', '✨ Sesi Temizle'],
+      ['Raw Audio', 'Ham Ses'],
+      ['Cleaned Audio', 'Temiz Ses'],
       // V2 Audio Merger
       ['Audio Merger', 'Ses Birleştirici'],
       ['1. Add & Order Audio Tracks', '1. Ses Parçalarını Ekle & Sırala'],
@@ -7894,6 +7924,13 @@ Fund Next Build | dollar | fund</textarea>
       activeVoiceInfo: document.getElementById('btActiveVoiceInfo'),
       activeDurBadge: document.getElementById('btActiveDurBadge'),
       voicePlayer: document.getElementById('btVoicePlayer'),
+      deBreathCheck: document.getElementById('btDeBreathCheck'),
+      trimSilencesCheck: document.getElementById('btTrimSilencesCheck'),
+      cleanSpeechBtn: document.getElementById('btCleanSpeechBtn'),
+      cleanAudioResultRow: document.getElementById('btCleanAudioResultRow'),
+      cleanAudioSummary: document.getElementById('btCleanAudioSummary'),
+      audioRawBtn: document.getElementById('btAudioRawBtn'),
+      audioCleanBtn: document.getElementById('btAudioCleanBtn'),
       projectList: document.getElementById('btProjectList'),
 
       scenesHeading: document.getElementById('btScenesHeading'),
@@ -9548,6 +9585,22 @@ Fund Next Build | dollar | fund</textarea>
       btEls.activeDurBadge.textContent = `${Number(proj.durationSec || 0).toFixed(2)} ${L('s', 'sn')}`;
       if (proj.voiceUrl && !btEls.voicePlayer.src.endsWith(proj.voiceUrl)) {
         btEls.voicePlayer.src = proj.voiceUrl;
+      }
+      if (btEls.cleanAudioResultRow && btEls.cleanAudioSummary) {
+        const meta = proj.cleanAudioMeta;
+        if (meta && proj.cleanedVoiceUrl) {
+          const isCleanActive = proj.activeAudioMode === 'cleaned';
+          btEls.cleanAudioResultRow.style.display = 'flex';
+          btEls.cleanAudioSummary.textContent = L(
+            `${meta.breathsAttenuatedCount || 0} breaths suppressed · ${Number(meta.savedSec || 0).toFixed(1)}s dead silence trimmed`,
+            `${meta.breathsAttenuatedCount || 0} nefes bastırıldı · ${Number(meta.savedSec || 0).toFixed(1)} sn ölü boşluk kısaltıldı`
+          );
+          btEls.audioRawBtn?.classList.toggle('active', !isCleanActive);
+          btEls.audioCleanBtn?.classList.toggle('active', isCleanActive);
+        } else {
+          btEls.cleanAudioResultRow.style.display = 'none';
+          btEls.cleanAudioSummary.textContent = '';
+        }
       }
 
       const scenes = proj.scenes || [];
@@ -11210,6 +11263,74 @@ Fund Next Build | dollar | fund</textarea>
 
     btEls.renderBtn.addEventListener('click', () => triggerBtRender());
     btEls.testRender60Btn?.addEventListener('click', () => triggerBtRender({ maxDurationSec: 60 }));
+
+    btEls.cleanSpeechBtn?.addEventListener('click', async () => {
+      const proj = getActiveBtProject();
+      if (!proj) return;
+      const deBreath = btEls.deBreathCheck ? btEls.deBreathCheck.checked : true;
+      const trimLongSilences = btEls.trimSilencesCheck ? btEls.trimSilencesCheck.checked : true;
+      if (!deBreath && !trimLongSilences) {
+        window.alert(L('Enable at least one cleaning option.', 'En az bir temizleme seçeneğini işaretleyin.'));
+        return;
+      }
+      const origText = btEls.cleanSpeechBtn.textContent;
+      btEls.cleanSpeechBtn.disabled = true;
+      btEls.cleanSpeechBtn.textContent = L('⏳ Cleaning...', '⏳ Temizleniyor...');
+      try {
+        const res = await fetch('/api/audio/clean-speech', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectId: proj.id,
+            deBreath,
+            trimLongSilences,
+            breathAttenuationDb: -20,
+            maxSilenceSec: 0.75,
+            targetSilenceSec: 0.30,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Ses temizlenemedi.');
+        }
+        const idx = btProjects.findIndex((p) => p.id === proj.id);
+        if (idx >= 0 && data.project) btProjects[idx] = data.project;
+        renderBtProjectListAndScenes();
+        if (btEls.scriptStatus) {
+          btEls.scriptStatus.textContent = L(
+            `✓ Speech cleaned (${Number(data.result?.savedSec || 0).toFixed(1)}s saved). Re-run AI Director to sync scenes to cleaned timing.`,
+            `✓ Temiz ses aktif (${Number(data.result?.savedSec || 0).toFixed(1)} sn kısaldı). Sahneleri yeni süreye oturtmak için "AI Yönetmen" butonuna basabilirsin.`
+          );
+          btEls.scriptStatus.style.color = '#86efac';
+        }
+      } catch (err) {
+        window.alert(err.message);
+      } finally {
+        btEls.cleanSpeechBtn.disabled = false;
+        btEls.cleanSpeechBtn.textContent = origText;
+      }
+    });
+
+    const switchBtAudioMode = async (mode) => {
+      const proj = getActiveBtProject();
+      if (!proj) return;
+      try {
+        const res = await fetch(`/api/v2/basetracks/${encodeURIComponent(proj.id)}/audio-mode`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Ses modu değiştirilemedi.');
+        const idx = btProjects.findIndex((p) => p.id === proj.id);
+        if (idx >= 0 && data.project) btProjects[idx] = data.project;
+        renderBtProjectListAndScenes();
+      } catch (err) {
+        window.alert(err.message);
+      }
+    };
+    btEls.audioRawBtn?.addEventListener('click', () => switchBtAudioMode('raw'));
+    btEls.audioCleanBtn?.addEventListener('click', () => switchBtAudioMode('cleaned'));
     btEls.refreshBtn.addEventListener('click', () => {
       refreshBaseTracks(btActiveProjectId, btSelectedOutputFile, true).catch((e) =>
         appendConsoleLine(`[Yenileme Hatası] ${e.message}`, 'error')

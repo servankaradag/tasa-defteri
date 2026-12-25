@@ -52,11 +52,13 @@ function drawCap(ctx, caption, yPos, th, h, alpha = 1) {
   ctx.restore();
 }
 
+const SYNTHETIC_PILL_RX = /^(?:DİKKAT|UYARI|ALERT|WARNING|CAUTION|KRİTİK|ANALİZ|ÖZET|ACİLİYET|TEHLİKE|BUG REPORT|TEKNİK HATA)$/iu;
+
 function drawBadge(ctx, text, x, y, th, h, color = null, alpha = 1) {
-  // V4.1 Clean Canvas: Artificial top slide pills (y <= 165) are OFF by default (showTopBadges: false)
-  if (y <= 165 && h?.showTopBadges !== true) return;
+  // V4.1/V4.2 Clean Canvas: Artificial top slide pills (y <= 165) & stray DİKKAT/UYARI pills are OFF by default
   const clean = fmt(text, h);
   if (!clean || alpha <= 0.01) return;
+  if (h?.showTopBadges !== true && (y <= 165 || SYNTHETIC_PILL_RX.test(clean.trim()))) return;
   const lbl = up(clean, h.isTr);
   const accent = color || th.accent;
   ctx.save();

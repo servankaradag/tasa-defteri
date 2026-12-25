@@ -335,6 +335,12 @@ export const DOC_CUSTOM_SCENE_IDS = [
   'contract_clause_zoom',
   'verdict_stamp_card',
   'pros_cons_matrix',
+  // V4.2 Pack C Chronology & Financial Crime (+5)
+  'timeline_chapter_stamp',
+  'telegram_job_scam',
+  'money_layering_web',
+  'case_file_explosion',
+  'triangle_scam_diagram',
 ];
 export const STORY_ONLY_SCENE_IDS = new Set(STORY_CUSTOM_SCENE_IDS);
 export const DOC_SAFE_SCENE_IDS = new Set(DOC_CUSTOM_SCENE_IDS);
@@ -369,6 +375,12 @@ export const PASS1_RESERVED_TOPIC_SCENES = new Set([
   'middleman_proxy',
   'sms_phishing_hook',
   'split_screen_compare',
+  // V4.2 Pack C topic-reserved scenes
+  'timeline_chapter_stamp',
+  'telegram_job_scam',
+  'money_layering_web',
+  'case_file_explosion',
+  'triangle_scam_diagram',
 ]);
 // V4.0.2 Pass 2 isolated neutral filler pool:
 // Strictly clean editorial/document visuals — NO verdict_stamp_card (KANITLANDI), NO finance/pipe scenes,
@@ -790,8 +802,17 @@ export function detectScriptTone(fullScript = '') {
   return 'documentary';
 }
 
-export function formatLocaleNumberInText(text, lang = 'en') {
-  const s = String(text || '');
+export function normalizeDirectorCurrency(str) {
+  let s = String(str || '');
+  if (!s) return '';
+  s = s.replace(/₺\s*([\d.,]+(?:\s*(?:bin|milyon|milyar|K|M|B))?)\s*(?:TL|₺)\b/giu, '$1 TL');
+  s = s.replace(/₺\s*₺/g, '₺');
+  s = s.replace(/\bTL\s+TL\b/giu, 'TL');
+  return s;
+}
+
+function formatLocaleNumberInText(text, lang = 'en') {
+  const s = normalizeDirectorCurrency(String(text || ''));
   if (!s) return '';
   if (lang === 'tr') {
     let out = s.replace(/(^|[\s(₺$€£])(\d{1,3}(?:,\d{3})+)(?=$|[\s.,!?;:…)%'"”’])/g, (m, pre, digits) => {
@@ -802,13 +823,13 @@ export function formatLocaleNumberInText(text, lang = 'en') {
       if (digits.length === 4 && n >= 1900 && n <= 2099) return m;
       return `${pre}${n.toLocaleString('tr-TR')}`;
     });
-    return out;
+    return normalizeDirectorCurrency(out);
   }
-  return s.replace(/(^|[\s($€£₺])(\d{4,})(?=$|[\s.,!?;:…)%'"”’])/g, (m, pre, digits) => {
+  return normalizeDirectorCurrency(s.replace(/(^|[\s($€£₺])(\d{4,})(?=$|[\s.,!?;:…)%'"”’])/g, (m, pre, digits) => {
     const n = Number(digits);
     if (digits.length === 4 && n >= 1900 && n <= 2099) return m;
     return `${pre}${n.toLocaleString('en-US')}`;
-  });
+  }));
 }
 
 export function capitalizeSentenceStart(text = '', lang = 'en') {
@@ -2199,6 +2220,52 @@ const CUSTOM_SCENE_RULES = [
     concreteWeight: 110,
     sketch: 'bridge_thread',
   },
+  // V4.2 Pack C — Chronology & Financial Crime / Systems (+5 scenes)
+  {
+    id: 'timeline_chapter_stamp',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(dakika\s+(?:sıfır|bir|iki|üç|dört|beş|\d+)|(?:bir|iki|üç|dört|beş|\d+)\s+(?:dakika|saat|ay|yıl)\s+sonra|ve\s+şimdi\s+bugüne|şimdi\s+bugüne|minute\s+(?:zero|one|two|three|four|five|\d+)|\d+\s+(?:months?|years?|hours?)\s+later)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(dakika\s+(?:sıfır|bir|iki|üç|dört|beş)|ay\s+sonra|saat\s+sonra|yıl\s+sonra)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 92,
+    concreteWeight: 136,
+    sketch: 'hourglass',
+  },
+  {
+    id: 'telegram_job_scam',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(telegram|kripto\s+arbitrajı|hesap\s+ortakları|günlük\s+[\d.]+\s*(?:[-–]\s*[\d.]+\s*)?(?:tl|lira)|komisyon.*ilan|ilan.*komisyon)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(telegram|ilan|komisyon|arbitraj|dm'den|ek\s+gelir)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 88,
+    concreteWeight: 132,
+    sketch: 'magnifier',
+  },
+  {
+    id: 'money_layering_web',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(katmanlama|parçalara\s+bölünüyor|ön\s+ödemeli\s+cüzdan|örümcek\s+ağı|usdt|trc20|soğuk\s+cüzdan|p2p)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(parçala|katman|cüzdan|kripto|aklama|kiralık\s+iban)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 89,
+    concreteWeight: 134,
+    sketch: 'orbit',
+  },
+  {
+    id: 'case_file_explosion',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(ağır\s+ceza|ayrı\s+ayrı\s+dosya|ayrı\s+dava|tck\s*158|4\s+yıldan\s+10\s+yıla|on\s+iki\s+ayrı|12\s+ayrı|sabıka|hapis\s+cezası)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(ağır\s+ceza|dava\s+dosya|tck|sabıka|hapis|cezaevi|savcılık)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 90,
+    concreteWeight: 135,
+    sketch: 'magnifier',
+  },
+  {
+    id: 'triangle_scam_diagram',
+    category: 'documentary',
+    concreteRx: /(?:^|[^\p{L}\p{N}])(üçgen\s+dolandırıcılık|yanlışlıkla.*(?:para|iban|geldi)|başka\s+iban'?a\s*(?:at|gönder)|bankanı\s+arayıp\s+iade|gönderene\s+iade)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(üçgen|yanlışlıkla.*hesabına|iade\s+et|başka\s+iban)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 89,
+    concreteWeight: 135,
+    sketch: 'bridge_thread',
+  },
 ];
 
 const DOC_FORBIDDEN_MICRO_SKETCHES = new Set(['cups_steam', 'umbrella_rain', 'house_warm', 'roots_sprout', 'bridge_thread']);
@@ -2273,6 +2340,15 @@ const CRITICAL_ENDING_PREDICATE_RX =
  * V3.9 Bug 5 Fix: Cleans mid-sentence split fragments and stray quotes into complete 4-9 word editorial phrases
  * while STRICTLY preserving trailing verbs & negations ("teknik bilgiye ihtiyacın yok" NEVER loses "ihtiyacın yok"!).
  */
+const TR_PROTECTED_IDIOM_PAIRS_RX =
+  /(?:haşır\s+neşir|er\s+geç|az\s+çok|apar\s+topar|abuk\s+sabuk|paldır\s+küldür|yüz\s+yüze|yan\s+yana|el\s+ele|baş\s+başa|tek\s+tek|adım\s+adım|göz\s+göze)/iu;
+
+function startsWithBrokenIdiomSecondWord(words) {
+  if (!Array.isArray(words) || words.length < 1) return false;
+  const first = String(words[0] || '').replace(/^["'“(]+|["'”),.;:!?…]+$/g, '').toLocaleLowerCase('tr-TR');
+  return first === 'neşir' || first === 'topar' || first === 'sabuk' || first === 'küldür';
+}
+
 export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, maxChars = 76 } = {}) {
   let s = balanceOrStripQuotes(normalizeEditorialText(text))
     .replace(/^[.,;:—–\-…\s]+/, '')
@@ -2303,6 +2379,8 @@ export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, max
       : s;
     const kept = tailClause.split(/\s+/).filter(Boolean);
     while (kept.length > maxWords || (kept.join(' ').length > maxChars && kept.length > 3)) {
+      // V4.2: Never split a 2-word Turkish idiom pair ("haşır neşir") by shifting off its first word!
+      if (kept.length >= 2 && TR_PROTECTED_IDIOM_PAIRS_RX.test(`${kept[0]} ${kept[1]}`)) break;
       kept.shift();
     }
     while (kept.length > 3 && FRAGMENT_LEADING_CONNECTORS_RX.test(`${kept[0]} x`)) {
@@ -2356,6 +2434,7 @@ export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, max
           (truncWords.length > maxWords + 1 || truncWords.join(' ').length > maxChars + 14) &&
           truncWords.length > 4
         ) {
+          if (TR_PROTECTED_IDIOM_PAIRS_RX.test(`${truncWords[0]} ${truncWords[1]}`)) break;
           truncWords.shift();
         }
         while (truncWords.length > 4 && FRAGMENT_LEADING_CONNECTORS_RX.test(`${truncWords[0]} x`)) {
@@ -2367,7 +2446,7 @@ export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, max
   }
 
   // Strip dangling trailing modifiers / incomplete tails ("...rastgele üretilen", "...içinde 50 bin", bare digit "6")
-  // V4.0.2: STRICTLY protect fixed idioms like "görüşmek üzere" / "olmak üzere" / "başlamak üzere" / "bitmek üzere"!
+  // V4.0.2 / V4.2: STRICTLY protect fixed idioms like "görüşmek üzere" AND "haşır neşir olan"!
   const outWords = s.split(/\s+/).filter(Boolean);
   let tailGuard = 0;
   while (outWords.length > 3 && tailGuard < 6) {
@@ -2375,6 +2454,9 @@ export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, max
     const normLast = rawLast.replace(/[.,!?;:…)"'”’]+$/g, '').toLocaleLowerCase('tr-TR');
     const prevWord = (outWords[outWords.length - 2] || '').replace(/[.,!?;:…)"'”’]+$/g, '').toLocaleLowerCase('tr-TR');
     if (normLast === 'üzere' && /(?:görüşmek|olmak|başlamak|bitmek)$/iu.test(prevWord)) {
+      break;
+    }
+    if (normLast === 'olan' && prevWord === 'neşir') {
       break;
     }
     const isDanglingNonNumericKisi = normLast === 'kişi' && !/\d/.test(prevWord);
@@ -2394,6 +2476,12 @@ export function cleanMidSentenceFragment(text, { lang = 'tr', maxWords = 10, max
     } else {
       break;
     }
+  }
+
+  // V4.2 Safety guard: if front-trimming somehow broke an idiom ("Neşir..."), restore from full normalized input
+  if (startsWithBrokenIdiomSecondWord(outWords)) {
+    const restored = truncateAtWordBoundary(balanceOrStripQuotes(normalizeEditorialText(text)), maxChars + 12, { maxWords: maxWords + 2 });
+    return formatLocaleNumberInText(capitalizeSentenceStart(restored, lang), lang);
   }
 
   const finalStr = outWords.join(' ').replace(/[,;:\-—–]+$/, '').trim();
@@ -2672,6 +2760,94 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
     if (derivedStages) {
       extra.stages = derivedStages;
     }
+  } else if (safeId === 'timeline_chapter_stamp') {
+    const low = clean.toLocaleLowerCase('tr-TR');
+    let timeStamp = '00:00';
+    let progressFrac = 0.25;
+    let toneHint = 'amber';
+    const minWordMap = { sıfır: 0, bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5 };
+    const minM = low.match(/(?:dakika|minute)\s+(sıfır|bir|iki|üç|dört|beş|altı|zero|one|two|three|four|five|\d+)/iu);
+    const laterM = low.match(/(bir|iki|üç|dört|beş|altı|\d+)\s+(dakika|saat|gün|hafta|ay|yıl|minutes?|hours?|days?|months?|years?)\s+(?:sonra|later)/iu);
+    if (minM) {
+      const rawN = minM[1].toLocaleLowerCase('tr-TR');
+      const num = /^\d+$/.test(rawN) ? Number(rawN) : (minWordMap[rawN] ?? 0);
+      timeStamp = `00:0${Math.min(9, num)}`;
+      progressFrac = Math.min(0.95, 0.18 + num * 0.19);
+      if (num >= 4) toneHint = 'danger';
+    } else if (laterM) {
+      const rawN = laterM[1].toLocaleLowerCase('tr-TR');
+      const num = /^\d+$/.test(rawN) ? Number(rawN) : (minWordMap[rawN] ?? 3);
+      const u = laterM[2].toLocaleLowerCase('tr-TR');
+      const unitLbl = /ay|month/i.test(u)
+        ? (isTr ? 'AY' : 'MO')
+        : /yıl|year/i.test(u)
+          ? (isTr ? 'YIL' : 'YR')
+          : /saat|hour/i.test(u)
+            ? (isTr ? 'SAAT' : 'HR')
+            : /gün|day/i.test(u)
+              ? (isTr ? 'GÜN' : 'DAY')
+              : (isTr ? 'DK' : 'MIN');
+      timeStamp = `+${num} ${unitLbl}`;
+      progressFrac = 0.86;
+      toneHint = 'danger';
+    } else if (/bugün|today/iu.test(low)) {
+      timeStamp = isTr ? 'BUGÜN' : 'TODAY';
+      progressFrac = 1.0;
+      toneHint = 'danger';
+    }
+    const strippedEvt = clean
+      .replace(/^(?:dakika\s+\S+|(?:bir|iki|üç|dört|beş|\d+)\s+(?:dakika|saat|gün|ay|yıl)\s+sonra|(?:ve\s+)?(?:şimdi\s+)?bugüne?\S*)[.,:;\-—–\s]*/iu, '')
+      .trim();
+    extra.timeStamp = timeStamp;
+    extra.progressFrac = progressFrac;
+    extra.tone = toneHint;
+    extra.eventLabel = strippedEvt
+      ? cleanMidSentenceFragment(strippedEvt, { lang, maxWords: 6, maxChars: 44 })
+      : (isTr ? 'ZAMAN AKIŞI' : 'TIMELINE MARKER');
+  } else if (safeId === 'telegram_job_scam') {
+    const rangeM = clean.match(/(\d{1,3}(?:\.\d{3})+|\d+)\s*(?:[-–]|ile|ila)\s*(\d{1,3}(?:\.\d{3})+|\d+)\s*(?:tl|lira|₺)/iu);
+    const singleCurr = metrics.find((m) => m.unitType === 'currency');
+    extra.channelName = isTr ? 'Finans & Arbitraj Ekibi' : 'Crypto Arbitrage Desk';
+    extra.memberCount = isTr ? '4.280 üye · 312 çevrimiçi' : '4,280 members · 312 online';
+    extra.offerTitle = rangeM
+      ? (isTr ? `Günlük ${rangeM[1]} – ${rangeM[2]} TL Komisyon` : `Daily ${rangeM[1]} – ${rangeM[2]} Commission`)
+      : singleCurr
+        ? (isTr ? `Günlük ${normalizeDirectorCurrency(singleCurr.shortLabel)} Komisyon` : `Daily ${singleCurr.shortLabel} Commission`)
+        : (isTr ? 'Günlük 3.000 – 5.000 TL Net Komisyon' : 'Earn $300 – $500 Daily Commission');
+  } else if (safeId === 'money_layering_web') {
+    const currMetrics = metrics.filter((m) => m.unitType === 'currency').sort((a, b) => b.toValue - a.toValue);
+    const totalAmt = currMetrics[0]?.toValue >= 1000 ? currMetrics[0].toValue : 100000;
+    const fmtAmt = (n) => (isTr ? `${Math.round(n).toLocaleString('tr-TR')} TL` : `$${Math.round(n).toLocaleString('en-US')}`);
+    extra.sourceLabel = isTr ? 'Kiralık IBAN' : 'Rented IBAN';
+    extra.sourceAmount = fmtAmt(totalAmt);
+    extra.midNodes = isTr
+      ? [
+          { label: 'Ara Hesap', amount: fmtAmt(totalAmt * 0.2) },
+          { label: 'Ön Ödemeli Cüzdan', amount: fmtAmt(totalAmt * 0.3) },
+          { label: '3. Kiralık IBAN', amount: fmtAmt(totalAmt * 0.5) },
+        ]
+      : [
+          { label: 'Mule Account', amount: fmtAmt(totalAmt * 0.2) },
+          { label: 'Prepaid Wallet', amount: fmtAmt(totalAmt * 0.3) },
+          { label: '3rd Shell IBAN', amount: fmtAmt(totalAmt * 0.5) },
+        ];
+    extra.cryptoTitle = 'USDT · TRC20';
+    extra.cryptoSub = isTr ? 'P2P · Soğuk Cüzdan' : 'P2P · Cold Wallet';
+  } else if (safeId === 'case_file_explosion') {
+    const countM = clean.match(/\b(12|on\s+iki|10|on|8|sekiz|6|altı|9|dokuz)\s+(?:ayrı|mağdur|dosya|dava)/iu);
+    const wordToNum = { 'on iki': 12, on: 10, sekiz: 8, altı: 6, dokuz: 9 };
+    let fileCount = 12;
+    if (countM) {
+      const k = countM[1].toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
+      fileCount = /^\d+$/.test(k) ? Number(k) : (wordToNum[k] || 12);
+    }
+    extra.fileCount = Math.max(4, Math.min(12, fileCount));
+    extra.lawCode = isTr ? 'TCK 158/1-f' : 'FELONY FRAUD';
+    extra.penaltyTag = isTr ? '4–10 YIL / DOSYA' : '4–10 YRS / CASE';
+  } else if (safeId === 'triangle_scam_diagram') {
+    extra.topLabel = isTr ? 'Dolandırıcı' : 'Scammer';
+    extra.leftLabel = isTr ? 'Mağdur' : 'Victim';
+    extra.rightLabel = isTr ? 'Senin Hesabın' : 'Your Account';
   } else if (safeId === 'urgency_countdown') {
     badgeText = isTr ? 'SÜRE DOLUYOR · ACİLİYET' : 'URGENCY PRESSURE';
   } else if (safeId === 'notification_flood') {
@@ -3106,7 +3282,7 @@ function buildGroundedSocialToast(text) {
         ? (isTrToast ? 'Kargo Bildirimi' : 'Delivery Alert')
         : buildDistilledHeadline(clean, 6, 42),
       subtitle: richBody,
-      value: metrics[0] ? metrics[0].shortLabel : tone === 'negative' ? (isTrToast ? 'UYARI' : 'ALERT') : tone === 'positive' ? (isTrToast ? 'TAMAM' : 'DONE') : 'LIVE',
+      value: metrics[0] ? normalizeDirectorCurrency(metrics[0].shortLabel) : '',
       timeAgo: isTrToast ? 'şimdi' : 'now',
       tone,
     });
@@ -5235,7 +5411,15 @@ const PASS1_GLOBAL_RESERVATIONS = [
   { sceneId: 'revenue_split_chain', rx: /yazılımı yazan kişi riski almıyor|aylık kira.*kâr payı|aylık kira.*kar payı|yazılımcı.*riski alm/iu, score: 136 },
   { sceneId: 'countdown_respawn', rx: /kapatıldığı an|(?:3|üç) dakika içinde.*yenisi|kapatılsa bile.*yenisi/iu, score: 135 },
   { sceneId: 'shield_lock_rules', rx: /(?:üç refleks|korunmak için|altın kural|kendini kalıcı olarak.*koru)/iu, score: 131 },
+  // V4.2 Pack C Pass 1 Locks (EP02 IBAN Rental / Money Mule & Evergreen Chronology/Finance)
+  { sceneId: 'telegram_job_scam', rx: /telegram.*(?:ilan|komisyon|arbitraj|ekip)|kripto\s+arbitrajı|hesap\s+ortakları|günlük\s+[\d.]+\s*(?:[-–]\s*[\d.]+\s*)?(?:tl|lira).*komisyon/iu, score: 136 },
+  { sceneId: 'money_layering_web', rx: /katmanlama|parçalara\s+bölünüyor|ön\s+ödemeli\s+cüzdan|örümcek\s+ağı|usdt|trc20|soğuk\s+cüzdan/iu, score: 137 },
+  { sceneId: 'case_file_explosion', rx: /ağır\s+ceza|ayrı\s+ayrı\s+dosya|ayrı\s+dava|tck\s*158|4\s+yıldan\s+10\s+yıla|on\s+iki\s+ayrı|12\s+ayrı.*dosya/iu, score: 137 },
+  { sceneId: 'triangle_scam_diagram', rx: /üçgen\s+dolandırıcılık|yanlışlıkla.*(?:para|iban|geldi).*başka\s+iban|bankanı\s+arayıp\s+iade|gönderene\s+iade/iu, score: 137 },
 ];
+
+const CHRONO_STAMP_PASS1_RX =
+  /(?:^|[^\p{L}\p{N}])(dakika\s+(?:sıfır|bir|iki|üç|dört|beş|\d+)|(?:bir|iki|üç|dört|beş|\d+)\s+(?:dakika|saat|ay|yıl)\s+sonra|ve\s+şimdi\s+bugüne|şimdi\s+bugüne|minute\s+(?:zero|one|two|three|four|five|\d+)|\d+\s+(?:months?|years?|hours?)\s+later)(?=$|[^\p{L}\p{N}])/iu;
 
 function applyGlobalPass1SemanticLock(scenes, lockedStepIndices, { lang = 'tr', tone = 'documentary' } = {}) {
   const lockedPass1Indices = new Set();
@@ -5243,6 +5427,25 @@ function applyGlobalPass1SemanticLock(scenes, lockedStepIndices, { lang = 'tr', 
   const isTr = lang === 'tr';
   const claimedSceneIndices = new Set(lockedStepIndices);
   const claimedSceneIds = new Set();
+
+  // V4.2 Chronological Chapter Stamp Lock (allowed multiple times per episode for "Dakika sıfır.", "Dakika bir.", "+3 AY", etc.)
+  for (let i = 0; i < scenes.length; i++) {
+    if (claimedSceneIndices.has(i)) continue;
+    const sc = scenes[i];
+    if (!sc || sc.template === 'broll_placeholder') continue;
+    const rawEx = normalizeEditorialText(sc.scriptExcerpt || '');
+    const wc = rawEx.split(/\s+/).filter(Boolean).length;
+    if (wc <= 10 && CHRONO_STAMP_PASS1_RX.test(rawEx.toLocaleLowerCase('tr-TR'))) {
+      const built = buildCustomScenePropsForText('timeline_chapter_stamp', rawEx, { lang });
+      sc.template = 'custom_scene';
+      sc.props = { ...built, _lockedPass1: true };
+      sc.aiReason = isTr
+        ? `Kronolojik zaman damgası (${built.timeStamp}) → timeline_chapter_stamp`
+        : `Chronological time stamp (${built.timeStamp}) → timeline_chapter_stamp`;
+      claimedSceneIndices.add(i);
+      lockedPass1Indices.add(i);
+    }
+  }
 
   // First: release any premature chunk assignment of a Pass 1 topic sceneId that does NOT genuinely match its rule
   for (let i = 0; i < scenes.length; i++) {
@@ -5707,6 +5910,8 @@ function enforceDirectorGuardrails(
       if (isStrictDocTone && STORY_ONLY_SCENE_IDS.has(sid)) return false;
       if (safeTone === 'story' && !STORY_ONLY_SCENE_IDS.has(sid)) return false;
       if (sid === 'numbered_step_card') return Boolean(isLockedStep);
+      // V4.2: Chronological chapter stamps ("Dakika sıfır.", "Dakika bir.", "+3 AY") are allowed multiple times per episode!
+      if (sid === 'timeline_chapter_stamp') return Boolean(isLockedStep);
       if (sid === lastCustomId) return false;
       const times = sceneUseTimes.get(sid) || [];
       if (isUnderEightMin) return times.length < 1;
@@ -5733,7 +5938,10 @@ function enforceDirectorGuardrails(
       if (sc.template !== 'custom_scene') continue;
       let sid = String(sc.props?.sceneId || '').trim();
       const curStartSec = Number(sc.startSec) || i * 5;
-      const isLockedStep = lockedStepIndices.has(i) || Boolean(sc.props?._lockedStepSequence);
+      const isLockedStep =
+        lockedStepIndices.has(i) ||
+        Boolean(sc.props?._lockedStepSequence) ||
+        (sid === 'timeline_chapter_stamp' && Boolean(sc.props?._lockedPass1));
 
       if (!canUseSceneIdAt(sid, curStartSec, isLockedStep)) {
         const blockedIds = new Set(isStrictDocTone ? PASS1_RESERVED_TOPIC_SCENES : []);
@@ -5905,6 +6113,129 @@ function enforceDirectorGuardrails(
         sc.aiReason = isTr
           ? `V4.0.2 konu/kapanış kilidi (${sid} elendi) → Kinetik Tipografi`
           : `V4.0.2 topic/outro guard (${sid} removed) → Kinetic Beat`;
+      }
+    }
+
+    // 5E) V4.2 Authoritative Max-2 Consecutive Plain Text Rhythm Lock (runs AFTER Step 5B safety sweep!):
+    //     NEVER allow >= 3 consecutive plain text cards (kinetic_beat / quote_card / headline_card / callout_zoom).
+    //     Upgrades the 3rd consecutive plain text card to the best contextually appropriate visual/UI/infographic scene!
+    const V42_VISUAL_UPGRADE_POOL = [
+      'evidence_board',
+      'redacted_dossier',
+      'trust_badge_illusion',
+      'pros_cons_matrix',
+      'threshold_scale',
+      'magnifying_glass_scan',
+      'money_layering_web',
+      'telegram_job_scam',
+      'case_file_explosion',
+      'triangle_scam_diagram',
+    ];
+    let finalPlainRun = 0;
+    let upgradeCursor = 0;
+    for (let i = 0; i < sanitized.length; i++) {
+      const sc = sanitized[i];
+      if (!sc || sc.template === 'broll_placeholder') {
+        finalPlainRun = 0;
+        continue;
+      }
+      if (!PLAIN_TEXT_TEMPLATES.has(sc.template)) {
+        finalPlainRun = 0;
+        continue;
+      }
+      finalPlainRun++;
+      if (finalPlainRun >= 3) {
+        const ex = sc.scriptExcerpt || '';
+        const low = normalizeEditorialText(ex).toLocaleLowerCase('tr-TR');
+        const isLastTwoOutro = i >= sanitized.length - 2 && isForbiddenVerdictScene(ex, i, sanitized.length);
+        if (isLastTwoOutro) {
+          finalPlainRun = 0;
+          continue;
+        }
+        // 1) Try contextually matched non-plain visual candidate first
+        let upgraded = false;
+        const contextualSceneId =
+          /katman|cüzdan|usdt|iban|parça/iu.test(low)
+            ? 'money_layering_web'
+            : /telegram|komisyon|ilan|arbitraj/iu.test(low)
+              ? 'telegram_job_scam'
+              : /ağır ceza|tck|dosya|hapis|sabıka/iu.test(low)
+                ? 'case_file_explosion'
+                : /üçgen|yanlışlıkla|iade/iu.test(low)
+                  ? 'triangle_scam_diagram'
+                  : /tarayıcı|link|arka plan|sunucu|banka|sistem|akış/iu.test(low) && deriveCloudPipelineStagesFromText(ex, lang)
+                    ? 'cloud_pipeline'
+                    : /kilit|logo|resmi|güven|site|ekran/iu.test(low)
+                      ? 'trust_badge_illusion'
+                      : /tutar|lira|tl|ücret|küçük|büyük/iu.test(low)
+                        ? 'threshold_scale'
+                        : null;
+        if (contextualSceneId && contextualSceneId !== lastCustomId) {
+          sc.template = 'custom_scene';
+          sc.props = buildCustomScenePropsForText(contextualSceneId, ex, { lang });
+          sc.aiReason = isTr
+            ? `V4.2 ritim kilidi (max 2 metin) → ${contextualSceneId}`
+            : `V4.2 rhythm lock (max 2 text) → ${contextualSceneId}`;
+          lastCustomId = contextualSceneId;
+          upgraded = true;
+        }
+        // 2) Otherwise pick a grounded core visual diagram (process_flow / versus_split / evidence_board) or safe pool scene
+        if (!upgraded) {
+          const coreVisual = (evalsByIndex[i]?.candidates || []).find(
+            (c) =>
+              c.template !== 'broll_placeholder' &&
+              c.template !== 'custom_scene' &&
+              !PLAIN_TEXT_TEMPLATES.has(c.template) &&
+              !(c.template === 'layer_peel' && isUnderEightMin && layerPeelCount >= 1) &&
+              isSceneGroundedInContext(c.template, c.props, ex, i > 0 ? sanitized[i - 1]?.scriptExcerpt : '').ok
+          );
+          if (coreVisual) {
+            sc.template = coreVisual.template;
+            sc.props = { ...coreVisual.props };
+            sc.aiReason = isTr
+              ? `V4.2 ritim kilidi (max 2 metin) → ${coreVisual.template}`
+              : `V4.2 rhythm lock (max 2 text) → ${coreVisual.template}`;
+            upgraded = true;
+          }
+        }
+        if (!upgraded) {
+          // Pick clean visual custom scene respecting magnifier detail & finance gates
+          for (let off = 0; off < V42_VISUAL_UPGRADE_POOL.length; off++) {
+            const pickId = V42_VISUAL_UPGRADE_POOL[(upgradeCursor + off) % V42_VISUAL_UPGRADE_POOL.length];
+            if (pickId === lastCustomId) continue;
+            if (pickId === 'magnifying_glass_scan' && !hasEnoughMagnifierDetail(ex)) continue;
+            if (FINANCE_ONLY_SCENE_IDS.has(pickId) && !isFinanceSceneContext(ex)) continue;
+            if (['money_layering_web', 'telegram_job_scam', 'case_file_explosion', 'triangle_scam_diagram'].includes(pickId)) continue;
+            if (pickId === 'evidence_board') {
+              sc.template = 'evidence_board';
+              sc.props = buildGroundedEvidenceBoard(ex);
+            } else {
+              sc.template = 'custom_scene';
+              sc.props = buildCustomScenePropsForText(pickId, ex, { lang });
+            }
+            sc.aiReason = isTr
+              ? `V4.2 ritim kilidi (max 2 metin) → ${pickId}`
+              : `V4.2 rhythm lock (max 2 text) → ${pickId}`;
+            lastCustomId = pickId;
+            upgradeCursor = (upgradeCursor + off + 1) % V42_VISUAL_UPGRADE_POOL.length;
+            upgraded = true;
+            break;
+          }
+        }
+        if (upgraded) finalPlainRun = 0;
+      }
+    }
+
+    // 5F) V4.2 Global Double-Currency Sweep on final props ("₺50.000 TL" -> "50.000 TL")
+    for (const sc of sanitized) {
+      if (!sc?.props || typeof sc.props !== 'object') continue;
+      if (/₺/.test(String(sc.props.prefix || '')) && /(?:TL|lira|₺)/iu.test(String(sc.props.suffix || ''))) {
+        sc.props.prefix = String(sc.props.prefix).replace(/₺\s*/g, '');
+      }
+      for (const k of ['title', 'headline', 'text', 'quote', 'caption', 'subtitle', 'sourceAmount', 'offerTitle']) {
+        if (typeof sc.props[k] === 'string' && /₺/.test(sc.props[k])) {
+          sc.props[k] = normalizeDirectorCurrency(sc.props[k]);
+        }
       }
     }
 

@@ -30,6 +30,8 @@ import {
 } from '../src/v2/template/custom-scenes/registry.js';
 import { V37_DOCUMENTARY_PACK } from '../src/v2/template/custom-scenes/v37-documentary-pack.js';
 import { V38_PACK_B_EVERGREEN } from '../src/v2/template/custom-scenes/v37-pack-b-evergreen.js';
+import { V42_PACK_C_CHRONOLOGY_FINANCE } from '../src/v2/template/custom-scenes/v42-pack-c-chronology-finance.js';
+import { buildCleaningPlan, cleanSpeechAudio } from '../src/audio/smart-audio-cleaner.js';
 import {
   STORY_ONLY_SCENE_IDS,
   extractMetricsFromSentence,
@@ -47,7 +49,7 @@ import {
   planBaseTrackWithDirector,
 } from '../src/v2/auto-director.js';
 import * as realisticUiKit from '../src/v2/template/realistic-ui-kit.js';
-import { applyAntiFreezePass } from '../src/v2/audio-aligner.js';
+import { applyAntiFreezePass, smartSplitSentences } from '../src/v2/audio-aligner.js';
 import {
   renderSinglePreviewFrame,
   renderBaseTrackVideo,
@@ -153,13 +155,14 @@ function buildOtopsi01FullScenes() {
 async function runAll() {
   console.log('\n=== Tasa Defteri V3.8 Regression Suite ===\n');
 
-  await test('1. Modular Pack A + Pack B loads 51 custom scenes (7 story + 44 doc = 80 graphics) & 0 Math.random()', async () => {
+  await test('1. Modular Pack A + Pack B + Pack C loads 56 custom scenes (7 story + 49 doc = 85 graphics) & 0 Math.random()', async () => {
     const all = listCustomScenes();
     assert.equal(V37_DOCUMENTARY_PACK.length, 18, 'Pack A must export 18 scenes');
     assert.equal(V38_PACK_B_EVERGREEN.length, 21, 'Pack B must export 21 scenes');
-    assert.equal(all.length, 51, `Expected 51 custom scenes (80 total graphics), got ${all.length}`);
+    assert.equal(V42_PACK_C_CHRONOLOGY_FINANCE.length, 5, 'Pack C must export 5 scenes');
+    assert.equal(all.length, 56, `Expected 56 custom scenes (85 total graphics), got ${all.length}`);
     assert.equal(all.filter((s) => s.category === 'story').length, 7);
-    assert.equal(all.filter((s) => s.category === 'documentary').length, 44);
+    assert.equal(all.filter((s) => s.category === 'documentary').length, 49);
     for (const sc of all) {
       assert.ok(Array.isArray(sc.genres) && sc.genres.length > 0, `Scene ${sc.id} missing genres`);
       assert.ok(getCustomScene(sc.id), `getCustomScene(${sc.id}) failed`);
@@ -167,6 +170,7 @@ async function runAll() {
     for (const rel of [
       'src/v2/template/custom-scenes/v37-documentary-pack.js',
       'src/v2/template/custom-scenes/v37-pack-b-evergreen.js',
+      'src/v2/template/custom-scenes/v42-pack-c-chronology-finance.js',
     ]) {
       const src = await fs.readFile(path.join(ROOT, rel), 'utf-8');
       const stripped = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
@@ -1315,8 +1319,284 @@ async function runAll() {
     assert.equal(installInfo.ok, true, 'launcher/install-desktop.mjs --dry-run failed');
   });
 
+  // ---------------------------------------------------------------------------
+  // 14. V4.2 Smart Audio Cleaner (-20 dB De-Breath & >0.75s Silence Trim),
+  //     5 Pack C Scenes (EP02), Double Currency Ban, Zero DİKKAT Leak,
+  //     Max-2 Consecutive Plain Text Lock & Fragment/Idiom Integrity
+  // ---------------------------------------------------------------------------
+  await test('14. V4.2 Smart Audio Cleaner, 5 Pack C scenes, zero double currency/DİKKAT, max-2 text lock & idiom integrity', async () => {
+    const V42_SMOKE = path.join(ROOT, 'cache', 'v42_smoke');
+    await fs.mkdir(V42_SMOKE, { recursive: true });
+
+    // A) Synthetic 5.0s WAV verification for smart-audio-cleaner.js
+    //    0.0-1.0s: speech1 (440Hz, 0.5 amp)
+    //    1.0-1.5s: breath gap (220Hz, 0.25 amp -> NOT trimmed, MUST be attenuated ~-20dB!)
+    //    1.5-2.3s: speech2 (440Hz, 0.5 amp)
+    //    2.3-3.8s: long dead silence (1.50s > 0.75s -> MUST compress to ~0.30s!)
+    //    3.8-4.8s: speech3 (440Hz, 0.5 amp)
+    //    4.8-5.0s: quiet tail
+    const rawWavPath = path.join(V42_SMOKE, 'raw_speech_5s.wav');
+    const sr = 48000;
+    const totalSamples = sr * 5;
+    const pcmData = Buffer.alloc(totalSamples * 4); // 16-bit stereo
+    for (let n = 0; n < totalSamples; n++) {
+      const sec = n / sr;
+      let amp = 0;
+      if ((sec >= 0 && sec < 1.0) || (sec >= 1.5 && sec < 2.3) || (sec >= 3.8 && sec < 4.8)) {
+        amp = 0.5 * Math.sin(2 * Math.PI * 440 * sec);
+      } else if (sec >= 1.0 && sec < 1.5) {
+        amp = 0.25 * Math.sin(2 * Math.PI * 220 * sec);
+      }
+      const s16 = Math.max(-32767, Math.min(32767, Math.round(amp * 32767)));
+      pcmData.writeInt16LE(s16, n * 4);
+      pcmData.writeInt16LE(s16, n * 4 + 2);
+    }
+    const wavHeader = Buffer.alloc(44);
+    wavHeader.write('RIFF', 0);
+    wavHeader.writeUInt32LE(36 + pcmData.length, 4);
+    wavHeader.write('WAVE', 8);
+    wavHeader.write('fmt ', 12);
+    wavHeader.writeUInt32LE(16, 16);
+    wavHeader.writeUInt16LE(1, 20); // PCM
+    wavHeader.writeUInt16LE(2, 22); // stereo
+    wavHeader.writeUInt32LE(sr, 24);
+    wavHeader.writeUInt32LE(sr * 4, 28);
+    wavHeader.writeUInt16LE(4, 32);
+    wavHeader.writeUInt16LE(16, 34);
+    wavHeader.write('data', 36);
+    wavHeader.writeUInt32LE(pcmData.length, 40);
+    const origWavBuf = Buffer.concat([wavHeader, pcmData]);
+    await fs.writeFile(rawWavPath, origWavBuf);
+
+    const syntheticWords = [
+      { word: 'merhaba', start: 0.0, end: 1.0 },
+      { word: 'bugün', start: 1.5, end: 2.3 },
+      { word: 'otopsi', start: 3.8, end: 4.8 },
+    ];
+
+    const plan = buildCleaningPlan(syntheticWords, 5.0, {
+      deBreath: true,
+      trimLongSilences: true,
+      breathAttenuationDb: -20,
+      maxSilenceSec: 0.75,
+      targetSilenceSec: 0.30,
+    });
+    assert.ok(plan.breathsAttenuatedCount >= 2, `Expected >=2 breath zones, got ${plan.breathsAttenuatedCount}`);
+    assert.equal(plan.silencesTrimmedCount, 1, `Expected exactly 1 long silence trim, got ${plan.silencesTrimmedCount}`);
+
+    const cleanRes = await cleanSpeechAudio({
+      inputPath: rawWavPath,
+      outputDir: V42_SMOKE,
+      outputName: 'test_v42_speech',
+      outputFormat: 'wav',
+      words: syntheticWords,
+      deBreath: true,
+      trimLongSilences: true,
+      breathAttenuationDb: -20,
+      maxSilenceSec: 0.75,
+      targetSilenceSec: 0.30,
+      normalizeLufs: false, // disable loudnorm so we measure exact raw -20dB attenuation & speech preservation
+    });
+
+    // Original file MUST remain 100% untouched
+    const afterOrigBuf = await fs.readFile(rawWavPath);
+    assert.equal(Buffer.compare(origWavBuf, afterOrigBuf), 0, 'Original raw audio file was modified!');
+    assert.notEqual(path.resolve(cleanRes.cleanedAudioPath), path.resolve(rawWavPath));
+    // 1.50s silence trimmed to ~0.30s -> ~1.20s saved -> cleanedDurationSec ~3.80s
+    assert.ok(cleanRes.savedSec >= 1.0 && cleanRes.savedSec <= 1.35, `Expected ~1.20s saved, got ${cleanRes.savedSec}s`);
+    assert.ok(cleanRes.cleanedDurationSec >= 3.65 && cleanRes.cleanedDurationSec <= 4.0, `Unexpected cleaned duration: ${cleanRes.cleanedDurationSec}s`);
+
+    // Measure exact PCM RMS in cleaned WAV: speech preserved (~0dB delta) & breath gap attenuated (~-20dB!)
+    const cleanedWavBuf = await fs.readFile(cleanRes.cleanedAudioPath);
+    const dataIdx = cleanedWavBuf.indexOf(Buffer.from('data')) + 8;
+    const calcRms = (buf, offsetBytes, startSec, endSec) => {
+      const s0 = Math.floor(startSec * sr);
+      const s1 = Math.floor(endSec * sr);
+      let sumSq = 0;
+      let cnt = 0;
+      for (let i = s0; i < s1; i++) {
+        const pos = offsetBytes + i * 4;
+        if (pos + 2 > buf.length) break;
+        const v = buf.readInt16LE(pos) / 32768;
+        sumSq += v * v;
+        cnt++;
+      }
+      return Math.sqrt(sumSq / Math.max(1, cnt));
+    };
+    const origSpeechRms = calcRms(origWavBuf, 44, 0.2, 0.8);
+    const cleanSpeechRms = calcRms(cleanedWavBuf, dataIdx, 0.2, 0.8);
+    const speechDeltaDb = 20 * Math.log10(cleanSpeechRms / Math.max(1e-9, origSpeechRms));
+    assert.ok(Math.abs(speechDeltaDb) < 0.8, `Speech energy altered too much: ${speechDeltaDb.toFixed(2)} dB`);
+
+    const origBreathRms = calcRms(origWavBuf, 44, 1.12, 1.38);
+    const cleanBreathRms = calcRms(cleanedWavBuf, dataIdx, 1.12, 1.38);
+    const breathDeltaDb = 20 * Math.log10(cleanBreathRms / Math.max(1e-9, origBreathRms));
+    assert.ok(
+      breathDeltaDb <= -17.5 && breathDeltaDb >= -22.5,
+      `Expected breath gap attenuation near -20 dB, got ${breathDeltaDb.toFixed(2)} dB`
+    );
+
+    // B) Render all 5 new Pack C scenes into cache/v42_smoke/ & verify ProRes alpha
+    const packCSmokes = [
+      {
+        file: 'timeline_chapter_stamp.png',
+        props: { sceneId: 'timeline_chapter_stamp', timeStamp: '00:04', eventLabel: 'PARA SOĞUK CÜZDANA AKIYOR', progressFrac: 0.85, tone: 'danger', theme: 'dark_slate', lang: 'tr' },
+      },
+      {
+        file: 'telegram_job_scam.png',
+        props: { sceneId: 'telegram_job_scam', offerTitle: 'Günlük 3.000 – 5.000 TL Net Komisyon', theme: 'dark_slate', lang: 'tr' },
+      },
+      {
+        file: 'money_layering_web.png',
+        props: { sceneId: 'money_layering_web', sourceAmount: '100.000 TL', theme: 'dark_slate', lang: 'tr' },
+      },
+      {
+        file: 'case_file_explosion.png',
+        props: { sceneId: 'case_file_explosion', fileCount: 12, lawCode: 'TCK 158/1-f', penaltyTag: '4–10 YIL / DOSYA', theme: 'dark_slate', lang: 'tr' },
+      },
+      {
+        file: 'triangle_scam_diagram.png',
+        props: { sceneId: 'triangle_scam_diagram', theme: 'newsprint', lang: 'tr' },
+      },
+    ];
+    for (const item of packCSmokes) {
+      const out = await renderSinglePreviewFrame({
+        template: 'custom_scene',
+        props: item.props,
+        durationSec: 5,
+        timeRatio: 0.78,
+        format: 'png',
+      });
+      assert.ok(out.buffer.length > 8000, `Pack C smoke ${item.file} too small`);
+      await fs.writeFile(path.join(V42_SMOKE, item.file), out.buffer);
+    }
+
+    // ProRes transparent alpha check on timeline_chapter_stamp
+    const alphaStamp = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: { sceneId: 'timeline_chapter_stamp', timeStamp: '00:00', eventLabel: 'İLK TRANSFER', transparent: true, theme: 'dark_slate', lang: 'tr' },
+      durationSec: 4,
+      timeRatio: 0.75,
+      format: 'png',
+    });
+    assert.ok(alphaStamp.buffer.length > 5000);
+
+    // C) Double currency ban ("₺50.000 TL" -> NEVER double currency!) + zero DİKKAT pill leak on light cream toast
+    const toastNoPill = await renderSinglePreviewFrame({
+      template: 'social_toast',
+      props: {
+        toasts: [{ icon: 'bell', app: 'BANKA', title: 'Transfer Bildirimi', subtitle: 'Hesabınıza giriş yapıldı.', value: 'DİKKAT', tone: 'negative' }],
+        theme: 'newsprint',
+        lang: 'tr',
+      },
+      durationSec: 4,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    const toastWithPill = await renderSinglePreviewFrame({
+      template: 'social_toast',
+      props: {
+        showTopBadges: true,
+        toasts: [{ icon: 'bell', app: 'BANKA', title: 'Transfer Bildirimi', subtitle: 'Hesabınıza giriş yapıldı.', value: 'DİKKAT', tone: 'negative' }],
+        theme: 'newsprint',
+        lang: 'tr',
+      },
+      durationSec: 4,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    assert.notEqual(
+      Buffer.compare(toastNoPill.buffer, toastWithPill.buffer),
+      0,
+      'Clean Canvas social_toast must suppress stray DİKKAT pill when showTopBadges is false'
+    );
+
+    // D) EP02 IBAN Rental Auto-Director audit: Pack C locks, max-2 consecutive plain text, 0 double currency, 0 DİKKAT
+    const ep02Lines = [
+      'Dakika sıfır.',
+      'Telegram gruplarında günlük 3.000 ile 5.000 TL komisyon ve kripto arbitrajı ilanları dönüyor.',
+      'Hesap ortakları arıyoruz diyerek gençlerin IBAN hesaplarını kiralıyorlar.',
+      'Sadece gelen parayı başka yere gönderiyorsun, hiçbir risk yok gibi anlatılıyor.',
+      'Oysa arka planda tamamen endüstriyel bir suç mekanizması işliyor.',
+      'Kendi adına açılmış her banka hesabı hukuken doğrudan senin sorumluluğundadır.',
+      'Dakika bir.',
+      'Çalıntı 100.000 TL parçalara bölünüyor, ön ödemeli cüzdanlar üzerinden katmanlama ağıyla USDT TRC20 soğuk cüzdana akıyor.',
+      'Üç ay sonra.',
+      'Tek bir günde 12 ayrı mağdur geçtiği için TCK 158 kapsamında 12 ayrı ağır ceza dosyası ve 4 yıldan 10 yıla hapis istemi açılıyor.',
+      'Peki hesabına yanlışlıkla para geldiğinde başka IBANa geri gönder diyen üçgen dolandırıcılık tuzağında ne yapmalısın? Bankanı arayıp gönderene iade etmelisin.',
+      'Bir sonraki otopside görüşmek üzere.',
+    ];
+    const ep02Scenes = ep02Lines.map((text, idx) => ({
+      id: `ep02_${idx + 1}`,
+      sceneIndex: idx,
+      startSec: idx * 5,
+      endSec: (idx + 1) * 5,
+      durationSec: 5,
+      scriptExcerpt: text,
+      template: 'broll_placeholder',
+      props: {},
+    }));
+    const ep02Plan = await planBaseTrackWithDirector({
+      scenes: ep02Scenes,
+      fullScript: ep02Lines.join(' '),
+      lang: 'tr',
+      density: 'full',
+      tone: 'investigative',
+      illustrativeMix: 'balanced',
+      themePolicy: 'act_blocks',
+      useGemini: false,
+    });
+    const outEp02 = ep02Plan.scenes;
+    assert.equal(outEp02[0].props?.sceneId, 'timeline_chapter_stamp', 'Dakika sıfır must lock timeline_chapter_stamp');
+    assert.equal(outEp02[0].props?.timeStamp, '00:00');
+    assert.equal(outEp02[6].props?.sceneId, 'timeline_chapter_stamp', 'Dakika bir must lock timeline_chapter_stamp');
+    assert.equal(outEp02[6].props?.timeStamp, '00:01');
+    assert.equal(outEp02[8].props?.sceneId, 'timeline_chapter_stamp', 'Üç ay sonra must lock timeline_chapter_stamp');
+    assert.equal(outEp02[8].props?.timeStamp, '+3 AY');
+    assert.ok(outEp02.some((s) => s.props?.sceneId === 'telegram_job_scam'), 'EP02 must route telegram_job_scam');
+    assert.ok(outEp02.some((s) => s.props?.sceneId === 'money_layering_web'), 'EP02 must route money_layering_web');
+    assert.ok(outEp02.some((s) => s.props?.sceneId === 'case_file_explosion'), 'EP02 must route case_file_explosion');
+    assert.ok(outEp02.some((s) => s.props?.sceneId === 'triangle_scam_diagram'), 'EP02 must route triangle_scam_diagram');
+
+    // Max 2 consecutive plain text cards check!
+    let plainStreak = 0;
+    let maxPlainStreak = 0;
+    for (const sc of outEp02) {
+      if (PLAIN_TEXT_TEMPLATES.has(sc.template)) {
+        plainStreak++;
+        if (plainStreak > maxPlainStreak) maxPlainStreak = plainStreak;
+      } else {
+        plainStreak = 0;
+      }
+    }
+    assert.ok(maxPlainStreak <= 2, `Expected max 2 consecutive plain text cards, got ${maxPlainStreak}`);
+
+    // Zero double currency ("₺50.000 TL") anywhere in serialized plan
+    const ep02Json = JSON.stringify(outEp02);
+    assert.equal(/₺\s*[\d.]+\s*TL/i.test(ep02Json), false, 'Double currency (₺... TL) leaked in director plan!');
+
+    // E) Short <=3-word incomplete fragment merging + timeline_chapter_stamp exemption + "haşır neşir olan" idiom integrity
+    const splitWithChrono = smartSplitSentences(
+      'Dakika sıfır. Seni o ekrana götüren link budur. İnternette satılan listeler böyle işler.'
+    );
+    assert.equal(splitWithChrono[0], 'Dakika sıfır.', 'Chronological stamp "Dakika sıfır." must stay standalone!');
+    assert.equal(
+      splitWithChrono.some((s) => s.trim() === 'Seni o ekrana' || s.trim() === 'İnternette satılan'),
+      false,
+      `Incomplete 3-word fragment was not merged: ${JSON.stringify(splitWithChrono)}`
+    );
+
+    const idiomOut = cleanMidSentenceFragment('Teknolojiyle yıllardır haşır neşir olan insanlar bile bu tuzağa düşüyor.', {
+      lang: 'tr',
+      maxWords: 7,
+      maxChars: 54,
+    });
+    assert.equal(/^Neşir\b/iu.test(idiomOut), false, `Idiom "haşır neşir" lost first word: "${idiomOut}"`);
+    assert.equal(/olmayan/iu.test(idiomOut), false, `Positive "olan" mutated to "olmayan": "${idiomOut}"`);
+  });
+
   await closePreviewRunner();
-  console.log(`\nALL ${passed} V4.1 REGRESSION TESTS PASSED!\n`);
+  console.log(`\nALL ${passed} V4.2 REGRESSION TESTS PASSED!\n`);
 }
 
 runAll().catch(async (err) => {
