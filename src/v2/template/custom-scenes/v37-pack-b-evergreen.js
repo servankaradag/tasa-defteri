@@ -9,6 +9,8 @@
  * - Explicit `genres: ['documentary']` metadata for strict Genre Lock.
  */
 
+import { drawElevatedSurface } from '../realistic-ui-kit.js';
+
 function fmt(text, h) {
   const clean = h.cleanDisplayText(text || '');
   if (!clean) return '';
@@ -80,20 +82,13 @@ function drawBadge(ctx, text, x, y, th, h, color = null, alpha = 1) {
 }
 
 function cardSurface(ctx, x, y, w, hCard, r, th, borderOverride = null) {
-  ctx.save();
-  ctx.shadowColor = th.isLight ? 'rgba(20,21,24,0.14)' : 'rgba(0,0,0,0.44)';
-  ctx.shadowBlur = th.isLight ? 24 : 34;
-  ctx.shadowOffsetY = 12;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, hCard, r);
-  ctx.fillStyle = th.cardFill;
-  ctx.fill();
-  ctx.restore();
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, hCard, r);
-  ctx.strokeStyle = borderOverride || th.cardBorder;
-  ctx.lineWidth = borderOverride ? 2.6 : 2;
-  ctx.stroke();
+  drawElevatedSurface(ctx, x, y, w, hCard, {
+    theme: Boolean(th?.isLight),
+    radius: r,
+    shadowStrength: th?.isLight ? 0.85 : 1.0,
+    borderColor: borderOverride || undefined,
+    borderWidth: borderOverride ? 2.0 : 1.2,
+  });
 }
 
 function wrapLines(ctx, text, maxW, maxLines = 3) {
@@ -2037,33 +2032,47 @@ export const V38_PACK_B_EVERGREEN = [
       drawBadge(ctx, badge, 960, 114, th, h, th.accent, 1);
 
       const dx = 310;
-      const dy = 188 + intro.y;
       const dw = 1300;
-      const dh = 595;
-      // Paper dossier card
+      // V4.3.1 Dynamic height for cream paper dossier card — zero 70% empty paper when 1-2 lines!
+      const rowStep = lines.length <= 2 ? 96 : lines.length === 3 ? 98 : 94;
+      const topHeaderSpace = 148;
+      const bottomPad = 68;
+      const dh = Math.max(320, Math.min(620, topHeaderSpace + lines.length * rowStep + bottomPad - 32));
+      const dy = Math.round((1080 - dh) / 2) + intro.y;
+      // Warm cream paper dossier card with soft layered shadow & crisp subtle warm gray border
       ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.34)';
-      ctx.shadowBlur = 30;
-      ctx.shadowOffsetY = 12;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.34)';
+      ctx.shadowBlur = 40;
+      ctx.shadowOffsetY = 18;
       ctx.beginPath();
-      ctx.roundRect(dx, dy, dw, dh, 14);
-      ctx.fillStyle = '#F5F2EA';
+      ctx.roundRect(dx, dy, dw, dh, 16);
+      const paperGrad = ctx.createLinearGradient(dx, dy, dx, dy + dh);
+      paperGrad.addColorStop(0, '#F7F4EC');
+      paperGrad.addColorStop(1, '#EFEAE0');
+      ctx.fillStyle = paperGrad;
       ctx.fill();
       ctx.restore();
+      ctx.beginPath();
+      ctx.roundRect(dx + 0.5, dy + 0.5, dw - 1, dh - 1, 16);
+      ctx.strokeStyle = 'rgba(20, 20, 20, 0.08)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
       ctx.fillStyle = '#141518';
-      ctx.fillRect(dx + 56, dy + 46, dw - 112, 5);
+      ctx.fillRect(dx + 56, dy + 44, dw - 112, 5);
       ctx.font = h.fontSpec('mono', 18, 600);
       ctx.fillStyle = '#D93829';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText(isTr ? 'DOSYA KESİTİ · DEŞİFRE KAYDI' : 'CASE EXCERPT · DECLASSIFIED', dx + 56, dy + 64);
+      ctx.fillText(isTr ? 'DOSYA KESİTİ · DEŞİFRE KAYDI' : 'CASE EXCERPT · DECLASSIFIED', dx + 56, dy + 62);
 
       let revCount = 0;
       lines.forEach((ln, idx) => {
-        const y = dy + 150 + idx * 104;
+        const y = dy + topHeaderSpace + idx * rowStep;
         const txt = fmt(typeof ln === 'string' ? ln : ln.text, h);
         const isRev = Boolean(typeof ln === 'object' && ln.reveal);
-        const col = typeof ln === 'object' && ln.accent === 'danger' ? 'rgba(217,56,41,0.22)' : 'rgba(229,169,60,0.44)';
+        // V4.3.1 Documentary warm amber / coral brush (no neon fluorescent yellow!)
+        const col = typeof ln === 'object' && ln.accent === 'danger' ? 'rgba(239, 68, 68, 0.18)' : 'rgba(245, 158, 11, 0.26)';
         // V3.9 Progressive Focus: lines reveal sequentially (active=1.0, past=0.42, upcoming=0.14)
         const pf = typeof h.computeProgressiveLineAlpha === 'function'
           ? h.computeProgressiveLineAlpha(idx, lines.length, t, dur, h.sceneWords)
@@ -2071,7 +2080,7 @@ export const V38_PACK_B_EVERGREEN = [
 
         ctx.save();
         ctx.globalAlpha = intro.alpha * pf.alpha;
-        const lFs = h.fitFontSize(txt, dw - 130, 34, 24, isRev || pf.isActive ? 700 : 500, 'body');
+        const lFs = h.fitFontSize(txt, dw - 130, 36, 24, isRev || pf.isActive ? 700 : 500, 'body');
         ctx.font = h.fontSpec('body', lFs, isRev || pf.isActive ? 700 : 500);
         const tw = Math.min(dw - 130, ctx.measureText(txt).width);
 
@@ -2080,7 +2089,9 @@ export const V38_PACK_B_EVERGREEN = [
           revCount++;
           const liftP = pf.state === 'upcoming' ? 0 : h.clamp01((t - delay) / 0.42);
           ctx.fillStyle = col;
-          ctx.fillRect(dx + 52, y - 6, tw * liftP + 16, lFs + 18);
+          ctx.beginPath();
+          ctx.roundRect(dx + 50, y - 5, Math.max(8, tw * liftP + 18), lFs + 16, 7);
+          ctx.fill();
           ctx.fillStyle = '#141518';
           ctx.fillText(txt, dx + 58, y + 4);
           if (liftP < 0.99) {

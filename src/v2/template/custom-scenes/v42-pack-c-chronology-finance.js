@@ -644,17 +644,24 @@ export const V42_PACK_C_CHRONOLOGY_FINANCE = [
       const bcH = 160;
       ctx.save();
       const bcGrad = ctx.createLinearGradient(bcX, bcY, bcX + bcW, bcY + bcH);
-      bcGrad.addColorStop(0, th.isLight ? '#232936' : '#1E2532');
-      bcGrad.addColorStop(1, th.isLight ? '#141821' : '#11151D');
+      bcGrad.addColorStop(0, th.isLight ? '#232936' : '#202836');
+      bcGrad.addColorStop(1, th.isLight ? '#141821' : '#10141C');
       ctx.beginPath();
       ctx.roundRect(bcX, bcY, bcW, bcH, 16);
       ctx.fillStyle = bcGrad;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(217,155,38,0.45)';
+      const bcBorderGrad = ctx.createLinearGradient(bcX, bcY, bcX + bcW, bcY + bcH);
+      bcBorderGrad.addColorStop(0, '#FFD166');
+      bcBorderGrad.addColorStop(0.5, '#FFBE42');
+      bcBorderGrad.addColorStop(1, 'rgba(217, 119, 6, 0.55)');
+      ctx.strokeStyle = bcBorderGrad;
       ctx.lineWidth = 1.6;
       ctx.stroke();
       // Chip
-      ctx.fillStyle = '#D99B26';
+      const chipGrad = ctx.createLinearGradient(bcX + 24, bcY + 34, bcX + 66, bcY + 64);
+      chipGrad.addColorStop(0, '#FFD166');
+      chipGrad.addColorStop(1, '#D97706');
+      ctx.fillStyle = chipGrad;
       ctx.beginPath();
       ctx.roundRect(bcX + 24, bcY + 34, 42, 30, 6);
       ctx.fill();

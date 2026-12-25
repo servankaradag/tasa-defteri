@@ -12,20 +12,20 @@
 export const UI_PALETTE = {
   dark: {
     bg: '#0E1115',
-    surface: '#171C22',
-    surface2: '#1F262E',
-    surfaceTop: '#1D232B',
-    surfaceBottom: '#13171D',
+    surface: '#161C25',
+    surface2: '#1F2632',
+    surfaceTop: '#1C232E',
+    surfaceBottom: '#10141C',
     chromeBar: '#12161C',
     chromeInput: '#0B0E13',
-    border: 'rgba(255, 255, 255, 0.085)',
-    borderStrong: 'rgba(255, 255, 255, 0.15)',
-    sheen: 'rgba(255, 255, 255, 0.11)',
+    border: 'rgba(255, 255, 255, 0.09)',
+    borderStrong: 'rgba(255, 255, 255, 0.16)',
+    sheen: 'rgba(255, 255, 255, 0.10)',
     text: '#F3F4F6',
     muted: '#8E97A4',
     subtle: 'rgba(255, 255, 255, 0.06)',
-    shadowAmbient: 'rgba(0, 0, 0, 0.56)',
-    shadowContact: 'rgba(0, 0, 0, 0.42)',
+    shadowAmbient: 'rgba(0, 0, 0, 0.58)',
+    shadowContact: 'rgba(0, 0, 0, 0.44)',
     bubbleIn: '#232A34',
     bubbleInText: '#F3F4F6',
   },
@@ -34,11 +34,11 @@ export const UI_PALETTE = {
     surface: '#FFFFFF',
     surface2: '#F5F2EB',
     surfaceTop: '#FFFFFF',
-    surfaceBottom: '#F9F7F2',
+    surfaceBottom: '#F8F5EE',
     chromeBar: '#EFECE4',
     chromeInput: '#FFFFFF',
-    border: 'rgba(15, 23, 42, 0.09)',
-    borderStrong: 'rgba(15, 23, 42, 0.16)',
+    border: 'rgba(20, 20, 20, 0.08)',
+    borderStrong: 'rgba(20, 20, 20, 0.14)',
     sheen: 'rgba(255, 255, 255, 0.85)',
     text: '#14171A',
     muted: '#5B6472',
@@ -119,13 +119,105 @@ function wrapUiText(ctx, text, maxW, maxLines = 3) {
 }
 
 /**
- * 1. drawElevatedSurface — Multi-layered realistic elevated glass/matte card surface.
+ * Detects whether a borderColor / explicit accentVariant should render as a luminous
+ * V4.3.1 Amber or Danger gradient border with subtle soft outer glow.
+ */
+export function detectAccentBorderVariant(borderColor, explicitVariant = '') {
+  const v = String(explicitVariant || '').trim().toLowerCase();
+  if (v === 'amber' || v === 'gold' || v === 'warning') return 'amber';
+  if (v === 'danger' || v === 'red' || v === 'negative') return 'danger';
+  if (v === 'none' || v === 'neutral') return '';
+  const c = String(borderColor || '').trim().toLowerCase();
+  if (!c) return '';
+  if (
+    c.includes('#e5a93c') ||
+    c.includes('#d99b26') ||
+    c.includes('#ffaa00') ||
+    c.includes('#ffbe42') ||
+    c.includes('#ffd166') ||
+    c.includes('#c48112') ||
+    c.includes('#d97706') ||
+    c.includes('#f59e0b') ||
+    /rgba?\(\s*(217|229|245|255|196)\s*,\s*(155|169|158|190|170|129)\s*,/.test(c)
+  ) {
+    return 'amber';
+  }
+  if (
+    c.includes('#d93829') ||
+    c.includes('#e04848') ||
+    c.includes('#dc2626') ||
+    c.includes('#f05545') ||
+    c.includes('#ff6b6b') ||
+    c.includes('#c92a1e') ||
+    c.includes('#ef4444') ||
+    /rgba?\(\s*(217|224|220|239|240|255|201)\s*,\s*(56|72|38|68|85|90|42)\s*,/.test(c)
+  ) {
+    return 'danger';
+  }
+  return '';
+}
+
+/**
+ * Draws a luminous V4.3.1 diagonal gradient border (Amber or Danger) with understated outer glow.
+ * Safe for ProRes 4444 alpha (keeps glow tight at 18px around card bounds).
+ */
+export function drawAccentGradientBorder(ctx, x, y, w, h, r, variant, opts = {}) {
+  const isLight = Boolean(opts.isLight);
+  const lineWidth = opts.borderWidth ?? 1.9;
+  const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+  let glowColor = 'transparent';
+
+  if (variant === 'amber') {
+    if (isLight) {
+      grad.addColorStop(0, '#F59E0B');
+      grad.addColorStop(0.5, '#D97706');
+      grad.addColorStop(1, '#B45309');
+    } else {
+      grad.addColorStop(0, '#FFD166');
+      grad.addColorStop(0.36, '#FFBE42');
+      grad.addColorStop(1, '#D97706');
+      glowColor = 'rgba(255, 190, 66, 0.28)';
+    }
+  } else if (variant === 'danger') {
+    if (isLight) {
+      grad.addColorStop(0, '#EF4444');
+      grad.addColorStop(0.5, '#DC2626');
+      grad.addColorStop(1, '#B91C1C');
+    } else {
+      grad.addColorStop(0, '#FF6B6B');
+      grad.addColorStop(0.42, '#EF4444');
+      grad.addColorStop(1, '#DC2626');
+      glowColor = 'rgba(255, 90, 90, 0.26)';
+    }
+  } else {
+    return false;
+  }
+
+  ctx.save();
+  if (!isLight && opts.glow !== false) {
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = opts.glowBlur ?? 18;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+  }
+  ctx.beginPath();
+  ctx.roundRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, r);
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = lineWidth;
+  ctx.stroke();
+  ctx.restore();
+  return true;
+}
+
+/**
+ * 1. drawElevatedSurface — Multi-layered realistic elevated glass/matte card surface (V4.3.1 Polish).
  */
 export function drawElevatedSurface(ctx, x, y, w, h, opts = {}) {
   const ui = getUiTheme(opts.theme ?? opts.isLight ?? false);
   const r = opts.radius ?? 24;
   const shadowStrength = opts.shadowStrength ?? 1;
   const elevated = opts.elevated !== false;
+  const accentVariant = detectAccentBorderVariant(opts.borderColor, opts.accentVariant);
 
   ctx.save();
 
@@ -155,7 +247,7 @@ export function drawElevatedSurface(ctx, x, y, w, h, opts = {}) {
     ctx.restore();
   }
 
-  // Pass 3: Subtle surface gradient fill
+  // Pass 3: Subtle surface gradient fill (#1C232E -> #10141C on dark)
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
   if (opts.fill) {
@@ -168,30 +260,68 @@ export function drawElevatedSurface(ctx, x, y, w, h, opts = {}) {
   }
   ctx.fill();
 
-  // Pass 4: Subtle top edge specular highlight
+  // Pass 4: Crisp 1px top inner glass highlight + subtle vertical top sheen
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
   ctx.clip();
-  const topSheen = ctx.createLinearGradient(x, y, x, y + 3);
-  topSheen.addColorStop(0, ui.sheen);
-  topSheen.addColorStop(1, 'rgba(255,255,255,0)');
+  const topSheen = ctx.createLinearGradient(x, y, x, y + 4);
+  topSheen.addColorStop(0, ui.isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.08)');
+  topSheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = topSheen;
-  ctx.fillRect(x, y, w, 3);
+  ctx.fillRect(x, y, w, 4);
+
+  // Razor-crisp 1px glass edge along top inner rim
+  const rimGrad = ctx.createLinearGradient(x, y + 1, x + w, y + 1);
+  if (ui.isLight) {
+    rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
+    rimGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.92)');
+    rimGrad.addColorStop(1, 'rgba(255, 255, 255, 0.25)');
+  } else {
+    rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.03)');
+    rimGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
+    rimGrad.addColorStop(1, 'rgba(255, 255, 255, 0.03)');
+  }
+  ctx.fillStyle = rimGrad;
+  ctx.fillRect(x + 2, y + 1, Math.max(0, w - 4), 1);
 
   // Optional left editorial accent strip
   if (opts.accentBarColor) {
-    ctx.fillStyle = opts.accentBarColor;
-    ctx.fillRect(x, y, opts.accentBarWidth ?? 5, h);
+    const barW = opts.accentBarWidth ?? 5;
+    if (accentVariant === 'amber' && !ui.isLight) {
+      const barGrad = ctx.createLinearGradient(x, y, x, y + h);
+      barGrad.addColorStop(0, '#FFD166');
+      barGrad.addColorStop(0.5, '#FFBE42');
+      barGrad.addColorStop(1, '#D97706');
+      ctx.fillStyle = barGrad;
+    } else if (accentVariant === 'danger' && !ui.isLight) {
+      const barGrad = ctx.createLinearGradient(x, y, x, y + h);
+      barGrad.addColorStop(0, '#FF6B6B');
+      barGrad.addColorStop(0.5, '#EF4444');
+      barGrad.addColorStop(1, '#DC2626');
+      ctx.fillStyle = barGrad;
+    } else {
+      ctx.fillStyle = opts.accentBarColor;
+    }
+    ctx.fillRect(x, y, barW, h);
   }
   ctx.restore();
 
-  // Pass 5: Crisp 1px perimeter border
-  ctx.beginPath();
-  ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, r);
-  ctx.strokeStyle = opts.borderColor || ui.border;
-  ctx.lineWidth = opts.borderWidth ?? 1.2;
-  ctx.stroke();
+  // Pass 5: Luminous gradient border (amber/danger) OR crisp neutral 1px perimeter border
+  if (accentVariant) {
+    drawAccentGradientBorder(ctx, x, y, w, h, r, accentVariant, {
+      isLight: ui.isLight,
+      borderWidth: opts.borderWidth ?? 1.85,
+      glow: opts.glow !== false,
+      glowBlur: opts.glowBlur ?? 18,
+    });
+  } else {
+    ctx.beginPath();
+    ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, r);
+    ctx.strokeStyle = opts.borderColor || ui.border;
+    ctx.lineWidth = opts.borderWidth ?? 1.2;
+    ctx.stroke();
+  }
 
   ctx.restore();
 }

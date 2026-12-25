@@ -292,6 +292,28 @@ function clearShadow() {
 }
 
 /**
+ * Centralized V4.3.1 Editorial Card Surface helper:
+ * - Dark theme: subtle deep gradient (#1C232E -> #10141C), 1px top inner glass highlight, layered soft shadow
+ * - Accent borders (amber/danger): luminous diagonal gradient stroke + soft outer glow (ProRes alpha-safe)
+ * - Light theme: crisp warm surface with subtle 1px rgba(20,20,20,0.08) perimeter border
+ */
+function drawEditorialCardSurface(x, y, w, h, r, th, opts = {}) {
+  realisticUiKit.drawElevatedSurface(ctx, x, y, w, h, {
+    theme: Boolean(th?.isLight),
+    radius: r ?? 24,
+    shadowStrength: opts.shadowStrength ?? (th?.isLight ? 0.85 : 1.0),
+    borderColor: opts.borderColor,
+    accentVariant: opts.accentVariant,
+    borderWidth: opts.borderWidth ?? (opts.borderColor || opts.accentVariant ? 2.0 : 1.25),
+    accentBarColor: opts.accentBarColor,
+    accentBarWidth: opts.accentBarWidth,
+    glow: opts.glow,
+    glowBlur: opts.glowBlur,
+    elevated: opts.elevated,
+  });
+}
+
+/**
  * Damped harmonic spring curve settling cleanly to 1.0 with subtle overshoot.
  */
 function springEase(t, damping = 6.2, freq = 10.5) {
@@ -437,35 +459,64 @@ function drawRoughCircle(cx, cy, w, h, opts = {}) {
   if (progress <= 0.01) return;
 
   const color = opts.color || COLORS.danger;
-  const strokeWidth = opts.strokeWidth || 5.5;
+  const strokeWidth = opts.strokeWidth || 4.8;
   const seed = opts.seed || 42;
-  const rx = w / 2;
-  const ry = h / 2;
-  const pad = 42;
+  // V4.3.1: Generous breathing room so the ellipse NEVER touches digit/currency corners ("3", "L", "%")
+  const padX = Number.isFinite(Number(opts.padX)) ? Number(opts.padX) : 38;
+  const padY = Number.isFinite(Number(opts.padY)) ? Number(opts.padY) : 26;
+  const ew = w + padX;
+  const eh = h + padY;
+  const rx = ew / 2;
+  const ry = eh / 2;
+  const clipPad = Math.max(64, padX + 28);
+
+  const isDangerCol =
+    color === COLORS.danger ||
+    color === THEMES.dark_slate.danger ||
+    color === THEMES.newsprint.danger ||
+    /d93829|c92a1e|ef4444|dc2626|ff5252|ff6b6b/i.test(String(color));
+  const strokeColor = isDangerCol ? '#FF5A5A' : color;
+  const glowColor = isDangerCol ? 'rgba(255, 82, 82, 0.30)' : 'rgba(255, 190, 66, 0.30)';
 
   ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
   // Animated radial wipe clip so the hand-drawn ellipse draws around the number smoothly
   ctx.beginPath();
   ctx.moveTo(cx, cy);
   const startAng = -Math.PI * 0.72;
   const sweepAng = Math.PI * 2 * easeOutCubic(progress);
-  ctx.arc(cx, cy, Math.hypot(rx + pad, ry + pad), startAng, startAng + sweepAng);
+  ctx.arc(cx, cy, Math.hypot(rx + clipPad, ry + clipPad), startAng, startAng + sweepAng);
   ctx.closePath();
   ctx.clip();
 
-  ctx.shadowColor = color === COLORS.danger ? 'rgba(239, 68, 68, 0.35)' : 'rgba(255, 170, 0, 0.35)';
-  ctx.shadowBlur = 12;
+  ctx.shadowColor = glowColor;
+  ctx.shadowBlur = 16;
 
   if (rc) {
-    rc.ellipse(cx, cy, w, h, {
-      stroke: color,
+    // Primary hand-drawn luminous pen loop
+    rc.ellipse(cx, cy, ew, eh, {
+      stroke: strokeColor,
       strokeWidth,
-      roughness: 1.9,
-      bowing: 1.8,
+      roughness: 1.55,
+      bowing: 1.5,
       seed,
     });
+    // Subtle variable-weight secondary pen echo for natural ink/marker softness
+    ctx.save();
+    ctx.globalAlpha *= 0.48;
+    ctx.shadowBlur = 8;
+    rc.ellipse(cx + 2, cy - 1, ew + 6, eh + 4, {
+      stroke: isDangerCol ? '#FF8A8A' : '#FFD166',
+      strokeWidth: Math.max(1.8, strokeWidth * 0.48),
+      roughness: 1.8,
+      bowing: 1.4,
+      seed: seed + 17,
+    });
+    ctx.restore();
   } else {
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = strokeColor;
     ctx.lineWidth = strokeWidth;
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
@@ -643,13 +694,15 @@ function drawEditorialAccent(accentStyle, box, currentMs, delayMs = 850, opts = 
   const seed = Number(opts.seed) ? (_activeSceneSeed + Number(opts.seed)) % 999983 + 1 : _activeSceneSeed;
 
   if (style === 'highlighter') {
+    const isLightBg = Boolean(opts.isLight ?? _activeProps?.theme === 'newsprint');
     drawHighlighterStroke(
       box.cx - box.w / 2,
       box.cy - box.h / 2,
       box.w,
       box.h,
       progress,
-      opts.highlightColor || 'rgba(255, 224, 51, 0.52)'
+      opts.highlightColor || (isLightBg ? 'rgba(245, 158, 11, 0.26)' : 'rgba(255, 190, 66, 0.20)'),
+      { isLight: isLightBg, variant: opts.variant || 'amber' }
     );
     return;
   }
@@ -1785,10 +1838,11 @@ function measureItalicHighlightRun(ctx2d, line, highlightPhrase, baseFont, itali
   };
 }
 
-function drawItalicHighlightRun(ctx2d, run, x, y, align, baseFont, italicFont) {
+function drawItalicHighlightRun(ctx2d, run, x, y, align, baseFont, italicFont, highlightTextColor = null) {
   if (!run || !run.clean) return 0;
   const prevAlign = ctx2d.textAlign;
   const prevFont = ctx2d.font;
+  const prevFill = ctx2d.fillStyle;
   const effAlign = align || prevAlign || 'left';
   if (!run.matched) {
     ctx2d.font = baseFont;
@@ -1804,16 +1858,20 @@ function drawItalicHighlightRun(ctx2d, run, x, y, align, baseFont, italicFont) {
   ctx2d.textAlign = 'left';
   if (run.before) {
     ctx2d.font = baseFont;
+    ctx2d.fillStyle = prevFill;
     ctx2d.fillText(run.before, startX, y);
   }
   if (run.target) {
     ctx2d.font = italicFont;
+    if (highlightTextColor) ctx2d.fillStyle = highlightTextColor;
     ctx2d.fillText(run.target, startX + run.beforeW, y);
   }
   if (run.after) {
     ctx2d.font = baseFont;
+    ctx2d.fillStyle = prevFill;
     ctx2d.fillText(run.after, startX + run.beforeW + run.targetW, y);
   }
+  ctx2d.fillStyle = prevFill;
   ctx2d.textAlign = prevAlign;
   ctx2d.font = prevFont;
   return run.totalWidth;
@@ -2372,33 +2430,50 @@ function drawCardFooter(ctx2d, roughCanvas, opts = {}) {
 }
 
 /**
- * Helper: draws an organic yellow highlighter marker stroke with slanted edges.
+ * V4.3.1 Modern Editorial Word Highlight:
+ * - Dark theme: rounded 8px translucent luminous amber/coral glass pill + crisp subtle glass rim (NO muddy brown!).
+ * - Light / Cream paper: soft documentary warm amber (rgba(245,158,11,0.26)) or coral (rgba(239,68,68,0.18)) brush (NO neon yellow!).
  */
-function drawHighlighterStroke(x, y, w, h, progress, color = 'rgba(255, 224, 51, 0.68)') {
+function drawHighlighterStroke(x, y, w, h, progress, color = '', opts = {}) {
   const p = easeOutCubic(clamp01(progress));
   if (p <= 0.01) return;
-  const curW = Math.max(8, w * p);
-  const skew = 8;
+  const curW = Math.max(12, w * p);
+
+  const isLightMode =
+    opts.isLight !== undefined
+      ? Boolean(opts.isLight)
+      : opts.mode === 'paper_brush'
+        ? true
+        : opts.mode === 'dark_glass'
+          ? false
+          : _activeProps?.theme === 'newsprint';
+  const isDanger =
+    opts.variant === 'danger' ||
+    opts.variant === 'warning' ||
+    /rgba?\(\s*(201|217|239|220|255)\s*,\s*(42|56|68|38|90|107)\s*,/i.test(String(color || ''));
 
   ctx.save();
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(x - 4 + skew, y - 3);
-  ctx.lineTo(x + curW + 6, y - 1);
-  ctx.lineTo(x + curW + 4 - skew, y + h + 4);
-  ctx.lineTo(x - 6, y + h + 2);
-  ctx.closePath();
-  ctx.fill();
-
-  // Soft secondary marker pass for authentic felt-tip richness
-  ctx.fillStyle = 'rgba(255, 208, 0, 0.24)';
-  ctx.beginPath();
-  ctx.moveTo(x + 2 + skew * 0.5, y + 3);
-  ctx.lineTo(x + curW + 2, y + 4);
-  ctx.lineTo(x + curW - skew * 0.5, y + h + 1);
-  ctx.lineTo(x - 2, y + h);
-  ctx.closePath();
-  ctx.fill();
+  if (!isLightMode) {
+    // Dark theme: clean rounded glass pill (radius 8px) with bright warm amber/coral glass tint + thin border
+    const r = opts.radius ?? 8;
+    const fillCol = isDanger ? 'rgba(255, 107, 107, 0.20)' : 'rgba(255, 190, 66, 0.20)';
+    const borderCol = isDanger ? 'rgba(255, 107, 107, 0.38)' : 'rgba(255, 209, 102, 0.35)';
+    ctx.beginPath();
+    ctx.roundRect(x, y, curW, h, r);
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+    ctx.strokeStyle = borderCol;
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+  } else {
+    // Light / Cream paper card: soft warm documentary amber or coral brush stroke (never fluorescent yellow)
+    const brushCol = isDanger ? 'rgba(239, 68, 68, 0.18)' : 'rgba(245, 158, 11, 0.26)';
+    const r = opts.radius ?? 7;
+    ctx.beginPath();
+    ctx.roundRect(x - 2, y + 1, curW + 4, h - 2, r);
+    ctx.fillStyle = brushCol;
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -2573,21 +2648,67 @@ function drawRollingCounter(props, currentMs, durationMs) {
   const staticPopSpring = easeOutBack(clamp01((currentMs - 40) / 560), 1.45);
   const numY = numBaseY + (1 - (isStaticTarget ? staticPopSpring : numSpring)) * 28;
   const numScale = isStaticTarget ? 0.82 + 0.18 * staticPopSpring : 0.9 + 0.1 * numSpring;
+  const isDangerAccent = /d93829|c92a1e|ef4444|dc2626|ff5252|ff6b6b/i.test(String(accent));
+  const heroNumFs = formatted.length > 10 ? 156 : formatted.length > 7 ? 178 : 204;
+
+  // V4.3.1: Soft centered radial golden-amber glow halo behind the hero stat (bounded strictly inside canvas so ProRes corners stay [0,0,0,0]!)
+  const isTransparentMode = Boolean(props.transparent || props.backgroundMode === 'capcut_overlay');
+  if (!isTransparentMode) {
+    ctx.save();
+    const haloRx = 460;
+    const haloRy = 220;
+    ctx.translate(WIDTH / 2, numY);
+    ctx.scale(1, haloRy / haloRx);
+    const haloGrad = ctx.createRadialGradient(0, 0, 14, 0, 0, haloRx);
+    if (th.isLight) {
+      haloGrad.addColorStop(0, isDangerAccent ? 'rgba(239, 68, 68, 0.10)' : 'rgba(245, 158, 11, 0.11)');
+      haloGrad.addColorStop(0.55, isDangerAccent ? 'rgba(239, 68, 68, 0.03)' : 'rgba(245, 158, 11, 0.03)');
+      haloGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    } else {
+      haloGrad.addColorStop(0, isDangerAccent ? 'rgba(255, 90, 90, 0.16)' : 'rgba(255, 190, 66, 0.16)');
+      haloGrad.addColorStop(0.52, isDangerAccent ? 'rgba(255, 90, 90, 0.05)' : 'rgba(255, 190, 66, 0.05)');
+      haloGrad.addColorStop(1, 'rgba(255, 190, 66, 0)');
+    }
+    ctx.fillStyle = haloGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, haloRx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   ctx.save();
   ctx.translate(WIDTH / 2, numY);
   ctx.scale(numScale, numScale);
   if (!th.isLight) {
-    ctx.shadowColor = 'rgba(229, 169, 60, 0.34)';
-    ctx.shadowBlur = 32 + pulse * 8;
+    ctx.shadowColor = isDangerAccent ? 'rgba(255, 90, 90, 0.28)' : 'rgba(255, 190, 66, 0.28)';
+    ctx.shadowBlur = 28 + pulse * 6;
   }
-  ctx.fillStyle = accent;
-  const heroNumFs = formatted.length > 10 ? 156 : formatted.length > 7 ? 178 : 204;
+  // V4.3.1: Subtle vertical luminous cream-to-gold gradient on the hero number
+  const numGrad = ctx.createLinearGradient(0, -heroNumFs * 0.56, 0, heroNumFs * 0.52);
+  if (th.isLight) {
+    if (isDangerAccent) {
+      numGrad.addColorStop(0, '#DC2626');
+      numGrad.addColorStop(1, '#991B1B');
+    } else {
+      numGrad.addColorStop(0, '#D97706');
+      numGrad.addColorStop(1, '#92400E');
+    }
+  } else if (isDangerAccent) {
+    numGrad.addColorStop(0, '#FFE4E6');
+    numGrad.addColorStop(0.42, '#FF7B7B');
+    numGrad.addColorStop(1, '#DC2626');
+  } else {
+    numGrad.addColorStop(0, '#FFF7E0');
+    numGrad.addColorStop(0.45, '#FFD166');
+    numGrad.addColorStop(1, '#E59A24');
+  }
+  ctx.fillStyle = numGrad;
   ctx.font = fontSpec('mono', heroNumFs, 800);
   const numWidth = drawTabularNumber(formatted, 0, 0);
   ctx.shadowBlur = 0;
   ctx.restore();
 
-  // Optional Rough.js hand-drawn circle / arrow / accentStyle around the hero number
+  // Optional Rough.js hand-drawn circle / arrow / accentStyle around the hero number (only when explicitly requested with non-default style or handDrawnCircle)
   const roughCfg =
     props.roughEmphasis ||
     (props.handDrawnCircle && props.handDrawnArrow
@@ -2606,33 +2727,47 @@ function drawRollingCounter(props, currentMs, durationMs) {
       { cx: WIDTH / 2, cy: numY - 4, w: Math.max(360, numWidth + 110), h: 175 },
       currentMs,
       roughDelay,
-      { color: roughCfg?.color || COLORS.danger }
+      { color: roughCfg?.color || COLORS.danger, isLight: th.isLight }
     );
-  } else if (roughCfg) {
+  } else if (roughCfg && (props.handDrawnCircle === true || props.handDrawnArrow === true || props.accentStyle === 'hand_circle')) {
     drawRoughEmphasis(
       roughCfg,
-      { cx: WIDTH / 2, cy: numY - 4, w: Math.max(420, numWidth + 135), h: 215 },
+      { cx: WIDTH / 2, cy: numY - 4, w: Math.max(440, numWidth + 150), h: 220 },
       currentMs,
       roughDelay
     );
   }
 
-  // Animated progress accent bar (for static $0, draws a crisp centered hairline accent instead of a full progress fill)
-  const barW = 760;
-  const barX = (WIDTH - barW) / 2;
-  drawRoundedRect(barX, barBaseY, barW, 8, 4);
-  ctx.fillStyle = th.barTrack;
-  ctx.fill();
-  if (isStaticTarget) {
-    const restW = 92 * easeOutCubic(clamp01(currentMs / 420));
-    drawRoundedRect(WIDTH / 2 - restW / 2, barBaseY, Math.max(8, restW), 8, 4);
-    ctx.fillStyle = accent;
-    ctx.fill();
+  // V4.3.1: Sleek modern fading gradient divider line (transparent -> #FFBE42 -> transparent) replacing chunky solid bar
+  const divP = isStaticTarget
+    ? easeOutCubic(clamp01(currentMs / 480))
+    : Math.max(0.28, easeOutCubic(countProgress));
+  const divMaxW = Math.min(820, Math.max(440, numWidth + 180));
+  const divW = Math.max(48, divMaxW * divP);
+  const divX = WIDTH / 2 - divW / 2;
+  ctx.save();
+  const divGrad = ctx.createLinearGradient(divX, barBaseY, divX + divW, barBaseY);
+  if (isDangerAccent) {
+    divGrad.addColorStop(0, 'rgba(255, 107, 107, 0)');
+    divGrad.addColorStop(0.22, 'rgba(255, 107, 107, 0.55)');
+    divGrad.addColorStop(0.5, th.isLight ? '#DC2626' : '#FF6B6B');
+    divGrad.addColorStop(0.78, 'rgba(255, 107, 107, 0.55)');
+    divGrad.addColorStop(1, 'rgba(255, 107, 107, 0)');
   } else {
-    drawRoundedRect(barX, barBaseY, Math.max(14, barW * countProgress), 8, 4);
-    ctx.fillStyle = accent;
-    ctx.fill();
+    divGrad.addColorStop(0, 'rgba(255, 190, 66, 0)');
+    divGrad.addColorStop(0.22, 'rgba(255, 190, 66, 0.55)');
+    divGrad.addColorStop(0.5, th.isLight ? '#D97706' : '#FFBE42');
+    divGrad.addColorStop(0.78, 'rgba(255, 190, 66, 0.55)');
+    divGrad.addColorStop(1, 'rgba(255, 190, 66, 0)');
   }
+  if (!th.isLight) {
+    ctx.shadowColor = isDangerAccent ? 'rgba(255, 90, 90, 0.32)' : 'rgba(255, 190, 66, 0.34)';
+    ctx.shadowBlur = 12;
+  }
+  drawRoundedRect(divX, barBaseY, divW, 3.5, 2);
+  ctx.fillStyle = divGrad;
+  ctx.fill();
+  ctx.restore();
 
   // Dynamic bottom icon strictly from local 46 Lucide SVG registry (no legacy car icon!)
   if (resolvedIcon !== 'none') {
@@ -3036,12 +3171,10 @@ function drawBrandComparison(props, currentMs, durationMs) {
     ctx.scale(sc, sc);
     ctx.translate(-(cx + cardW / 2), -(cardY + cardH / 2));
 
-    drawRoundedRect(cx, cardY, cardW, cardH, 24);
-    ctx.fillStyle = th.surface;
-    ctx.fill();
-    ctx.lineWidth = isWarm ? 3 : 2;
-    ctx.strokeStyle = isWarm ? accent : th.cardBorder;
-    ctx.stroke();
+    drawEditorialCardSurface(cx, cardY, cardW, cardH, 24, th, {
+      borderColor: isWarm ? accent : undefined,
+      borderWidth: isWarm ? 2.1 : 1.25,
+    });
 
     drawRoundedRect(cx + 42, cardY + 38, 110, 7, 4);
     ctx.fillStyle = accent;
@@ -3085,7 +3218,7 @@ function drawBrandComparison(props, currentMs, durationMs) {
       if (side.roughEmphasis) {
         drawRoughEmphasis(
           side.roughEmphasis,
-          { cx: cx + 42 + metricW / 2, cy: cardY + 330, w: Math.max(200, metricW + 84), h: 138 },
+          { cx: cx + 42 + metricW / 2, cy: cardY + 330, w: Math.max(230, metricW + 104), h: 154 },
           currentMs,
           roughDelayMs
         );
@@ -3349,7 +3482,7 @@ function drawHeadlineCard(props, currentMs, durationMs) {
     const hlDelay = Number(props.highlightDelayMs ?? 480);
     const hlDur = Number(props.highlightDurationMs ?? 620);
     const hlProgress = clamp01((currentMs - hlDelay) / hlDur);
-    const hlColor = props.highlightColor || (th.isLight ? 'rgba(245, 198, 48, 0.62)' : 'rgba(229, 169, 60, 0.34)');
+    const hlColor = props.highlightColor || (th.isLight ? 'rgba(245, 158, 11, 0.26)' : 'rgba(255, 190, 66, 0.20)');
 
     const isStory = isStoryToneProps(props);
     const rawSourceCandidate =
@@ -3404,6 +3537,8 @@ function drawHeadlineCard(props, currentMs, durationMs) {
       for (const sp of contiguous) {
         const ly = startY + sp.lineIdx * lineHeight;
         hlSpans.push({
+          lineIdx: sp.lineIdx,
+          sliceText: sp.sliceText,
           hx: padX + sp.xOffset,
           hy: ly + fontSize * 0.12,
           sw: sp.width,
@@ -3413,30 +3548,25 @@ function drawHeadlineCard(props, currentMs, durationMs) {
       }
     }
 
-    const ulProgress = easeOutCubic(clamp01((currentMs - (hlDelay + 120)) / Math.max(320, hlDur * 0.8)));
     for (const sp of hlSpans) {
-      drawHighlighterStroke(sp.hx - 8, sp.hy, sp.sw + 16, sp.hh, hlProgress, hlColor);
+      drawHighlighterStroke(sp.hx - 8, sp.hy, sp.sw + 16, sp.hh, hlProgress, hlColor, { isLight: th.isLight });
     }
 
+    // V4.3.1: Luminous warm cream/gold text on dark glass highlight + ZERO double underline overlap!
     ctx.fillStyle = th.text;
+    const baseHeadFont = fontSpec('display', fontSize, 700);
+    const italicHeadFont = fontSpec('display', fontSize, 700, 'italic');
+    const hlSpanByLine = new Map(hlSpans.map((sp) => [sp.lineIdx, sp]));
     lines.forEach((line, idx) => {
-      drawEditorialLine(ctx, line, padX, startY + idx * lineHeight, 'left');
+      const ly = startY + idx * lineHeight;
+      const lineSp = hlSpanByLine.get(idx);
+      if (!th.isLight && lineSp && lineSp.sliceText) {
+        const run = measureItalicHighlightRun(ctx, line, lineSp.sliceText, baseHeadFont, italicHeadFont);
+        drawItalicHighlightRun(ctx, run, padX, ly, 'left', baseHeadFont, italicHeadFont, '#FFF6E0');
+      } else {
+        drawEditorialLine(ctx, line, padX, ly, 'left');
+      }
     });
-
-    if (hlSpans.length > 0 && ulProgress > 0.02) {
-      hlSpans.forEach((sp, sIdx) => {
-        const x1 = sp.hx - 4;
-        const x2 = sp.hx + (sp.sw + 8) * ulProgress;
-        if (rc) {
-          rc.line(x1, sp.ulY, x2, sp.ulY + 2, {
-            stroke: th.danger,
-            strokeWidth: 4.8,
-            roughness: 1.4,
-            seed: 71 + sIdx * 7,
-          });
-        }
-      });
-    }
 
     ctx.restore();
     drawCardFooter(ctx, rc, {
@@ -3462,14 +3592,30 @@ function drawHeadlineCard(props, currentMs, durationMs) {
   const angleRad = ((angleDeg + (1 - cardSpring) * -3.5) * Math.PI) / 180;
 
   const cardW = Number(props.cardWidth) || 1260;
-  const cardH = Number(props.cardHeight) || (hasImage ? 780 : 660);
+  // V4.3.1: Dynamic height for cream paper card based on real content lines (zero 70% blank paper!)
+  const preHeadline = formatNumbersInText(cleanDisplayText(props.headline || props.title || ''), _activeLang);
+  const preExcerpt = cleanDisplayText(props.excerpt || props.body || '');
+  const preMaxW = cardW - 128;
+  const preFontSize = hasImage ? 44 : 58;
+  const preLineH = hasImage ? 58 : 76;
+  ctx.font = fontSpec('display', preFontSize, 800);
+  const preHeadLines = preHeadline ? wrapTextLines(preHeadline, preMaxW) : [];
+  ctx.font = fontSpec('body', 28, 500);
+  const preBodyLines = preExcerpt ? wrapTextLines(preExcerpt, preMaxW).slice(0, 4) : [];
+  const computedPaperH =
+    158 +
+    (hasImage ? (preHeadline ? 374 : 560) : 0) +
+    (preHeadLines.length > 0 ? preHeadLines.length * preLineH + 26 : 0) +
+    (preBodyLines.length > 0 ? preBodyLines.length * 42 + 16 : 0) +
+    64;
+  const cardH = Number(props.cardHeight) || Math.max(340, Math.min(820, Math.round(computedPaperH)));
   const cardX = -cardW / 2;
   const cardY = -cardH / 2;
 
   const hlDelay = Number(props.highlightDelayMs ?? 620);
   const hlDur = Number(props.highlightDurationMs ?? 680);
   const hlProgress = clamp01((currentMs - hlDelay) / hlDur);
-  const hlColor = props.highlightColor || 'rgba(255, 224, 51, 0.72)';
+  const hlColor = props.highlightColor || 'rgba(245, 158, 11, 0.26)';
 
   ctx.save();
   ctx.globalAlpha = alphaIn;
@@ -3636,9 +3782,8 @@ function drawHeadlineCard(props, currentMs, durationMs) {
       });
     }
 
-    const ulProgress = easeOutCubic(clamp01((currentMs - (hlDelay + 140)) / Math.max(360, hlDur * 0.8)));
     for (const sp of hlSpans) {
-      drawHighlighterStroke(sp.hx, sp.hy, sp.sw, sp.hh, hlProgress, hlColor);
+      drawHighlighterStroke(sp.hx - 4, sp.hy, sp.sw + 8, sp.hh, hlProgress, hlColor, { isLight: true, mode: 'paper_brush' });
       emphasisBox = {
         cx: sp.hx + sp.sw / 2,
         cy: sp.hy + sp.hh / 2,
@@ -3647,35 +3792,11 @@ function drawHeadlineCard(props, currentMs, durationMs) {
       };
     }
 
-    // Pass 2: Draw sharp dark ink headline text with optical punctuation kerning
+    // Pass 2: Draw sharp dark ink headline text with optical punctuation kerning (V4.3.1: zero overlapping red underline!)
     ctx.fillStyle = '#141518';
     lines.forEach((line, idx) => {
       drawEditorialLine(ctx, line, cardX + 64, cursorY + idx * lineHeight, 'left');
     });
-
-    // Pass 3: Animated rough.js hand-drawn underline beneath highlighted phrase(s)
-    if (hlSpans.length > 0 && ulProgress > 0.02) {
-      hlSpans.forEach((sp, sIdx) => {
-        const x1 = sp.hx - 4;
-        const x2 = sp.hx + (sp.sw + 8) * ulProgress;
-        if (rc) {
-          rc.line(x1, sp.ulY, x2, sp.ulY + 2, {
-            stroke: COLORS.danger,
-            strokeWidth: 4.5,
-            roughness: 1.5,
-            bowing: 1.4,
-            seed: 71 + sIdx * 7,
-          });
-        } else {
-          ctx.strokeStyle = COLORS.danger;
-          ctx.lineWidth = 4.5;
-          ctx.beginPath();
-          ctx.moveTo(x1, sp.ulY);
-          ctx.lineTo(x2, sp.ulY);
-          ctx.stroke();
-        }
-      });
-    }
 
     cursorY += lines.length * lineHeight + 26;
   }
@@ -3709,10 +3830,10 @@ function drawHeadlineCard(props, currentMs, durationMs) {
 
   ctx.restore(); // end paper clip
 
-  // Subtle paper outline
+  // Subtle warm gray paper outline (V4.3.1)
   drawRoundedRect(cardX, cardY, cardW, cardH, 14);
-  ctx.strokeStyle = 'rgba(20, 21, 24, 0.16)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(20, 20, 20, 0.08)';
+  ctx.lineWidth = 1.6;
   ctx.stroke();
 
   // Translucent archival masking tape strips at top-left & top-right corners
@@ -4194,16 +4315,11 @@ function drawStatGrid(props, currentMs, durationMs) {
     ctx.scale(sc, sc);
     ctx.translate(-cx, -cy);
 
-    ctx.save();
-    applyCardShadow(th);
-    drawRoundedRect(x, y + dy, w, h, 24);
-    ctx.fillStyle = th.cardFill;
-    ctx.fill();
-    clearShadow();
-    ctx.lineWidth = isHl ? 3.5 : 2;
-    ctx.strokeStyle = isHl ? th.accent : th.cardBorder;
-    ctx.stroke();
-    ctx.restore();
+    drawEditorialCardSurface(x, y + dy, w, h, 24, th, {
+      borderColor: isHl ? th.accent : undefined,
+      accentVariant: isHl ? 'amber' : 'none',
+      borderWidth: isHl ? 2.1 : 1.25,
+    });
 
     drawRoundedRect(x + 38, y + dy + 32, isHl ? 116 : 64, 7, 4);
     ctx.fillStyle = isHl ? th.accent : th.muted;
@@ -4238,8 +4354,10 @@ function drawStatGrid(props, currentMs, durationMs) {
       displayStr = `${it.prefix || ''}${displayStr}${it.suffix || ''}`.trim();
     }
 
-    const valBaseSize = is2x2 ? 96 : count === 2 ? 124 : 104;
-    const valFontSize = fitFontSize(displayStr, w - 76, valBaseSize, 42, 800, 'mono');
+    const hasOvalEmphasis = isHl && props.roughEmphasis !== false && accentStyle === 'hand_circle';
+    const valBaseSize = is2x2 ? 90 : count === 2 ? (hasOvalEmphasis ? 96 : 118) : 96;
+    const valMaxW = hasOvalEmphasis ? w - 156 : w - 76;
+    const valFontSize = fitFontSize(displayStr, valMaxW, valBaseSize, 40, 800, 'mono');
     const valY = y + dy + (is2x2 ? h * 0.47 : h * 0.48);
 
     ctx.textAlign = 'center';
@@ -4247,7 +4365,7 @@ function drawStatGrid(props, currentMs, durationMs) {
     ctx.fillStyle = isHl ? th.accent : th.text;
     ctx.font = fontSpec('mono', valFontSize, 800);
     if (isHl && !th.isLight) {
-      ctx.shadowColor = 'rgba(229, 169, 60, 0.32)';
+      ctx.shadowColor = 'rgba(255, 190, 66, 0.30)';
       ctx.shadowBlur = 22;
     }
     const valW = isNumeric
@@ -4260,16 +4378,16 @@ function drawStatGrid(props, currentMs, durationMs) {
       const lblSize = fitFontSize(lblText, w - 72, is2x2 ? 26 : 30, 18, 700, 'body');
       ctx.fillStyle = isHl ? th.text : th.muted;
       ctx.font = fontSpec('body', lblSize, 700);
-      ctx.fillText(lblText, cx, y + dy + h - (is2x2 ? 56 : 86));
+      ctx.fillText(lblText, cx, y + dy + h - (is2x2 ? 56 : 82));
     }
 
     if (isHl && props.roughEmphasis !== false) {
       drawEditorialAccent(
         accentStyle,
-        { cx, cy: valY, w: Math.min(w - 44, Math.max(180, valW + 78)), h: valFontSize + 54 },
+        { cx, cy: valY, w: Math.min(w - 58, Math.max(220, valW + 108)), h: valFontSize + 92 },
         currentMs,
         delayMs + 520,
-        { color: th.danger, seed: 42 + idx * 9 }
+        { color: th.danger, seed: 42 + idx * 9, isLight: th.isLight }
       );
     }
 
@@ -4537,16 +4655,11 @@ function drawVersusSplit(props, currentMs, durationMs) {
     ctx.save();
     ctx.globalAlpha = alpha;
 
-    ctx.save();
-    applyCardShadow(th);
-    drawRoundedRect(cx, cardY, cardW, cardH, 26);
-    ctx.fillStyle = th.cardFill;
-    ctx.fill();
-    clearShadow();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = toneNorm === 'neutral' ? th.cardBorder : color;
-    ctx.stroke();
-    ctx.restore();
+    drawEditorialCardSurface(cx, cardY, cardW, cardH, 26, th, {
+      borderColor: toneNorm === 'neutral' ? undefined : color,
+      accentVariant: toneNorm === 'negative' ? 'danger' : toneNorm === 'neutral' ? 'none' : undefined,
+      borderWidth: toneNorm === 'neutral' ? 1.25 : 2.1,
+    });
 
     drawRoundedRect(cx + 46, cardY + 40, 118, 8, 4);
     ctx.fillStyle = color;
@@ -5049,81 +5162,15 @@ function drawCalloutZoom(props, currentMs, durationMs) {
   ctx.save();
   ctx.globalAlpha = introAlpha;
 
-  const docW = 1480;
-  const docH = 820;
-  const docX = (WIDTH - docW) / 2;
-  const docY = (HEIGHT - docH) / 2;
-
-  ctx.save();
-  drawRoundedRect(docX, docY, docW, docH, 18);
-  ctx.clip();
-
-  if (loadedDocImg) {
-    ctx.filter = 'blur(7px) brightness(0.62)';
-    const sc = Math.max(docW / loadedDocImg.naturalWidth, docH / loadedDocImg.naturalHeight);
-    const dw = loadedDocImg.naturalWidth * sc;
-    const dh = loadedDocImg.naturalHeight * sc;
-    ctx.drawImage(loadedDocImg, docX + (docW - dw) / 2, docY + (docH - dh) / 2, dw, dh);
-    ctx.filter = 'none';
-  } else {
-    ctx.fillStyle = th.isLight ? '#E7E1D3' : '#1E2128';
-    ctx.fillRect(docX, docY, docW, docH);
-
-    ctx.fillStyle = th.isLight ? 'rgba(20,21,24,0.11)' : 'rgba(242,239,233,0.08)';
-    const fakeWidths = [0.74, 0.92, 0.86, 0.62, 0.95, 0.82, 0.78, 0.89, 0.68, 0.91, 0.84, 0.56];
-    for (let i = 0; i < fakeWidths.length; i++) {
-      const fy = docY + 72 + i * 60;
-      if (fy > HEIGHT / 2 - 175 && fy < HEIGHT / 2 + 175) continue;
-      drawRoundedRect(docX + 90, fy, (docW - 180) * fakeWidths[i], 20, 6);
-      ctx.fill();
-    }
-  }
-
-  ctx.fillStyle = th.isLight ? 'rgba(20, 21, 24, 0.28)' : 'rgba(10, 11, 14, 0.58)';
-  ctx.fillRect(docX, docY, docW, docH);
-  ctx.restore();
-
-  const stripW = 1600;
-  const stripH = 480;
-  const stripX = (WIDTH - stripW) / 2;
-  const stripY = (HEIGHT - stripH) / 2;
-  const popScale = 0.94 + 0.06 * zoomSpring;
-
-  ctx.save();
-  ctx.translate(WIDTH / 2, HEIGHT / 2);
-  ctx.scale(popScale, popScale);
-  ctx.translate(-WIDTH / 2, -HEIGHT / 2);
-
-  applyCardShadow(THEMES.dark_slate);
-  drawRoundedRect(stripX, stripY, stripW, stripH, 18);
-  ctx.fillStyle = '#F5F2EC';
-  ctx.fill();
-  clearShadow();
-
-  drawRoundedRect(stripX, stripY, 12, stripH, [18, 0, 0, 18]);
-  ctx.fillStyle = COLORS.danger;
-  ctx.fill();
-
   const isStory = isStoryToneProps(props);
   const rawSourceCandidate = props.showTopBadges === true
     ? (props.sourceLabel === '' ? '' : props.sourceLabel || (isStory ? '' : 'KEY EXCERPT'))
     : '';
   const localizedSource = rawSourceCandidate ? smartUpper(localizeLabel(rawSourceCandidate, props)) : '';
   const sourceLbl = isStory && isCorporateBadgeForStory(localizedSource) ? '' : localizedSource;
-  if (sourceLbl) {
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = COLORS.danger;
-    ctx.font = fontSpec('mono', 24, 600);
-    ctx.fillText(sourceLbl, stripX + 72, stripY + 62);
-  }
 
-  if (props.contextTop) {
-    ctx.fillStyle = 'rgba(20, 21, 24, 0.36)';
-    ctx.font = fontSpec('body', 28, 600);
-    drawEditorialLine(ctx, clipTextAtWord(props.contextTop, 84), stripX + 72, stripY + 110, 'left');
-  }
-
+  // V4.3.1: Measure wrapped quote lines FIRST so cream paper card height adapts dynamically to 1-3 lines!
+  const stripW = 1560;
   const quote = formatNumbersInText(cleanDisplayText(props.highlightQuote || 'Every single mistake stays public.'), _activeLang);
   const maxTextW = stripW - 144;
   let qFontSize = quote.length > 82 ? 64 : quote.length > 56 ? 72 : 82;
@@ -5137,7 +5184,94 @@ function drawCalloutZoom(props, currentMs, durationMs) {
   lines = lines.slice(0, 3);
   const qLineH = Math.round(qFontSize * 1.26);
   const blockH = lines.length * qLineH;
-  const startTextY = stripY + (props.contextTop ? 150 : sourceLbl ? 122 : 96) + Math.max(0, (280 - blockH) / 2);
+
+  const topPad = (sourceLbl ? 94 : 64) + (props.contextTop ? 54 : 0);
+  const botPad = props.contextBottom ? 88 : 64;
+  const stripH = Math.max(236, Math.min(520, Math.round(topPad + blockH + botPad)));
+  const stripX = (WIDTH - stripW) / 2;
+  const stripY = Math.round((HEIGHT - stripH) / 2);
+
+  const docW = 1480;
+  const docH = Math.max(stripH + 170, Math.min(820, stripH + 240));
+  const docX = (WIDTH - docW) / 2;
+  const docY = Math.round((HEIGHT - docH) / 2);
+
+  ctx.save();
+  drawRoundedRect(docX, docY, docW, docH, 18);
+  ctx.clip();
+
+  if (loadedDocImg) {
+    ctx.filter = 'blur(7px) brightness(0.62)';
+    const sc = Math.max(docW / loadedDocImg.naturalWidth, docH / loadedDocImg.naturalHeight);
+    const dw = loadedDocImg.naturalWidth * sc;
+    const dh = loadedDocImg.naturalHeight * sc;
+    ctx.drawImage(loadedDocImg, docX + (docW - dw) / 2, docY + (docH - dh) / 2, dw, dh);
+    ctx.filter = 'none';
+  } else {
+    ctx.fillStyle = th.isLight ? '#E7E1D3' : '#1A202A';
+    ctx.fillRect(docX, docY, docW, docH);
+
+    ctx.fillStyle = th.isLight ? 'rgba(20,21,24,0.10)' : 'rgba(242,239,233,0.07)';
+    const fakeWidths = [0.74, 0.92, 0.86, 0.62, 0.95, 0.82, 0.78, 0.89, 0.68, 0.91, 0.84, 0.56];
+    for (let i = 0; i < fakeWidths.length; i++) {
+      const fy = docY + 46 + i * 56;
+      if (fy > docY + docH - 36) break;
+      if (fy > stripY - 12 && fy < stripY + stripH + 12) continue;
+      drawRoundedRect(docX + 90, fy, (docW - 180) * fakeWidths[i], 18, 6);
+      ctx.fill();
+    }
+  }
+
+  ctx.fillStyle = th.isLight ? 'rgba(20, 21, 24, 0.24)' : 'rgba(10, 12, 16, 0.56)';
+  ctx.fillRect(docX, docY, docW, docH);
+  ctx.restore();
+
+  const popScale = 0.94 + 0.06 * zoomSpring;
+
+  ctx.save();
+  ctx.translate(WIDTH / 2, HEIGHT / 2);
+  ctx.scale(popScale, popScale);
+  ctx.translate(-WIDTH / 2, -HEIGHT / 2);
+
+  // Soft layered depth shadow + warm cream paper card with subtle warm gray border
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+  ctx.shadowBlur = 46;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 20;
+  drawRoundedRect(stripX, stripY, stripW, stripH, 18);
+  const paperStripGrad = ctx.createLinearGradient(stripX, stripY, stripX, stripY + stripH);
+  paperStripGrad.addColorStop(0, '#F7F4EC');
+  paperStripGrad.addColorStop(1, '#EFEAE0');
+  ctx.fillStyle = paperStripGrad;
+  ctx.fill();
+  ctx.restore();
+
+  // Subtle warm gray perimeter border
+  drawRoundedRect(stripX + 0.5, stripY + 0.5, stripW - 1, stripH - 1, 18);
+  ctx.strokeStyle = 'rgba(20, 20, 20, 0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  drawRoundedRect(stripX, stripY, 10, stripH, [18, 0, 0, 18]);
+  ctx.fillStyle = COLORS.danger;
+  ctx.fill();
+
+  if (sourceLbl) {
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = COLORS.danger;
+    ctx.font = fontSpec('mono', 24, 600);
+    ctx.fillText(sourceLbl, stripX + 72, stripY + 52);
+  }
+
+  if (props.contextTop) {
+    ctx.fillStyle = 'rgba(20, 21, 24, 0.38)';
+    ctx.font = fontSpec('body', 26, 600);
+    drawEditorialLine(ctx, clipTextAtWord(props.contextTop, 84), stripX + 72, stripY + (sourceLbl ? 96 : 54), 'left');
+  }
+
+  const startTextY = stripY + topPad + Math.max(0, (stripH - topPad - botPad - blockH) / 2);
 
   // V3.6.2: Highlight ONLY a focused 2-4 word phrase (<= 45% of quote), NEVER paint the entire quote yellow!
   let calloutFocus = formatNumbersInText(cleanDisplayText(props.highlightWord || ''), _activeLang);
@@ -5173,12 +5307,13 @@ function drawCalloutZoom(props, currentMs, durationMs) {
     const ly = startTextY + sp.lineIdx * qLineH;
     const spanHlP = clamp01(hlProgress * Math.max(1, calloutSpans.length) - si);
     drawHighlighterStroke(
-      stripX + 64 + sp.xOffset,
+      stripX + 62 + sp.xOffset,
       ly + qFontSize * 0.1,
-      sp.width + 10,
-      qFontSize * 0.96,
+      sp.width + 14,
+      qFontSize * 0.94,
       spanHlP,
-      'rgba(255, 224, 51, 0.78)'
+      'rgba(245, 158, 11, 0.26)',
+      { isLight: true, mode: 'paper_brush', variant: props.mood === 'warning' ? 'danger' : 'amber' }
     );
   });
 
@@ -5559,6 +5694,8 @@ function drawKineticBeat(props, currentMs, durationMs) {
     );
     const lineLeft = WIDTH / 2 - run.totalWidth / 2;
 
+    const styleChoice = props.accentStyle || (mood === 'neutral' ? 'underline' : 'highlighter');
+    let useGlassTextColor = null;
     if (run.matched) {
       const boxForLine = {
         x: lineLeft + run.beforeW,
@@ -5573,26 +5710,33 @@ function drawKineticBeat(props, currentMs, durationMs) {
         hlDelay = delayMs + 220;
       }
 
-      const styleChoice = props.accentStyle || (mood === 'neutral' ? 'underline' : 'highlighter');
       if (styleChoice === 'highlighter') {
         const wipeP = drawStroke(currentMs / 1000, (delayMs + 220) / 1000, 0.42);
         const wipeColor =
           mood === 'warning'
             ? th.isLight
-              ? 'rgba(201, 42, 30, 0.24)'
-              : 'rgba(217, 56, 41, 0.42)'
+              ? 'rgba(239, 68, 68, 0.18)'
+              : 'rgba(255, 107, 107, 0.20)'
             : th.isLight
-              ? 'rgba(245, 198, 48, 0.62)'
-              : 'rgba(229, 169, 60, 0.34)';
-        drawHighlighterStroke(boxForLine.x - 8, boxForLine.y + 4, boxForLine.w + 16, boxForLine.h - 4, wipeP, wipeColor);
+              ? 'rgba(245, 158, 11, 0.26)'
+              : 'rgba(255, 190, 66, 0.20)';
+        drawHighlighterStroke(boxForLine.x - 10, boxForLine.y + 4, boxForLine.w + 20, boxForLine.h - 4, wipeP, wipeColor, {
+          isLight: th.isLight,
+          variant: mood === 'warning' ? 'danger' : 'amber',
+          radius: 8,
+        });
+        if (!th.isLight) {
+          useGlassTextColor = mood === 'warning' ? '#FFE4E6' : '#FFD166';
+        }
       }
     }
 
     ctx.fillStyle = th.text;
-    drawItalicHighlightRun(ctx, run, WIDTH / 2, ly, 'center', baseDisplayFont, italicDisplayFont);
+    drawItalicHighlightRun(ctx, run, WIDTH / 2, ly, 'center', baseDisplayFont, italicDisplayFont, useGlassTextColor);
     ctx.restore();
   });
 
+  // V4.3.1 Zero Overlap Rule: NEVER draw a red underline when the background highlighter glass box is active!
   if (hlBox) {
     const styleChoice = props.accentStyle || (mood === 'neutral' ? 'underline' : 'highlighter');
     if (styleChoice !== 'highlighter') {
@@ -5601,15 +5745,7 @@ function drawKineticBeat(props, currentMs, durationMs) {
         { cx: hlBox.cx, cy: hlBox.cy, w: hlBox.w + 28, h: hlBox.h + 14 },
         currentMs,
         hlDelay,
-        { color: moodColor, seed: 83 }
-      );
-    } else if (currentMs > hlDelay + 120) {
-      drawEditorialAccent(
-        'underline',
-        { cx: hlBox.cx, cy: hlBox.cy + 4, w: hlBox.w + 18, h: hlBox.h },
-        currentMs,
-        hlDelay + 120,
-        { color: moodColor, seed: 89 }
+        { color: moodColor, seed: 83, isLight: th.isLight }
       );
     }
   }
@@ -6383,22 +6519,25 @@ function drawQuoteCard(props, currentMs, durationMs) {
     const targetForLine = quoteSpanByLine.get(idx)?.sliceText || '';
     const run = measureItalicHighlightRun(ctx, ln, targetForLine, baseQuoteFont, italicQuoteFont);
 
+    let quoteHlTextCol = null;
     if (run.matched) {
       const bx = padX + 18 + run.beforeW;
       const bw = run.targetW;
       const wipeP = drawStroke(currentMs / 1000, 0.30, 0.42);
       drawHighlighterStroke(
-        bx - 6,
+        bx - 8,
         ly - fontSize * 0.46,
-        bw + 12,
+        bw + 16,
         fontSize * 0.94,
         wipeP,
-        th.isLight ? 'rgba(245, 198, 48, 0.56)' : 'rgba(229, 169, 60, 0.32)'
+        th.isLight ? 'rgba(245, 158, 11, 0.26)' : 'rgba(255, 190, 66, 0.20)',
+        { isLight: th.isLight, radius: 8 }
       );
+      if (!th.isLight) quoteHlTextCol = '#FFF6E0';
     }
 
     ctx.fillStyle = th.text;
-    drawItalicHighlightRun(ctx, run, padX + 18, ly, 'left', baseQuoteFont, italicQuoteFont);
+    drawItalicHighlightRun(ctx, run, padX + 18, ly, 'left', baseQuoteFont, italicQuoteFont, quoteHlTextCol);
     ctx.restore();
   });
 
@@ -6749,14 +6888,10 @@ function drawClaimAutopsy(props, currentMs, durationMs) {
 
     ctx.save();
     ctx.globalAlpha = rowIn.alpha;
-    applyCardShadow(th);
-    drawRoundedRect(rowX, ry, rowW, rowH, 16);
-    ctx.fillStyle = th.cardFill;
-    ctx.fill();
-    clearShadow();
-    ctx.strokeStyle = th.cardBorder;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    drawEditorialCardSurface(rowX, ry, rowW, rowH, 16, th, {
+      borderColor: verdictKey === 'false' ? vm.color : verdictKey === 'shaky' ? vm.color : undefined,
+      borderWidth: verdictKey === 'false' || verdictKey === 'shaky' ? 1.8 : 1.25,
+    });
 
     const markP = drawStroke(tSec, beatT + 0.12, 0.36);
     if (rc && markP > 0.01) {
@@ -6924,12 +7059,13 @@ function drawDocumentForensics(props, currentMs, durationMs) {
   );
 
   const docX = 215;
-  const docY = 128;
   const docW = 1000;
-  const docH = 824;
   const headerH = 136;
-  const lineStartY = docY + headerH + 86;
-  const lineSpacing = Math.min(86, Math.floor((docH - headerH - 190) / Math.max(3, lines.length)));
+  const lineSpacing = lines.length <= 2 ? 84 : Math.min(84, Math.floor(470 / Math.max(3, lines.length)));
+  // V4.3.1 Dynamic cream paper height based on real line count (balanced padding, vertically centered)
+  const docH = Math.max(380, Math.min(824, Math.round(headerH + 92 + lines.length * lineSpacing + (stamp ? 116 : 68))));
+  const docY = Math.round((HEIGHT - docH) / 2);
+  const lineStartY = docY + headerH + 82;
 
   let focusZoom = 1.0;
   let focusY = HEIGHT / 2;
@@ -6963,13 +7099,16 @@ function drawDocumentForensics(props, currentMs, durationMs) {
   ctx.translate(-(docX + docW / 2), -(docY + docH / 2));
 
   applyCardShadow(th);
-  drawRoundedRect(docX, docY, docW, docH, 10);
-  ctx.fillStyle = '#F5F2EA';
+  drawRoundedRect(docX, docY, docW, docH, 14);
+  const docPaperGrad = ctx.createLinearGradient(docX, docY, docX, docY + docH);
+  docPaperGrad.addColorStop(0, '#F7F4EC');
+  docPaperGrad.addColorStop(1, '#EFEAE0');
+  ctx.fillStyle = docPaperGrad;
   ctx.fill();
   clearShadow();
 
-  ctx.strokeStyle = 'rgba(20, 21, 24, 0.14)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(20, 20, 20, 0.08)';
+  ctx.lineWidth = 1.6;
   ctx.stroke();
 
   ctx.fillStyle = '#181A1F';
@@ -7031,20 +7170,10 @@ function drawDocumentForensics(props, currentMs, durationMs) {
       if (String(m?.type || 'highlight').toLowerCase() !== 'highlight') return;
       const mp = drawStroke(tSec, markBeats[mi], 0.42);
       if (mp <= 0.01) return;
-      if (rc) {
-        const hlRect = rc.generator.rectangle(textX - 10, ly - lFs * 0.7, (lw + 20) * mp, lFs * 1.4, {
-          fill: 'rgba(229, 169, 60, 0.46)',
-          fillStyle: 'hachure',
-          hachureGap: 6,
-          hachureAngle: -32,
-          stroke: 'none',
-          roughness: 1.0,
-          seed: _activeSceneSeed + 201 + mi,
-        });
-        rc.draw(hlRect);
-      } else {
-        drawHighlighterStroke(textX - 10, ly - lFs * 0.7, lw + 20, lFs * 1.4, mp, 'rgba(229, 169, 60, 0.45)');
-      }
+      drawHighlighterStroke(textX - 10, ly - lFs * 0.7, lw + 20, lFs * 1.4, mp, 'rgba(245, 158, 11, 0.26)', {
+        isLight: true,
+        mode: 'paper_brush',
+      });
     });
 
     ctx.fillStyle = '#181A1F';
@@ -9522,19 +9651,11 @@ function drawCustomSceneFallback(props, th, reasonText = '') {
   const isTr = isTurkishProps(props);
 
   ctx.save();
-  applyCardShadow(th);
-  drawRoundedRect(cardX, cardY, cardW, cardH, 24);
-  ctx.fillStyle = th.cardFill;
-  ctx.fill();
-  clearShadow();
-  if (rc) {
-    rc.rectangle(cardX + 4, cardY + 4, cardW - 8, cardH - 8, {
-      stroke: th.accent,
-      strokeWidth: 2.6,
-      roughness: 1.25,
-      seed: _activeSceneSeed + 404,
-    });
-  }
+  drawEditorialCardSurface(cardX, cardY, cardW, cardH, 24, th, {
+    borderColor: th.accent,
+    accentVariant: 'amber',
+    borderWidth: 2.0,
+  });
   ctx.fillStyle = th.accent;
   ctx.font = fontSpec('mono', 20, 600);
   ctx.textAlign = 'center';

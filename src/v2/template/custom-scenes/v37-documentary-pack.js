@@ -9,6 +9,8 @@
  * - Explicit `genres` metadata for strict Genre Lock (documentary vs story vs both).
  */
 
+import { drawElevatedSurface } from '../realistic-ui-kit.js';
+
 function fmt(text, helpers) {
   const clean = helpers.cleanDisplayText(text || '');
   if (!clean) return '';
@@ -96,21 +98,14 @@ function wrapLines(ctx, text, maxW, maxLines = 3) {
   return lines.slice(0, maxLines);
 }
 
-function cardSurface(ctx, x, y, w, h, r, th) {
-  ctx.save();
-  ctx.shadowColor = th.isLight ? 'rgba(20,21,24,0.14)' : 'rgba(0,0,0,0.44)';
-  ctx.shadowBlur = 32;
-  ctx.shadowOffsetY = 14;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fillStyle = th.cardFill;
-  ctx.fill();
-  ctx.restore();
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.strokeStyle = th.cardBorder;
-  ctx.lineWidth = 2;
-  ctx.stroke();
+function cardSurface(ctx, x, y, w, h, r, th, borderOverride = null) {
+  drawElevatedSurface(ctx, x, y, w, h, {
+    theme: Boolean(th?.isLight),
+    radius: r,
+    shadowStrength: th?.isLight ? 0.85 : 1.0,
+    borderColor: borderOverride || undefined,
+    borderWidth: borderOverride ? 2.0 : 1.2,
+  });
 }
 
 export const V37_DOCUMENTARY_PACK = [
