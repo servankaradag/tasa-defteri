@@ -46,7 +46,7 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 dotenv.config({ path: path.join(PROJECT_ROOT, '.env') });
 
 const PORT = Number(process.env.ADMIN_PORT) || 3001;
-const ENGINE_REV = 'v4.2.0-smart-audio-ep02-pack';
+const ENGINE_REV = 'v4.3.0-universal-clean-freeze';
 const EPISODES_DIR = path.join(PROJECT_ROOT, 'data', 'episodes');
 const BASE_TRACK_PROJECTS_DIR = path.join(PROJECT_ROOT, 'data', 'basetracks');
 const LEGACY_SCRIPT_PATH = path.join(PROJECT_ROOT, 'data', 'script.json');
@@ -2708,6 +2708,44 @@ app.put('/api/v2/basetracks/:id/scenes', async (req, res) => {
     await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
     const guides = await writeBaseTrackEditGuides(project).catch(() => null);
     res.json({ ok: true, project, guides });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// V4.3 Fast Single-Scene Props Editor Endpoint (saves 1 scene without re-running AI Director!)
+app.put('/api/v2/basetracks/:id/scenes/:index', async (req, res) => {
+  try {
+    const id = sanitizeBaseTrackId(req.params.id);
+    const projPath = path.join(BASE_TRACK_PROJECTS_DIR, `${id}.json`);
+    if (!id || !fs.existsSync(projPath)) {
+      return res.status(404).json({ ok: false, error: 'Ana video projesi bulunamadi.' });
+    }
+    const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
+    const idx = Number(req.params.index);
+    if (!Number.isInteger(idx) || !Array.isArray(project.scenes) || idx < 0 || idx >= project.scenes.length) {
+      return res.status(400).json({ ok: false, error: 'Gecersiz sahne indeksi.' });
+    }
+
+    const cur = project.scenes[idx] || {};
+    const incomingProps = req.body?.props && typeof req.body.props === 'object' ? req.body.props : null;
+    if (req.body?.template && ALLOWED_BASETRACK_TEMPLATES.has(req.body.template)) {
+      cur.template = req.body.template;
+    }
+    if (incomingProps) {
+      cur.props = { ...(cur.props || {}), ...incomingProps };
+    }
+    if (Number.isFinite(Number(req.body?.startSec))) cur.startSec = Number(req.body.startSec);
+    if (Number.isFinite(Number(req.body?.endSec))) cur.endSec = Number(req.body.endSec);
+    if (Number.isFinite(Number(req.body?.durationSec))) cur.durationSec = Number(req.body.durationSec);
+    if (typeof req.body?.scriptExcerpt === 'string') cur.scriptExcerpt = req.body.scriptExcerpt;
+    cur.aiReason = 'Elle düzenlendi (Panel)';
+
+    project.scenes[idx] = cur;
+    project.updatedAt = new Date().toISOString();
+    await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
+    const guides = await writeBaseTrackEditGuides(project).catch(() => null);
+    res.json({ ok: true, index: idx, scene: cur, project, guides });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }

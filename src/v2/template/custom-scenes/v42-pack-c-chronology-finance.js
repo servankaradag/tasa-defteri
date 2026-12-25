@@ -176,22 +176,20 @@ export const V42_PACK_C_CHRONOLOGY_FINANCE = [
       const hlP = h.clamp01((t - 0.56) / 0.48);
       const easeHl = 1 - Math.pow(1 - hlP, 3);
 
-      const channelName = fmt(props.channelName || (isTr ? 'Finans & Arbitraj Ekibi' : 'Crypto Arbitrage Desk'), h);
-      const memberMeta = fmt(props.memberCount || (isTr ? '4.280 üye · 312 çevrimiçi' : '4,280 members · 312 online'), h);
+      const channelName = fmt(props.channelName || (isTr ? 'Mesaj Kanalı' : 'Message Channel'), h);
+      const memberMeta = fmt(props.memberCount || (isTr ? 'Grup · Aktif' : 'Group · Active'), h);
       const offerTitle = fmt(
-        props.offerTitle || (isTr ? 'Günlük 3.000 – 5.000 TL Net Komisyon' : 'Earn $300 – $500 Daily Commission'),
+        props.offerTitle || props.title || (isTr ? 'Öne Çıkan İlan Başlığı' : 'Featured Listing Offer'),
         h
       );
       const defaultLines = isTr
         ? [
-            'Kripto arbitrajı ve yüksek hacimli işlemler için güvenilir hesap ortakları arıyoruz.',
-            'Sadece hesabına gelen transferleri yönlendir, vergi dilimi ve sermaye gerekmez.',
-            'Gün sonu %5 – %10 net komisyon anında hesabında kalır.',
+            'Paylaşılan ilan veya duyuru metni burada görünür.',
+            'Temel koşullar ve vaat edilen detaylar sıralanır.',
           ]
         : [
-            'Seeking reliable account partners for high-volume crypto arbitrage transfers.',
-            'Simply forward incoming transfers—no capital or tax paperwork required.',
-            'Keep 5% – 10% instant daily commission directly in your account.',
+            'Shared announcement or listing body appears here.',
+            'Key terms and promised details are outlined below.',
           ];
       const offerLines = (Array.isArray(props.offerLines) && props.offerLines.length > 0 ? props.offerLines : defaultLines)
         .slice(0, 3)
@@ -391,25 +389,25 @@ export const V42_PACK_C_CHRONOLOGY_FINANCE = [
       const pal = ui.getUiTheme(th);
       const intro = h.enterBlock(t, 0.0, 0.34, 16);
 
-      const sourceLabel = fmt(props.sourceLabel || (isTr ? 'Kiralık IBAN' : 'Rented IBAN'), h);
-      const sourceAmount = fmt(props.sourceAmount || (isTr ? '100.000 TL' : '$10,000'), h);
+      const sourceLabel = fmt(props.sourceLabel || (isTr ? 'Giriş Düğümü' : 'Entry Node'), h);
+      const sourceAmount = fmt(props.sourceAmount || (isTr ? 'Toplam Akış' : 'Total Flow'), h);
       const defaultMids = isTr
         ? [
-            { label: 'Ara Hesap', amount: '20.000 TL' },
-            { label: 'Ön Ödemeli Cüzdan', amount: '30.000 TL' },
-            { label: '3. Kiralık IBAN', amount: '50.000 TL' },
+            { label: 'Ara Düğüm 01', amount: 'Bölüm 1' },
+            { label: 'Ara Düğüm 02', amount: 'Bölüm 2' },
+            { label: 'Ara Düğüm 03', amount: 'Bölüm 3' },
           ]
         : [
-            { label: 'Mule Account', amount: '$2,000' },
-            { label: 'Prepaid Wallet', amount: '$3,000' },
-            { label: '3rd Shell IBAN', amount: '$5,000' },
+            { label: 'Node 01', amount: 'Split 1' },
+            { label: 'Node 02', amount: 'Split 2' },
+            { label: 'Node 03', amount: 'Split 3' },
           ];
       const midNodes = (Array.isArray(props.midNodes) && props.midNodes.length >= 2 ? props.midNodes : defaultMids)
         .slice(0, 3)
         .map((n) => ({ label: fmt(n.label, h), amount: fmt(n.amount, h) }));
 
-      const cryptoTitle = fmt(props.cryptoTitle || 'USDT · TRC20', h);
-      const cryptoSub = fmt(props.cryptoSub || (isTr ? 'P2P · Soğuk Cüzdan' : 'P2P · Cold Wallet'), h);
+      const cryptoTitle = fmt(props.cryptoTitle || (isTr ? 'Çıkış Noktası' : 'Exit Node'), h);
+      const cryptoSub = fmt(props.cryptoSub || (isTr ? 'Son Aşama' : 'Final Stage'), h);
 
       // Node geometry (cleanly centered inside 1920x1080)
       const leftBox = { x: 118, y: 422, w: 360, h: 236 };
@@ -611,12 +609,12 @@ export const V42_PACK_C_CHRONOLOGY_FINANCE = [
       const pal = ui.getUiTheme(th);
       const intro = h.enterBlock(t, 0.0, 0.34, 18);
 
-      const fileCount = Math.max(4, Math.min(12, Math.round(Number(props.fileCount) || 12)));
-      const lawCode = fmt(props.lawCode || (isTr ? 'TCK 158/1-f' : 'FELONY FRAUD'), h);
-      const penaltyTag = fmt(props.penaltyTag || (isTr ? '4–10 YIL / DOSYA' : '4–10 YRS / CASE'), h);
-      const originTitle = fmt(props.originTitle || (isTr ? '1 KİRALIK IBAN' : '1 RENTED IBAN'), h);
+      const fileCount = Math.max(4, Math.min(12, Math.round(Number(props.fileCount) || 6)));
+      const lawCode = fmt(props.lawCode || (isTr ? 'DOSYA KAYDI' : 'CASE RECORD'), h);
+      const penaltyTag = fmt(props.penaltyTag || (isTr ? `${fileCount} AYRI KAYIT` : `${fileCount} RECORDS`), h);
+      const originTitle = fmt(props.originTitle || (isTr ? '1 KAYNAK' : '1 SOURCE'), h);
       const originSub = fmt(
-        props.originSub || (isTr ? `1 Gün · ${fileCount} Ayrı Mağdur` : `1 Day · ${fileCount} Separate Victims`),
+        props.originSub || (isTr ? `${fileCount} Ayrı Dosya` : `${fileCount} Separate Files`),
         h
       );
 

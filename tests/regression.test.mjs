@@ -1615,6 +1615,7 @@ async function runAll() {
       'ilk', 'öteki', 'sonraki', 'başka', 'yeni', 'farklı', 'sakin',
       'hızlı', 'derin', 'uzun', 'kısa', 'yavaş', 'açık', 'kapalı',
       'sessiz', 'geniş', 'dar', 'temiz', 'net', 'sade', 'doğal',
+      'sıradan', 'küçük', 'büyük', 'ince', 'kalın', 'yakın',
     ];
     const stressLines = [
       ...neutralAdjs.map((w) => `Günlük yaşamda ${w} alışkanlıklar insan davranışını fark ettirmeden şekillendirir.`),
@@ -1693,8 +1694,127 @@ async function runAll() {
     assert.ok(ebPng.buffer.length > 8000, 'Step 5E evidence_board failed to render!');
   });
 
+  // ---------------------------------------------------------------------------
+  // 16. V4.3 Universal Clean Freeze: Multi-Topic Zero-Leakage (EP02 + Coffee Doc),
+  //     Compound TR Spoken Numbers ("otuz sekiz bin beş yüz" -> 38500),
+  //     Opening leaky_pipe Ban, Predicate-Preserving Splitter & Safe Fallback
+  // ---------------------------------------------------------------------------
+  await test('16. V4.3 Universal Clean Freeze: multi-topic 0-leak (EP02 + Coffee Doc), compound TR numbers, opening leaky_pipe ban & splitter', async () => {
+    const EP01_BANNED_RX =
+      /88421-TR|kart sahibinin telefon numarasına|doğrulama kodunu üçüncü kişilerle|Gönderici kimliği maskelenmiş|Tüm tuş vuruşları anlık panele|15 TL değil kartın tamamı|Resmi kargo veya banka başlığı|Sadece 15 TL sembolik ücret|Yurt dışı sahte SMS geçidi|Canlı tuş kaydı|GÖZDEN KAÇAN KRİTİK SATIR/iu;
+    const EP02_BANNED_ON_OTHER_TOPIC_RX = /TCK 158|Kiralık IBAN|Finans & Arbitraj/iu;
+
+    // A) Source-level zero-leak check across ALL custom scene packs
+    for (const rel of [
+      'src/v2/template/custom-scenes/registry.js',
+      'src/v2/template/custom-scenes/v37-documentary-pack.js',
+      'src/v2/template/custom-scenes/v37-pack-b-evergreen.js',
+      'src/v2/template/custom-scenes/v42-pack-c-chronology-finance.js',
+    ]) {
+      const src = await fs.readFile(path.join(ROOT, rel), 'utf-8');
+      assert.equal(EP01_BANNED_RX.test(src), false, `Hardcoded EP01 leak string still found in ${rel}!`);
+    }
+
+    // B) Compound Turkish spoken number parser ("otuz sekiz bin beş yüz lira" -> 38500, NEVER 8000!)
+    const comp1 = extractMetricsFromSentence('Hesaptan otuz sekiz bin beş yüz lira tek seferde çekildi.');
+    assert.ok(comp1.some((m) => m.toValue === 38500 && m.suffix === ' TL'), `Expected 38500 TL, got ${JSON.stringify(comp1)}`);
+    assert.equal(comp1.some((m) => m.toValue === 8000), false, `Compound number misparsed as 8000: ${JSON.stringify(comp1)}`);
+
+    const comp2 = extractMetricsFromSentence('Yılda iki milyon beş yüz bin fincan kahve satılıyor.');
+    assert.ok(comp2.some((m) => m.toValue === 2500000), `Expected 2500000, got ${JSON.stringify(comp2)}`);
+
+    // C) IBAN opening scene MUST NOT get leaking_pipe_money AND zero EP01 leaks
+    const ibanLines = [
+      'Kendi adını ve IBAN hesabını birkaç bin lira komisyon karşılığı kiraladığında neler oluyor?',
+      'Telegram gruplarında günlük 4.000 TL ek gelir vaadiyle gençler hedef alınıyor.',
+      'Gelen para ön ödemeli cüzdan katmanlama ağıyla USDT soğuk cüzdana aktarılıyor.',
+      'Üç ay sonra TCK 158 kapsamında 12 ayrı ağır ceza dosyası açılıyor.',
+    ];
+    const ibanScenes = ibanLines.map((t, i) => ({
+      id: `ib_${i + 1}`,
+      sceneIndex: i,
+      startSec: i * 5,
+      endSec: (i + 1) * 5,
+      durationSec: 5,
+      scriptExcerpt: t,
+      template: 'broll_placeholder',
+      props: {},
+    }));
+    const ibanPlan = await planBaseTrackWithDirector({
+      scenes: ibanScenes,
+      fullScript: ibanLines.join(' '),
+      lang: 'tr',
+      density: 'full',
+      tone: 'investigative',
+      illustrativeMix: 'balanced',
+      themePolicy: 'act_blocks',
+      useGemini: false,
+    });
+    assert.notEqual(ibanPlan.scenes[0].props?.sceneId, 'leaking_pipe_money', 'Opening scene (00:00) must NEVER be leaking_pipe_money!');
+    assert.equal(EP01_BANNED_RX.test(JSON.stringify(ibanPlan.scenes)), false, 'EP01 text leaked into IBAN plan!');
+
+    // D) Completely unrelated 3rd topic (Coffee Chain Pricing Documentary) -> ZERO EP01 AND ZERO EP02 leaks!
+    const coffeeLines = [
+      'Bir fincan kahvenin gerçek maliyeti 25 TL iken vitrinde neden 190 TL ödüyoruz?',
+      '1971 yılında Seattle limanında açılan küçük dükkan, çekirdek kavurma alışkanlığını kökten değiştirdi.',
+      'Büyük zincirler sadece kahve değil, üçüncü mekân adı verilen bir atmosfer satıyor.',
+      'Kira, marka pazarlaması ve standart bardak tasarımı fiyatın asıl ağırlığını oluşturuyor.',
+      'Tüketici hızlı karar verirken orta boy yerine büyük boy seçerek farkında olmadan sepeti büyütüyor.',
+      'Kısacası kasada ödediğin rakamın küçük bir kısmı çekirdeğe, büyük kısmı deneyim tasarımına gidiyor.',
+    ];
+    const coffeeScenes = coffeeLines.map((t, i) => ({
+      id: `cf_${i + 1}`,
+      sceneIndex: i,
+      startSec: i * 5,
+      endSec: (i + 1) * 5,
+      durationSec: 5,
+      scriptExcerpt: t,
+      template: 'broll_placeholder',
+      props: {},
+    }));
+    const coffeePlan = await planBaseTrackWithDirector({
+      scenes: coffeeScenes,
+      fullScript: coffeeLines.join(' '),
+      lang: 'tr',
+      density: 'full',
+      tone: 'documentary',
+      illustrativeMix: 'balanced',
+      themePolicy: 'act_blocks',
+      useGemini: false,
+    });
+    const coffeeJson = JSON.stringify(coffeePlan.scenes);
+    assert.equal(EP01_BANNED_RX.test(coffeeJson), false, 'EP01 text leaked into Coffee Documentary plan!');
+    assert.equal(EP02_BANNED_ON_OTHER_TOPIC_RX.test(coffeeJson), false, 'EP02 text (TCK 158 / IBAN) leaked into Coffee Documentary plan!');
+    assert.notEqual(coffeePlan.scenes[0].props?.sceneId, 'leaking_pipe_money', 'Coffee opening scene must NOT be leaking_pipe_money!');
+
+    // Render one coffee scene + safe fallback to kinetic_beat when structured custom_scene lacks required data
+    const safeFbPng = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: {
+        sceneId: 'pros_cons_matrix',
+        requireGroundedData: true,
+        fallbackText: 'Kahve fiyatının büyük kısmı deneyim tasarımına gider.',
+        theme: 'dark_slate',
+        lang: 'tr',
+      },
+      durationSec: 4,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    assert.ok(safeFbPng.buffer.length > 6000, 'Safe fallback to kinetic_beat failed to render!');
+
+    // E) Predicate-preserving sentence splitter check ("Kendi adını" & "...öne | sürüyorsun" ban!)
+    const splitPred = smartSplitSentences(
+      'Kendi adını ve kendi kimliğini ve kendi geleceğini birkaç bin liraya öne sürüyorsun ama karşılığında tüm hayatını ve özgürlüğünü kalıcı olarak riske atıyorsun.'
+    );
+    for (const part of splitPred) {
+      assert.equal(/^kendi adını$/iu.test(part.trim()), false, `Orphan "Kendi adını" split leaked: ${JSON.stringify(splitPred)}`);
+      assert.equal(/\böne$/iu.test(part.trim()), false, `Split detached verb from "öne": ${JSON.stringify(splitPred)}`);
+    }
+  });
+
   await closePreviewRunner();
-  console.log(`\nALL ${passed} V4.2 REGRESSION TESTS PASSED!\n`);
+  console.log(`\nALL ${passed} V4.3 REGRESSION TESTS PASSED!\n`);
 }
 
 runAll().catch(async (err) => {

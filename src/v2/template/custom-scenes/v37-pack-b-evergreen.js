@@ -511,16 +511,16 @@ export const V38_PACK_B_EVERGREEN = [
         ? props.layers.slice(0, 4)
         : isTr
           ? [
-              { label: 'Görünen Etiket Ücreti', value: '15 TL', base: true },
-              { label: 'Kart Bilgisi Ele Geçirme', value: 'Anlık Veri' },
-              { label: '3D Secure Yetkisiz Çekim', value: '38.500 TL' },
-              { label: 'Gecikme & Borç Yükü', value: '50.000+ TL', danger: true },
+              { label: 'Görünen İlk Kalem', value: 'Taban', base: true },
+              { label: 'Ek Katman 01', value: 'Katman 1' },
+              { label: 'Ek Katman 02', value: 'Katman 2' },
+              { label: 'Toplam Gerçek Yük', value: 'Toplam', danger: true },
             ]
           : [
-              { label: 'Visible Bait Fee', value: '$2', base: true },
-              { label: 'Card Credential Capture', value: 'Live Data' },
-              { label: 'Unauthorized Charge', value: '$2,500' },
-              { label: 'Debt & Recovery Cost', value: '$5,000+', danger: true },
+              { label: 'Visible Base Item', value: 'Base', base: true },
+              { label: 'Added Layer 01', value: 'Layer 1' },
+              { label: 'Added Layer 02', value: 'Layer 2' },
+              { label: 'Total Real Impact', value: 'Total', danger: true },
             ];
 
       ctx.save();
@@ -695,10 +695,10 @@ export const V38_PACK_B_EVERGREEN = [
       const isTr = h.isTr;
       const intro = h.enterBlock(t, 0.04, 0.36, 16);
       const badge = props.badgeText || (isTr ? 'DENGE TERAZİSİ' : 'RISK BALANCE');
-      const leftLabel = fmt(props.leftLabel || (isTr ? 'Görünen Yem' : 'Visible Bait'), h);
-      const leftValue = fmt(props.leftValue || (isTr ? '15 TL' : '$2'), h);
-      const rightLabel = fmt(props.rightLabel || (isTr ? 'Gerçek Risk / Kayıp' : 'Real Exposure'), h);
-      const rightValue = fmt(props.rightValue || (isTr ? '38.500 TL' : '$2,500'), h);
+      const leftLabel = fmt(props.leftLabel || (isTr ? 'Görünen Taraf' : 'Visible Side'), h);
+      const leftValue = fmt(props.leftValue || (isTr ? 'Küçük Etken' : 'Small Input'), h);
+      const rightLabel = fmt(props.rightLabel || (isTr ? 'Gerçek Ağırlık' : 'Real Weight'), h);
+      const rightValue = fmt(props.rightValue || (isTr ? 'Büyük Sonuç' : 'Large Impact'), h);
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
@@ -1227,14 +1227,14 @@ export const V38_PACK_B_EVERGREEN = [
         ? props.stages
         : isTr
           ? [
-              { code: '01', title: 'Tarayıcı / Link', sub: 'Kullanıcı sahte sayfayı açar', mode: 'browser', url: 'https://kargo-onay.co' },
-              { code: '02', title: 'Arka Plan Akışı', sub: 'Veri anlık sunucuya aktarılır', mode: 'terminal', url: 'ws://relay.node/stream' },
-              { code: '03', title: 'Banka / Onay', sub: 'Gerçek işlem tetiklenir', mode: 'browser', url: 'https://banka-onay.tr', danger: true },
+              { code: '01', title: 'Aşama 01 · Giriş', sub: 'İlk adım burada başlar', mode: 'browser', url: 'app.local/giris' },
+              { code: '02', title: 'Aşama 02 · İşlem', sub: 'Süreç arka planda işlenir', mode: 'terminal', url: 'core.local/islem' },
+              { code: '03', title: 'Aşama 03 · Sonuç', sub: 'Nihai etki burada oluşur', mode: 'browser', url: 'app.local/sonuc', danger: true },
             ]
           : [
-              { code: '01', title: 'Browser / Link', sub: 'Target opens the cloned page', mode: 'browser', url: 'https://parcel-verify.co' },
-              { code: '02', title: 'Relay Stream', sub: 'Credentials forward in real time', mode: 'terminal', url: 'ws://relay.node/stream' },
-              { code: '03', title: 'Bank / Action', sub: 'Live transaction triggers', mode: 'browser', url: 'https://bank-auth.com', danger: true },
+              { code: '01', title: 'Stage 01 · Input', sub: 'Initial trigger starts here', mode: 'browser', url: 'app.local/input' },
+              { code: '02', title: 'Stage 02 · Process', sub: 'Background layer runs', mode: 'terminal', url: 'core.local/process' },
+              { code: '03', title: 'Stage 03 · Output', sub: 'Final outcome triggers', mode: 'browser', url: 'app.local/output', danger: true },
             ];
 
       // Active Stage Focus across full duration (t=0..0.33 -> Stage 0, 0.33..0.66 -> Stage 1, 0.66..1.0 -> Stage 2)
@@ -1823,19 +1823,21 @@ export const V38_PACK_B_EVERGREEN = [
       const ui = h.ui;
       const pal = ui.getUiTheme(th);
       const intro = h.enterBlock(t, 0.04, 0.34, 16);
-      const items = isTr
-        ? [
-            { app: 'MESAJLAR', icon: 'sms', time: '14 dk önce', title: 'Mert', text: 'Akşam 8 gibi buluşalım mı?' },
-            { app: 'E-POSTA', icon: 'mail', time: '6 dk önce', title: 'Haftalık Özet', text: 'Bülteniniz ve yeni fatura özetiniz hazır.' },
-            { app: 'KARGO-BİLGİ', icon: 'cargo', time: 'şimdi', title: 'Teslimat Durduruldu · 15 TL', text: 'Adres onayı için hemen bağlantıyı açın.', link: 'kargo-onay.co/odeme', alert: true },
-            { app: 'BANKA', icon: 'bank', time: '2 dk önce', title: 'Kampanya Özeti', text: 'Bu ayki puan bakiyeniz güncellendi.' },
-          ]
-        : [
-            { app: 'MESSAGES', icon: 'sms', time: '14m ago', title: 'Alex', text: 'Are we still on for 8 PM tonight?' },
-            { app: 'MAIL', icon: 'mail', time: '6m ago', title: 'Weekly Digest', text: 'Your monthly summary is ready to view.' },
-            { app: 'PARCEL-ALERT', icon: 'cargo', time: 'now', title: 'Delivery Paused · $2 Fee', text: 'Tap below to confirm your delivery address.', link: 'parcel-verify.co/pay', alert: true },
-            { app: 'BANK', icon: 'bank', time: '2m ago', title: 'Rewards Update', text: 'Your monthly points balance was updated.' },
-          ];
+      const items = Array.isArray(props.items) && props.items.length >= 2
+        ? props.items.slice(0, 4)
+        : isTr
+          ? [
+              { app: 'MESAJLAR', icon: 'sms', time: '14 dk önce', title: 'Yeni Mesaj', text: 'Günlük rutin bildirim.' },
+              { app: 'E-POSTA', icon: 'mail', time: '6 dk önce', title: 'Haftalık Özet', text: 'Özet raporunuz hazırlandı.' },
+              { app: 'BİLDİRİM', icon: 'alert', time: 'şimdi', title: fmt(props.alertTitle || 'Kritik Uyarı', h), text: fmt(props.alertBody || props.caption || 'Detayları incelemek için açın.', h), link: props.alertLink || '', alert: true },
+              { app: 'SİSTEM', icon: 'bank', time: '2 dk önce', title: 'Durum Güncellemesi', text: 'Hesap özetiniz güncellendi.' },
+            ]
+          : [
+              { app: 'MESSAGES', icon: 'sms', time: '14m ago', title: 'New Message', text: 'Routine daily notification.' },
+              { app: 'MAIL', icon: 'mail', time: '6m ago', title: 'Weekly Digest', text: 'Your weekly summary is ready.' },
+              { app: 'ALERT', icon: 'alert', time: 'now', title: fmt(props.alertTitle || 'Critical Alert', h), text: fmt(props.alertBody || props.caption || 'Open to inspect details.', h), link: props.alertLink || '', alert: true },
+              { app: 'SYSTEM', icon: 'bank', time: '2m ago', title: 'Status Update', text: 'Your account summary updated.' },
+            ];
       const normT = h.clamp01(t / Math.max(1.2, dur));
       const focusP = h.clamp01((normT - 0.24) / 0.34);
 
@@ -1919,9 +1921,12 @@ export const V38_PACK_B_EVERGREEN = [
       const intro = h.enterBlock(t, 0.04, 0.34, 16);
       const badge = props.badgeText || (isTr ? 'SAHTE GÜVEN SİNYALLERİ' : 'FAKE TRUST SIGNALS');
       const stampText = fmt(props.stamp || (isTr ? 'YANILTICI · TAKLİT' : 'DECEPTIVE · CLONE'), h);
-      const signals = isTr
-        ? ['🔒 HTTPS Kilit İkonu (Ücretsiz Sertifika)', '🏛️ Resmi Kurum Logosu & Renkleri', '📱 Tanıdık Ödeme & Form Tasarımı']
-        : ['🔒 HTTPS Padlock (Free Certificate)', '🏛️ Cloned Official Logo & Palette', '📱 Familiar Checkout & Form UI'];
+      const signals = Array.isArray(props.signals) && props.signals.length >= 2
+        ? props.signals.slice(0, 3).map((s) => fmt(s, h))
+        : isTr
+          ? ['🔒 Güvenli Görünen Bağlantı Simgesi', '🏛️ Tanıdık Marka & Kurum Görünümü', '📱 Profesyonel Arayüz Tasarımı']
+          : ['🔒 Familiar Security Iconography', '🏛️ Recognizable Brand Identity', '📱 Polished Interface Layout'];
+      const displayUrl = fmt(props.url || (isTr ? 'https://ornek-sayfa.example' : 'https://example-page.example'), h);
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
@@ -1937,7 +1942,7 @@ export const V38_PACK_B_EVERGREEN = [
       const win = ui.drawBrowserWindow(ctx, cx, cy, cw, ch, {
         theme: th.isLight,
         mode: 'browser',
-        url: isTr ? 'https://resmi-kargo-odeme.xyz' : 'https://official-parcel-pay.xyz',
+        url: displayUrl,
         suspiciousUrl: false,
       });
 
@@ -2007,21 +2012,25 @@ export const V38_PACK_B_EVERGREEN = [
       const isTr = h.isTr;
       const intro = h.enterBlock(t, 0.04, 0.34, 16);
       const badge = props.badgeText || (isTr ? 'ARAŞTIRMA DOSYASI' : 'CASE DOSSIER');
-      const lines = Array.isArray(props.lines) && props.lines.length >= 3
+      const rawLines = Array.isArray(props.lines) && props.lines.length >= 2
         ? props.lines.slice(0, 5)
-        : isTr
+        : props.caption || props.title
           ? [
-              { text: 'Kayıt 01: Gönderici kimliği maskelenmiş yurt dışı hat.' },
-              { text: 'Kritik Bulgu: Tüm tuş vuruşları anlık panele aktarılır.', reveal: true, accent: 'amber' },
-              { text: 'Kayıt 03: Alan adı kapandıktan dakikalar sonra yenilenir.' },
-              { text: 'Asıl Hedef: 15 TL değil kartın tamamı ve 3D Secure onayı.', reveal: true, accent: 'danger' },
+              { text: fmt(props.title || props.caption, h), reveal: true, accent: 'amber' },
+              ...(props.subtitle ? [{ text: fmt(props.subtitle, h), reveal: true, accent: 'danger' }] : []),
             ]
-          : [
-              { text: 'Entry 01: Masked sender routed via offshore relay.' },
-              { text: 'Key Finding: Every keystroke streams live to operator.', reveal: true, accent: 'amber' },
-              { text: 'Entry 03: Domain respawns minutes after takedown.' },
-              { text: 'True Target: Full credit limit & 3D Secure authorization.', reveal: true, accent: 'danger' },
-            ];
+          : isTr
+            ? [
+                { text: 'Kayıt 01: Birinci gözlem verisi.' },
+                { text: 'Kayıt 02: Temel bağlantı noktası.', reveal: true, accent: 'amber' },
+                { text: 'Kayıt 03: Doğrulanan ana bulgu.', reveal: true, accent: 'danger' },
+              ]
+            : [
+                { text: 'Entry 01: Primary observed record.' },
+                { text: 'Entry 02: Core connecting detail.', reveal: true, accent: 'amber' },
+                { text: 'Entry 03: Verified primary finding.', reveal: true, accent: 'danger' },
+              ];
+      const lines = rawLines;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
@@ -2107,26 +2116,16 @@ export const V38_PACK_B_EVERGREEN = [
       const isTr = h.isTr;
       const intro = h.enterBlock(t, 0.04, 0.34, 16);
       const badge = props.badgeText || (isTr ? 'KRİTİK SATIR ODAĞI' : 'CRITICAL LINE ZOOM');
-      const focusLine = fmt(props.focusLine || props.caption || (isTr ? 'İşlem Tutarı: 38.500 TL — Onay kodu tek kullanımlıktır.' : 'Transaction Amount: $2,500 — One-time approval code.'), h);
-      const bgLines = isTr
-        ? [
-            'Bildirim referans no: 88421-TR · Standart güvenlik bilgilendirmesi.',
-            'Bu mesaj yalnızca kart sahibinin telefon numarasına otomatik iletilir.',
-            'İşlemi siz başlatmadıysanız bankanızın çağrı merkeziyle iletişime geçiniz.',
-            'Kart güvenliğiniz için doğrulama kodunu üçüncü kişilerle paylaşmayınız.',
-          ]
-        : [
-            'Reference ID: 88421-EN · Automated security verification notice.',
-            'This code is issued strictly for the registered cardholder.',
-            'If you did not initiate this request, contact your issuer immediately.',
-            'Never share your verification code with third parties.',
-          ];
+      const focusLine = fmt(props.focusLine || props.caption || props.title || (isTr ? 'Kritik detay metni.' : 'Key detail excerpt.'), h);
+      const bgLines = Array.isArray(props.bgLines) && props.bgLines.length > 0
+        ? props.bgLines.slice(0, 4).map((l) => fmt(l, h))
+        : [];
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
       drawBadge(ctx, badge, 960, 118, th, h, th.danger, 1);
 
-      // Dimmed background fine-print sheet
+      // Dimmed background fine-print sheet (V4.3: neutral abstract document bars unless explicit bgLines provided!)
       const bx = 340;
       const by = 205 + intro.y;
       const bw = 1240;
@@ -2134,17 +2133,27 @@ export const V38_PACK_B_EVERGREEN = [
       cardSurface(ctx, bx, by, bw, bh, 20, th);
 
       ctx.save();
-      ctx.font = h.fontSpec('mono', 26, 400);
-      ctx.fillStyle = th.text;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      bgLines.forEach((bl, idx) => {
-        const pf = typeof h.computeProgressiveLineAlpha === 'function'
-          ? h.computeProgressiveLineAlpha(idx, bgLines.length, t, dur, h.sceneWords)
-          : { alpha: 0.28 };
-        ctx.globalAlpha = Math.min(0.32, pf.alpha * 0.38);
-        ctx.fillText(bl, bx + 54, by + 90 + idx * 118);
-      });
+      if (bgLines.length > 0) {
+        ctx.font = h.fontSpec('mono', 26, 400);
+        ctx.fillStyle = th.text;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        bgLines.forEach((bl, idx) => {
+          const pf = typeof h.computeProgressiveLineAlpha === 'function'
+            ? h.computeProgressiveLineAlpha(idx, bgLines.length, t, dur, h.sceneWords)
+            : { alpha: 0.28 };
+          ctx.globalAlpha = Math.min(0.32, pf.alpha * 0.38);
+          ctx.fillText(bl, bx + 54, by + 90 + idx * 118);
+        });
+      } else {
+        const barFracs = [0.76, 0.88, 0.64, 0.82];
+        ctx.fillStyle = th.isLight ? 'rgba(20,24,33,0.09)' : 'rgba(244,239,230,0.08)';
+        barFracs.forEach((frac, idx) => {
+          ctx.beginPath();
+          ctx.roundRect(bx + 60, by + 76 + idx * 118, (bw - 120) * frac, 22, 6);
+          ctx.fill();
+        });
+      }
       ctx.restore();
 
       // Zoomed pop-out lens card in center (mobile-legible 48-56px display)
@@ -2167,14 +2176,16 @@ export const V38_PACK_B_EVERGREEN = [
       }
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = h.fontSpec('mono', 18, 600);
-      ctx.fillStyle = th.danger;
-      ctx.fillText(isTr ? '🔍 GÖZDEN KAÇAN KRİTİK SATIR' : '🔍 OVERLOOKED CRITICAL LINE', 960, zy + 48);
+      if (h.showTopBadges === true) {
+        ctx.font = h.fontSpec('mono', 18, 600);
+        ctx.fillStyle = th.danger;
+        ctx.fillText(isTr ? 'KRİTİK SATIR' : 'KEY LINE', 960, zy + 48);
+      }
 
-      const fs = h.fitFontSize(focusLine, zw - 100, 44, 24, 700, 'display');
+      const fs = h.fitFontSize(focusLine, zw - 110, 46, 26, 700, 'display');
       ctx.font = h.fontSpec('display', fs, 700);
       ctx.fillStyle = th.text;
-      ctx.fillText(focusLine, 960, zy + 118);
+      ctx.fillText(focusLine, 960, h.showTopBadges === true ? zy + 124 : zy + zh / 2);
       ctx.restore();
 
       ctx.restore();
@@ -2214,11 +2225,13 @@ export const V38_PACK_B_EVERGREEN = [
       ctx.fillStyle = stampCol;
       ctx.fillRect(cx + 68, cy + 54, cw - 136, 5);
 
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.font = h.fontSpec('mono', 20, 600);
-      ctx.fillStyle = stampCol;
-      ctx.fillText(up(fmt(badge, h), isTr), cx + 68, cy + 98);
+      if (h.showTopBadges === true) {
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.font = h.fontSpec('mono', 20, 600);
+        ctx.fillStyle = stampCol;
+        ctx.fillText(up(fmt(badge, h), isTr), cx + 68, cy + 98);
+      }
 
       // Bold display verdict statement
       let fs = headline.length > 70 ? 48 : 58;
@@ -2277,13 +2290,13 @@ export const V38_PACK_B_EVERGREEN = [
       const leftItems = Array.isArray(props.leftItems) && props.leftItems.length
         ? props.leftItems.slice(0, 3)
         : isTr
-          ? ['Resmi kargo veya banka başlığı', 'Sadece 15 TL sembolik ücret', 'Acil işlem gerektiren kısa süre']
-          : ['Official-looking sender ID', 'Tiny symbolic fee request', 'Urgent countdown deadline'];
+          ? ['İlk bakışta görünen taraf', 'Yüzeydeki temel vaat']
+          : ['Visible surface layer', 'Stated initial promise'];
       const rightItems = Array.isArray(props.rightItems) && props.rightItems.length
         ? props.rightItems.slice(0, 3)
         : isTr
-          ? ['Yurt dışı sahte SMS geçidi', 'Canlı tuş kaydı & yüksek çekim', 'Kendi elinle onay kodu teslimi']
-          : ['Spoofed offshore SMS relay', 'Live keystroke & high charge', 'Voluntary 3D Secure handover'];
+          ? ['Arka plandaki gerçek işleyiş', 'Doğrudan oluşan sonuç']
+          : ['Underlying mechanism', 'Actual measured outcome'];
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;

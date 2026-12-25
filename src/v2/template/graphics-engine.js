@@ -5195,7 +5195,7 @@ function drawCalloutZoom(props, currentMs, durationMs) {
 
   ctx.restore();
 
-  const rawNoteCandidate = props.calloutNote ? smartUpper(cleanDisplayText(props.calloutNote)) : '';
+  const rawNoteCandidate = props.showTopBadges === true && props.calloutNote ? smartUpper(cleanDisplayText(props.calloutNote)) : '';
   const dedupedNote = isStory && isCorporateBadgeForStory(rawNoteCandidate) ? '' : rawNoteCandidate;
   if (dedupedNote && dedupedNote !== sourceLbl && noteProgress > 0.02) {
     const noteText = dedupedNote;
@@ -9555,6 +9555,21 @@ function drawCustomSceneFallback(props, th, reasonText = '') {
   ctx.restore();
 }
 
+function hasRequiredCustomSceneData(sceneId, props = {}) {
+  const p = props && typeof props === 'object' ? props : {};
+  const hasStr = (v) => typeof v === 'string' && v.trim().length > 0;
+  const hasArr = (v, min = 1) => Array.isArray(v) && v.length >= min;
+  if (sceneId === 'redacted_dossier') return hasArr(p.lines, 2);
+  if (sceneId === 'pros_cons_matrix') return hasArr(p.leftItems, 1) && hasArr(p.rightItems, 1);
+  if (sceneId === 'contract_clause_zoom') return hasStr(p.focusLine) || hasStr(p.caption);
+  if (sceneId === 'telegram_job_scam') return hasStr(p.offerTitle) || hasArr(p.offerLines, 1);
+  if (sceneId === 'money_layering_web') return hasStr(p.sourceLabel) || hasStr(p.sourceAmount) || hasArr(p.midNodes, 2);
+  if (sceneId === 'case_file_explosion') return hasStr(p.originTitle) || hasStr(p.lawCode) || Number(p.fileCount) >= 2;
+  if (sceneId === 'triangle_scam_diagram') return hasStr(p.topLabel) || hasStr(p.leftLabel) || hasStr(p.rightLabel);
+  if (sceneId === 'hidden_cost_stack') return hasArr(p.layers, 2);
+  return true;
+}
+
 function drawCustomScene(props, currentMs, durationMs) {
   const th = getThemePalette(props);
   const tSec = Math.max(0, currentMs / 1000);
@@ -9563,7 +9578,22 @@ function drawCustomScene(props, currentMs, durationMs) {
   const sceneDef = getCustomScene(sceneId);
 
   if (!sceneDef) {
+    if (props.fallbackText || props.caption || props.title) {
+      drawKineticBeat({ ...props, text: props.fallbackText || props.caption || props.title }, currentMs, durationMs);
+      return;
+    }
     drawCustomSceneFallback(props, th, `Preset not found: ${sceneId}`);
+    return;
+  }
+
+  // V4.3 Dumb-Drawer Safe Fallback: if a structured scene is flagged strict OR missing its required content
+  // while carrying real spoken fallbackText, fall back cleanly to word-synced kinetic_beat (zero fabricated text!).
+  if ((props.requireGroundedData === true || props.fallbackText) && !hasRequiredCustomSceneData(sceneId, props)) {
+    drawKineticBeat(
+      { ...props, text: props.fallbackText || props.caption || props.title || '' },
+      currentMs,
+      durationMs
+    );
     return;
   }
 

@@ -2373,6 +2373,87 @@
       cursor: wait;
     }
 
+    .bt-quick-edit-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .bt-quick-edit-btn:hover,
+    .bt-quick-edit-btn.active {
+      border-color: rgba(56, 189, 248, 0.65);
+      background: rgba(56, 189, 248, 0.14);
+      color: #bae6fd;
+    }
+
+    .bt-quick-edit-drawer {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 8px;
+      padding: 12px;
+      border-radius: 11px;
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      background: rgba(13, 17, 23, 0.92);
+    }
+
+    .bt-quick-edit-drawer.open {
+      display: flex;
+    }
+
+    .bt-qe-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 8px;
+    }
+
+    .bt-qe-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .bt-qe-field label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #93c5fd;
+    }
+
+    .bt-qe-field input,
+    .bt-qe-field textarea {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12.5px;
+    }
+
+    .bt-qe-field textarea {
+      min-height: 64px;
+      resize: vertical;
+    }
+
+    .bt-qe-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .bt-scene-preview-box {
       display: none;
       flex-direction: column;
@@ -4271,6 +4352,9 @@
       ['✨ Clean Speech', '✨ Sesi Temizle'],
       ['Raw Audio', 'Ham Ses'],
       ['Cleaned Audio', 'Temiz Ses'],
+      ['Edit', 'Düzenle'],
+      ['💾 Save Scene', '💾 Kaydet'],
+      ['👁️ Save & Preview', '👁️ Kaydet & Önizle'],
       // V2 Audio Merger
       ['Audio Merger', 'Ses Birleştirici'],
       ['1. Add & Order Audio Tracks', '1. Ses Parçalarını Ekle & Sırala'],
@@ -9715,6 +9799,14 @@ Fund Next Build | dollar | fund</textarea>
                 <div class="bt-scene-head-actions">
                   <button
                     type="button"
+                    class="bt-quick-edit-btn"
+                    data-bt-edit-idx="${idx}"
+                    title="${L('Quickly edit this scene text, numbers, or list items', 'Bu sahnenin başlık, rakam veya madde metinlerini hızlıca düzenle')}"
+                  >
+                    <span>✏️</span><span>${L('Edit', 'Düzenle')}</span>
+                  </button>
+                  <button
+                    type="button"
                     class="bt-preview-btn"
                     data-bt-preview-idx="${idx}"
                     title="${L('Render live 16:9 frame preview (~250ms)', 'Canlı 16:9 kare önizlemesi üret (~250ms)')}"
@@ -9726,6 +9818,7 @@ Fund Next Build | dollar | fund</textarea>
                   </select>
                 </div>
               </div>
+              <div class="bt-quick-edit-drawer" data-bt-edit-drawer="${idx}"></div>
               <div class="bt-scene-preview-box" data-bt-preview-box="${idx}">
                 <div class="bt-scene-preview-bar">
                   <span class="bt-preview-status" data-bt-preview-status="${idx}">${L('Live 16:9 Frame Preview', 'Canlı 16:9 Kare Önizlemesi')}</span>
@@ -10936,7 +11029,216 @@ Fund Next Build | dollar | fund</textarea>
       modal.classList.add('open');
     }
 
+    function buildBtQuickEditSpec(sc) {
+      const p = sc?.props && typeof sc.props === 'object' ? sc.props : {};
+      const fields = [];
+      const addStr = (key, label) => fields.push({ key, label, type: 'text', value: String(p[key] ?? '') });
+      const addNum = (key, label) => fields.push({ key, label, type: 'number', value: p[key] ?? '' });
+      const addLines = (key, label, isObjText = false) => {
+        const arr = Array.isArray(p[key]) ? p[key] : [];
+        const text = arr.map((item) => (typeof item === 'string' ? item : item?.text || item?.label || '')).filter(Boolean).join('\n');
+        fields.push({ key, label, type: 'lines', isObjText, value: text });
+      };
+
+      const tpl = sc?.template || '';
+      const sid = String(p.sceneId || '');
+
+      if (tpl === 'kinetic_beat') {
+        addStr('text', L('Main Text', 'Ana Metin'));
+        addStr('highlightWord', L('Highlight Word', 'Vurgu Kelimesi'));
+      } else if (tpl === 'quote_card') {
+        addStr('quote', L('Quote Text', 'Alıntı Metni'));
+        addStr('highlightWord', L('Highlight Word', 'Vurgu Kelimesi'));
+      } else if (tpl === 'headline_card') {
+        addStr('headline', L('Headline', 'Başlık'));
+        addStr('highlightText', L('Highlight Phrase', 'Vurgu İfadesi'));
+        addStr('excerpt', L('Subtitle / Excerpt', 'Alt Metin'));
+      } else if (tpl === 'rolling_counter') {
+        addNum('toValue', L('Target Value', 'Ana Sayı'));
+        addStr('prefix', L('Prefix', 'Ön Ek'));
+        addStr('suffix', L('Suffix / Unit', 'Birim'));
+        addStr('subtitle', L('Subtitle', 'Alt Başlık'));
+      } else if (tpl === 'callout_zoom') {
+        addStr('highlightQuote', L('Focus Quote', 'Odak Metni'));
+        addStr('contextTop', L('Top Context', 'Üst Satır'));
+        addStr('contextBottom', L('Bottom Context', 'Alt Satır'));
+      } else if (tpl === 'custom_scene') {
+        if (sid === 'timeline_chapter_stamp') {
+          addStr('timeStamp', L('Time Stamp (e.g. 00:04)', 'Zaman Damgası (örn. 00:04)'));
+          addStr('eventLabel', L('Event Label', 'Olay Etiketi'));
+        } else if (sid === 'telegram_job_scam') {
+          addStr('channelName', L('Channel Name', 'Kanal Adı'));
+          addStr('offerTitle', L('Offer Headline', 'İlan Başlığı'));
+          addLines('offerLines', L('Message Lines (1 per line)', 'Mesaj Satırları (her satır 1 madde)'), false);
+        } else if (sid === 'money_layering_web') {
+          addStr('sourceLabel', L('Source Label', 'Kaynak Etiketi'));
+          addStr('sourceAmount', L('Source Value', 'Kaynak Tutarı'));
+          addStr('cryptoTitle', L('Exit Title', 'Çıkış Başlığı'));
+          addStr('cryptoSub', L('Exit Subtitle', 'Çıkış Alt Başlığı'));
+        } else if (sid === 'case_file_explosion') {
+          addStr('originTitle', L('Origin Label', 'Sol Kaynak Başlığı'));
+          addNum('fileCount', L('File Count (4-12)', 'Dosya Sayısı (4-12)'));
+          addStr('lawCode', L('Code / Label', 'Kanun / Kod'));
+          addStr('penaltyTag', L('Right Tag', 'Sağ Etiket'));
+        } else if (sid === 'triangle_scam_diagram') {
+          addStr('topLabel', L('Top Node', 'Üst Düğüm'));
+          addStr('leftLabel', L('Left Node', 'Sol Düğüm'));
+          addStr('rightLabel', L('Right Node', 'Sağ Düğüm'));
+          addStr('badRule', L('Warning Rule', 'Uyarı Kuralı'));
+          addStr('goodRule', L('Safe Rule', 'Doğru Hamle'));
+        } else if (sid === 'redacted_dossier') {
+          addLines('lines', L('Dossier Lines (1 per line)', 'Dosya Satırları (her satır 1 madde)'), true);
+        } else if (sid === 'contract_clause_zoom') {
+          addStr('focusLine', L('Focus Line', 'Odak Satırı'));
+          addLines('bgLines', L('Background Lines (optional)', 'Arka Plan Satırları (opsiyonel)'), false);
+        } else if (sid === 'pros_cons_matrix') {
+          addStr('leftHeading', L('Left Heading', 'Sol Başlık'));
+          addStr('rightHeading', L('Right Heading', 'Sağ Başlık'));
+          addLines('leftItems', L('Left Items (1 per line)', 'Sol Maddeler (satır başına 1)'), false);
+          addLines('rightItems', L('Right Items (1 per line)', 'Sağ Maddeler (satır başına 1)'), false);
+        } else if (sid === 'trust_badge_illusion') {
+          addStr('url', L('Address Bar URL', 'Adres Çubuğu URL'));
+          addStr('stamp', L('Stamp Text', 'Damga Metni'));
+          addLines('signals', L('Signals (1 per line)', 'Sinyaller (satır başına 1)'), false);
+        } else {
+          addStr('title', L('Title', 'Başlık'));
+          addStr('subtitle', L('Subtitle', 'Alt Başlık'));
+          addStr('caption', L('Caption / Note', 'Açıklama'));
+          if (p.amount !== undefined) addStr('amount', L('Amount', 'Tutar'));
+          if (p.leftValue !== undefined) addStr('leftValue', L('Left Value', 'Sol Değer'));
+          if (p.rightValue !== undefined) addStr('rightValue', L('Right Value', 'Sağ Değer'));
+        }
+      } else {
+        if ('title' in p || !('headline' in p)) addStr('title', L('Title', 'Başlık'));
+        if ('headline' in p) addStr('headline', L('Headline', 'Manşet'));
+        if ('subtitle' in p) addStr('subtitle', L('Subtitle', 'Alt Başlık'));
+        if ('text' in p) addStr('text', L('Text', 'Metin'));
+        if ('value' in p) addStr('value', L('Value', 'Değer'));
+        if ('prefix' in p) addStr('prefix', L('Prefix', 'Ön Ek'));
+        if ('suffix' in p) addStr('suffix', L('Suffix', 'Birim'));
+      }
+      return fields;
+    }
+
+    function openOrToggleBtQuickEdit(idx) {
+      const proj = getActiveBtProject();
+      const sc = proj?.scenes?.[idx];
+      const drawer = btEls.sceneList.querySelector(`[data-bt-edit-drawer="${idx}"]`);
+      const btn = btEls.sceneList.querySelector(`[data-bt-edit-idx="${idx}"]`);
+      if (!sc || !drawer) return;
+      if (drawer.classList.contains('open')) {
+        drawer.classList.remove('open');
+        btn?.classList.remove('active');
+        return;
+      }
+      const fields = buildBtQuickEditSpec(sc);
+      const inputsHtml = fields
+        .map((f) => {
+          if (f.type === 'lines') {
+            return `
+              <div class="bt-qe-field" style="grid-column: 1 / -1;">
+                <label>${escapeHtml(f.label)}</label>
+                <textarea data-qe-key="${escapeHtml(f.key)}" data-qe-type="lines" data-qe-obj="${f.isObjText ? '1' : '0'}">${escapeHtml(f.value)}</textarea>
+              </div>
+            `;
+          }
+          return `
+            <div class="bt-qe-field">
+              <label>${escapeHtml(f.label)}</label>
+              <input type="${f.type === 'number' ? 'number' : 'text'}" data-qe-key="${escapeHtml(f.key)}" data-qe-type="${f.type}" value="${escapeHtml(String(f.value))}" />
+            </div>
+          `;
+        })
+        .join('');
+      drawer.innerHTML = `
+        <div class="bt-qe-grid">${inputsHtml}</div>
+        <div class="bt-qe-footer">
+          <span class="card-sub bt-qe-status" data-qe-status="${idx}"></span>
+          <div style="display:inline-flex;gap:8px;">
+            <button type="button" class="btn bt-qe-save-btn" data-qe-save-idx="${idx}" data-qe-preview="0" style="padding:6px 12px;font-size:12px;border-color:rgba(34,197,94,0.45);color:#86efac;">
+              ${L('💾 Save Scene', '💾 Kaydet')}
+            </button>
+            <button type="button" class="btn bt-qe-save-btn" data-qe-save-idx="${idx}" data-qe-preview="1" style="padding:6px 12px;font-size:12px;border-color:rgba(229,169,60,0.5);color:var(--amber);">
+              ${L('👁️ Save & Preview', '👁️ Kaydet & Önizle')}
+            </button>
+          </div>
+        </div>
+      `;
+      drawer.classList.add('open');
+      btn?.classList.add('active');
+    }
+
+    async function saveBtQuickEdit(idx, triggerPreview = false) {
+      const proj = getActiveBtProject();
+      const sc = proj?.scenes?.[idx];
+      const drawer = btEls.sceneList.querySelector(`[data-bt-edit-drawer="${idx}"]`);
+      const statusEl = drawer?.querySelector(`[data-qe-status="${idx}"]`);
+      if (!proj || !sc || !drawer) return;
+
+      const patch = {};
+      drawer.querySelectorAll('[data-qe-key]').forEach((el) => {
+        const key = el.dataset.qeKey;
+        const type = el.dataset.qeType;
+        if (type === 'number') {
+          const n = Number(el.value);
+          if (Number.isFinite(n)) patch[key] = n;
+        } else if (type === 'lines') {
+          const rows = String(el.value || '').split(/\r?\n/).map((r) => r.trim()).filter(Boolean);
+          if (el.dataset.qeObj === '1') {
+            patch[key] = rows.map((text, ri) => ({ text, reveal: ri === rows.length - 1, accent: ri === rows.length - 1 ? 'danger' : 'amber' }));
+          } else {
+            patch[key] = rows;
+          }
+        } else {
+          patch[key] = el.value;
+        }
+      });
+
+      const saveBtns = drawer.querySelectorAll('.bt-qe-save-btn');
+      saveBtns.forEach((b) => { b.disabled = true; });
+      if (statusEl) {
+        statusEl.textContent = L('Saving...', 'Kaydediliyor...');
+        statusEl.style.color = 'var(--amber)';
+      }
+      try {
+        const res = await fetch(`/api/v2/basetracks/${encodeURIComponent(proj.id)}/scenes/${idx}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ props: patch }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Sahne kaydedilemedi.');
+        sc.props = { ...(sc.props || {}), ...patch };
+        if (data.scene) proj.scenes[idx] = data.scene;
+        if (statusEl) {
+          statusEl.textContent = L('✓ Saved', '✓ Kaydedildi');
+          statusEl.style.color = '#86efac';
+        }
+        const previewBox = btEls.sceneList.querySelector(`[data-bt-preview-box="${idx}"]`);
+        if (triggerPreview || (previewBox && previewBox.classList.contains('visible'))) {
+          requestBtScenePreview(idx, { forceRefresh: true });
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.textContent = err.message;
+          statusEl.style.color = '#fca5a5';
+        }
+      } finally {
+        saveBtns.forEach((b) => { b.disabled = false; });
+      }
+    }
+
     btEls.sceneList.addEventListener('click', (e) => {
+      const editBtn = e.target.closest('.bt-quick-edit-btn');
+      if (editBtn) {
+        openOrToggleBtQuickEdit(Number(editBtn.dataset.btEditIdx));
+        return;
+      }
+      const saveBtn = e.target.closest('.bt-qe-save-btn');
+      if (saveBtn) {
+        saveBtQuickEdit(Number(saveBtn.dataset.qeSaveIdx), saveBtn.dataset.qePreview === '1');
+        return;
+      }
       const prevBtn = e.target.closest('.bt-preview-btn');
       if (prevBtn) {
         requestBtScenePreview(Number(prevBtn.dataset.btPreviewIdx), { forceRefresh: false });

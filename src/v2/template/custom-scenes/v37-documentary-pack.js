@@ -402,10 +402,10 @@ export const V37_DOCUMENTARY_PACK = [
       const rightTitle = fmt(props.rightTitle || (isTr ? 'ARKA PLAN PANELİ' : 'OPERATOR PANEL'), h);
       const leftLines = Array.isArray(props.leftLines) && props.leftLines.length
         ? props.leftLines.slice(0, 4)
-        : isTr ? ['15 TL Kargo Onayı', 'Kart Bilgileri Girildi', 'Lütfen Bekleyin...'] : ['Small Fee Prompt', 'Card Info Entered', 'Please Wait...'];
+        : isTr ? ['Kullanıcı Ekranı', 'Bilgi Girişi Yapıldı', 'İşlem Sürüyor...'] : ['User Screen', 'Input Submitted', 'Processing...'];
       const rightLines = Array.isArray(props.rightLines) && props.rightLines.length
         ? props.rightLines.slice(0, 4)
-        : isTr ? ['> CANLI OTURUM AÇILDI', '> KART + CVV YAKALANDI', '> 38.500 TL ÇEKİM BAŞLATILDI'] : ['> LIVE SESSION OPEN', '> CARD + CVV CAPTURED', '> HIGH CHARGE INITIATED'];
+        : isTr ? ['> OTURUM AÇILDI', '> VERİ AKTARILDI', '> İŞLEM TETİKLENDİ'] : ['> SESSION OPEN', '> DATA RECEIVED', '> ACTION TRIGGERED'];
       const flowLabel = fmt(props.flowLabel || (isTr ? 'ANLIK VERİ' : 'LIVE DATA'), h);
 
       const intro = h.enterBlock(t, 0.04, 0.36, 18);
@@ -422,7 +422,7 @@ export const V37_DOCUMENTARY_PACK = [
       const leftWin = ui.drawBrowserWindow(ctx, lx, py, panelW, panelH, {
         theme: th.isLight,
         mode: 'browser',
-        url: isTr ? 'https://kargo-odeme.co/onay' : 'https://parcel-pay.co/verify',
+        url: fmt(props.leftUrl || (isTr ? 'https://ornek-arayuz.example' : 'https://sample-ui.example'), h),
         suspiciousUrl: false,
       });
 
@@ -1086,14 +1086,14 @@ export const V37_DOCUMENTARY_PACK = [
         ? props.points.slice(0, 4)
         : isTr
           ? [
-              { label: '00:00 · YEM', value: '15 TL' },
-              { label: '02:00 · İLK ÇEKİM', value: '38.500 TL' },
-              { label: '05:00 · LİMİT SONU', value: '100.000 TL' },
+              { label: '01 · BAŞLANGIÇ', value: 'Düşük' },
+              { label: '02 · BÜYÜME', value: 'Orta' },
+              { label: '03 · ZİRVE', value: 'Yüksek' },
             ]
           : [
-              { label: '00:00 · BAIT', value: '$2' },
-              { label: '02:00 · FIRST HIT', value: '$3,850' },
-              { label: '05:00 · MAXED OUT', value: '$10,000' },
+              { label: '01 · START', value: 'Low' },
+              { label: '02 · GROWTH', value: 'Mid' },
+              { label: '03 · PEAK', value: 'High' },
             ];
 
       const intro = h.enterBlock(t, 0.04, 0.34, 16);
@@ -1271,7 +1271,7 @@ export const V37_DOCUMENTARY_PACK = [
           suspicious: true,
           senderTag: isTr ? 'SAHTE BAŞLIKLA SIZDI' : 'SPOOFED INJECTION',
           fontSize: 18,
-          link: isTr ? 'kargo-onay.xyz' : 'parcel-fix.xyz',
+          link: fmt(props.link || (isTr ? 'ornek-baglanti.example' : 'sample-link.example'), h),
           time: 'şimdi',
         });
         ctx.restore();
@@ -1612,7 +1612,7 @@ export const V37_DOCUMENTARY_PACK = [
       const ui = h.ui;
       const pal = ui.getUiTheme(th);
       const otp = fmt(props.code || '849 201', h);
-      const amount = fmt(props.amount || (isTr ? '38.500 TL' : '$3,850'), h);
+      const amount = fmt(props.amount || (isTr ? 'Yüksek Tutar' : 'High Amount'), h);
       const merchant = fmt(props.merchant || (isTr ? 'DİJİTAL MAĞAZA' : 'DIGITAL STORE'), h);
 
       const intro = h.enterBlock(t, 0.04, 0.36, 18);

@@ -1201,15 +1201,15 @@ registerCustomScene({
     // Phishing SMS bubble popping in below
     const smsPop = popEmphasis(t, 0.18, 0.38, 1.25);
     const bubY = screen.contentTop + 144 + oldRes.height + tugOffsetY;
-    const smsHeadline = fmtText(props.title || props.badgeText || props.smsText || (isTr ? '15 TL Kargo Ücreti' : '$1.50 Parcel Fee'), helpers);
+    const smsHeadline = fmtText(props.title || props.badgeText || props.smsText || (isTr ? 'Yeni Bildirim' : 'New Alert'), helpers);
     const smsBody = fmtText(
       props.smsBody ||
         (isTr
-          ? `${smsHeadline}: Adres eksikliği nedeniyle teslimat durduruldu.`
-          : `${smsHeadline}: Delivery paused due to missing address.`),
+          ? `${smsHeadline}: İşlemi tamamlamak için bağlantıyı açın.`
+          : `${smsHeadline}: Open the link to continue.`),
       helpers
     );
-    const fakeLink = fmtText(props.smsLink || props.tagRight || (isTr ? 'kargo-onay.co/odeme' : 'parcel-verify.co/pay'), helpers);
+    const fakeLink = fmtText(props.smsLink || props.tagRight || (isTr ? 'ornek-baglanti.example' : 'sample-link.example'), helpers);
 
     let snagX = msgX + msgW - 36;
     let snagY = bubY + 178;

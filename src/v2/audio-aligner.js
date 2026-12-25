@@ -129,15 +129,19 @@ const NO_SPLIT_AFTER_MODIFIER = new Set([
   'her', 'bu', 'şu', 'o', 'tüm', 'bütün', 'hiçbir', 'sadece', 'yalnızca',
   'en', 'çok', 'daha', 'kredi', 'banka', 'kargo', 'gerçek', 'sahte', 'teknik',
   'karşıdaki', 'yeni', 'eski', 'son', 'ilk', 'görüşmek', 'olmak', 'tam',
+  'kendi', 'birkaç', 'öne', 'geri', 'ortaya', 'eline', 'adını', 'kimliğini',
+  'geleceğini', 'liraya', 'paraya', 'hesabını', 'hayatını', 'karşı', 'doğru',
   'a', 'an', 'the', 'every', 'each', 'hundreds', 'thousands', 'millions',
 ]);
 
 const NO_SPLIT_BEFORE_HEAD_NOUN = new Set([
-  'kişi', 'kişiye', 'kişinin', 'kişiyi', 'kişiden', 'lira', 'liralık', 'tl', 'dolar', 'euro',
+  'kişi', 'kişiye', 'kişinin', 'kişiyi', 'kişiden', 'lira', 'liraya', 'liralık', 'tl', 'dolar', 'euro',
   'mesaj', 'mesajı', 'mesajlar', 'kart', 'kartı', 'kartını', 'numara', 'numaranı',
   'site', 'sitesi', 'sitesinde', 'uygulama', 'şifre', 'şifreyi', 'şifresini', 'kod', 'kodu', 'koda',
   'haneli', 'dakika', 'saniye', 'saat', 'gün', 'yıl', 'kez', 'defa', 'tane', 'adet',
   'üzere', 'olarak', 'bilgi', 'bilgiye', 'kuyumcu', 'dolandırıcıya', 'fabrika', 'fabrikası',
+  'adını', 'kimliğini', 'geleceğini', 'sürüyorsun', 'atıyorsun', 'veriyorsun', 'bırakıyorsun',
+  'koyuyorsun', 'açıyorsun', 'ediyorsun', 'yapıyorsun', 'oluyorsun', 'geçiyorsun',
 ]);
 
 /**
@@ -307,7 +311,7 @@ export function smartSplitSentences(scriptText, { maxWordsPerScene = 22, minHalf
   const CHRONO_STAMP_EXEMPT_RX =
     /^(?:dakika\s+(?:sıfır|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|\d+)|(?:bir|iki|üç|dört|beş|altı|\d+)\s+(?:dakika|saniye|saat|gün|hafta|ay|yıl)\s+sonra|(?:ve\s+)?(?:şimdi\s+)?bugün\p{L}*|ertesi\s+gün|minute\s+(?:zero|one|two|three|four|five|\d+)|\d+\s+(?:minutes?|hours?|days?|months?|years?)\s+later|today)[.!?…]*$/iu;
   const INCOMPLETE_TAIL_RX =
-    /(?:ekrana|satılan|olan|edilen|yapılan|gelen|giden|kalan|üretilen|verilen|için|ile|gibi|kadar|doğru|üzere|ve|veya|ama|fakat|ancak|bir|bu|şu|o)$/iu;
+    /(?:ekrana|satılan|olan|edilen|yapılan|gelen|giden|kalan|üretilen|verilen|için|ile|gibi|kadar|doğru|üzere|öne|geri|ortaya|adını|kimliğini|geleceğini|liraya|ve|veya|ama|fakat|ancak|bir|bu|şu|o)$/iu;
   const isWeakShortFragment = (chunk) => {
     const trimmed = String(chunk || '').trim();
     if (!trimmed || CHRONO_STAMP_EXEMPT_RX.test(trimmed)) return false;

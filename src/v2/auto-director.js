@@ -1260,27 +1260,59 @@ export function extractMetricsFromSentence(sentence) {
     }
   }
 
-  // 2b) Turkish spelled-out scaled numbers ("yüz bin", "elli bin", "on beş bin", "dokuz yüz milyon", "beş yüz", "bir milyon")
-  const TR_WORD_NUMS = {
-    bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9,
-    on: 10, yirmi: 20, otuz: 30, kırk: 40, elli: 50, altmış: 60, yetmiş: 70, seksen: 80, doksan: 90,
-    yüz: 100, 'iki yüz': 200, 'üç yüz': 300, 'dört yüz': 400, 'beş yüz': 500, 'dokuz yüz': 900,
-    'on beş': 15, 'yirmi beş': 25, 'otuz beş': 35, 'elli beş': 55, 'yetmiş beş': 75,
+  // 2b) V4.3 Full Compound Turkish Spoken Number Parser
+  //     Correctly parses multi-word compounds like "otuz sekiz bin beş yüz lira" -> 38500 (NEVER "sekiz bin" -> 8000!),
+  //     "yüz yirmi beş bin" -> 125000, "iki milyon beş yüz bin" -> 2500000, "on iki" -> 12.
+  //     Explicit digit numbers (1a/1b/1c) ALWAYS stay earlier in `found` and take priority.
+  const TR_UNIT_VALS = {
+    sıfır: 0, bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9,
   };
-  const trWordScaledRx =
-    /(?:^|[^\p{L}\p{N}])(dokuz yüz|beş yüz|dört yüz|üç yüz|iki yüz|on beş|yirmi beş|otuz beş|elli beş|yetmiş beş|yüz|doksan|seksen|yetmiş|altmış|elli|kırk|otuz|yirmi|on|dokuz|sekiz|yedi|altı|beş|dört|üç|iki|bir)\s+(bin|milyon|milyar)(?:\s+(tl|lira|dolar|kişi|kurban|mesaj|sms|kullanıcı|hesap))?(?=$|[^\p{L}\p{N}])/giu;
-  while ((m = trWordScaledRx.exec(s)) !== null) {
-    const base = TR_WORD_NUMS[m[1].toLocaleLowerCase('tr-TR')];
-    const unit = m[2].toLocaleLowerCase('tr-TR');
-    const noun = (m[3] || '').toLocaleLowerCase('tr-TR');
-    if (!Number.isFinite(base)) continue;
-    const mult = unit === 'milyar' ? 1_000_000_000 : unit === 'milyon' ? 1_000_000 : 1_000;
-    const toValue = Math.round(base * mult);
+  const TR_TEN_VALS = {
+    on: 10, yirmi: 20, otuz: 30, kırk: 40, elli: 50, altmış: 60, yetmiş: 70, seksen: 80, doksan: 90,
+  };
+  const TR_SCALE_VALS = {
+    yüz: 100, bin: 1000, milyon: 1_000_000, milyar: 1_000_000_000,
+  };
+  const trCompoundRx =
+    /(?:^|[^\p{L}\p{N}])((?:sıfır|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz|bin|milyon|milyar)(?:\s+(?:sıfır|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz|bin|milyon|milyar))*)(?:\s+(tl|lira|dolar|euro|kişi|kurban|mesaj|sms|kullanıcı|hesap|dosya|dava|mağdur|yıl|ay|gün))?(?=$|[^\p{L}\p{N}])/giu;
+  while ((m = trCompoundRx.exec(s)) !== null) {
+    const rawPhrase = m[1].trim();
+    const tokens = rawPhrase.toLocaleLowerCase('tr-TR').split(/\s+/).filter(Boolean);
+    const noun = (m[2] || '').toLocaleLowerCase('tr-TR');
+    // Skip bare single-word "bir" (Turkish indefinite article "a/an") unless followed by currency
+    if (tokens.length === 1 && tokens[0] === 'bir' && !['tl', 'lira', 'dolar', 'euro'].includes(noun)) continue;
+    const hasScale = tokens.some((tk) => tk in TR_SCALE_VALS);
+    if (!hasScale && tokens.length < 2 && !noun) continue;
+
+    let total = 0;
+    let current = 0;
+    let valid = true;
+    for (const tk of tokens) {
+      if (tk in TR_UNIT_VALS) {
+        current += TR_UNIT_VALS[tk];
+      } else if (tk in TR_TEN_VALS) {
+        current += TR_TEN_VALS[tk];
+      } else if (tk === 'yüz') {
+        current = (current === 0 ? 1 : current) * 100;
+      } else if (tk === 'bin' || tk === 'milyon' || tk === 'milyar') {
+        const mult = TR_SCALE_VALS[tk];
+        total += (current === 0 ? 1 : current) * mult;
+        current = 0;
+      } else {
+        valid = false;
+        break;
+      }
+    }
+    const toValue = total + current;
+    if (!valid || !Number.isFinite(toValue) || toValue <= 0) continue;
+    if (toValue < 10 && !noun) continue;
+
     const isTl = noun === 'tl' || noun === 'lira';
     const isDollar = noun === 'dolar';
-    const prefix = isDollar ? '$' : '';
+    const isEuro = noun === 'euro';
+    const prefix = isDollar ? '$' : isEuro ? '€' : '';
     const suffix = isTl ? ' TL' : '';
-    const unitType = isTl || isDollar ? 'currency' : noun || 'count';
+    const unitType = isTl || isDollar || isEuro ? 'currency' : noun || 'count';
     if (!found.some((f) => f.toValue === toValue)) {
       found.push({
         toValue,
@@ -1290,9 +1322,9 @@ export function extractMetricsFromSentence(sentence) {
         unitType,
         metricKey: `${unitType}:${toValue}`,
         shortLabel: isTl ? `${toValue.toLocaleString('tr-TR')} TL` : formatShortNumber(toValue, prefix),
-        badge: isTl || isDollar ? 'TUTAR' : 'ÖLÇEK',
+        badge: isTl || isDollar || isEuro ? 'TUTAR' : 'ÖLÇEK',
         raw: m[0].trim(),
-        kind: isTl || isDollar ? 'currency' : 'scaled',
+        kind: isTl || isDollar || isEuro ? 'currency' : 'scaled',
       });
     }
   }
@@ -1834,10 +1866,10 @@ const CUSTOM_SCENE_RULES = [
   {
     id: 'leaking_pipe_money',
     category: 'documentary',
-    concreteRx: /(?:^|[^\p{L}\p{N}])(boru|para sız|sızıntı|sızdırıyor|komisyon|vergi|fatura|kesinti|kesintileri|leak|leaking|drain|bleed|hidden fee)(?=$|[^\p{L}\p{N}])/iu,
-    rx: /(?:^|[^\p{L}\p{N}])(boşa giden|zarar|kayıp|maliyet|bütçe|harcama|wasted money|cost|loss|budget|expense)(?=$|[^\p{L}\p{N}])/iu,
-    weight: 90,
-    concreteWeight: 116,
+    concreteRx: /(?:^|[^\p{L}\p{N}])(maaş|brüt.*net|net\s+gelir|vergi\s+kesinti|bütçe\s+sızıntı|fatura\s+sızıntı|gelir.*gider|salary|gross.*net|tax\s+drain|budget\s+leak)(?=$|[^\p{L}\p{N}])/iu,
+    rx: /(?:^|[^\p{L}\p{N}])(maaş|brüt|vergi\s+kesinti|bütçe|fatura|abonelik\s+gideri|salary|tax\s+deduction|budget\s+drain)(?=$|[^\p{L}\p{N}])/iu,
+    weight: 86,
+    concreteWeight: 114,
     sketch: 'coins_flow',
   },
   {
@@ -2518,7 +2550,7 @@ export function deriveCloudPipelineStagesFromText(text, lang = 'tr') {
             title: hasBrowser ? 'Tarayıcı / Link' : 'Giriş Noktası',
             sub: /(kargo|15\s*tl)/iu.test(clean) ? 'Sahte kargo sayfası açılır' : 'Kullanıcı sahte sayfaya girer',
             mode: 'browser',
-            url: 'https://kargo-onay.co/giris',
+            url: /kargo|paket|teslimat/iu.test(clean) ? 'https://kargo-onay.example' : 'https://baglanti.example/giris',
           },
           {
             code: '02',
@@ -2663,7 +2695,7 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
       extra.rightValue = sorted[sorted.length - 1].shortLabel;
     } else if (sorted.length === 1 && sorted[0].toValue <= 200) {
       extra.leftValue = sorted[0].shortLabel;
-      extra.rightValue = isTr ? '38.500 TL' : '$2,500';
+      extra.rightValue = isTr ? 'Yüksek Tutar' : 'High Amount';
     }
     extra.leftLabel = isTr ? 'Görünen Yem' : 'Visible Bait';
     extra.rightLabel = isTr ? 'Gerçek Çekim' : 'Real Charge';
@@ -2807,43 +2839,72 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
   } else if (safeId === 'telegram_job_scam') {
     const rangeM = clean.match(/(\d{1,3}(?:\.\d{3})+|\d+)\s*(?:[-–]|ile|ila)\s*(\d{1,3}(?:\.\d{3})+|\d+)\s*(?:tl|lira|₺)/iu);
     const singleCurr = metrics.find((m) => m.unitType === 'currency');
-    extra.channelName = isTr ? 'Finans & Arbitraj Ekibi' : 'Crypto Arbitrage Desk';
-    extra.memberCount = isTr ? '4.280 üye · 312 çevrimiçi' : '4,280 members · 312 online';
+    const hasArbitrage = /arbitraj|kripto/iu.test(clean);
+    extra.channelName = hasArbitrage
+      ? (isTr ? 'Kripto & Arbitraj Grubu' : 'Crypto Arbitrage Group')
+      : (isTr ? 'Mesaj Kanalı' : 'Message Channel');
+    extra.memberCount = isTr ? 'Grup · Aktif' : 'Group · Active';
     extra.offerTitle = rangeM
       ? (isTr ? `Günlük ${rangeM[1]} – ${rangeM[2]} TL Komisyon` : `Daily ${rangeM[1]} – ${rangeM[2]} Commission`)
       : singleCurr
-        ? (isTr ? `Günlük ${normalizeDirectorCurrency(singleCurr.shortLabel)} Komisyon` : `Daily ${singleCurr.shortLabel} Commission`)
-        : (isTr ? 'Günlük 3.000 – 5.000 TL Net Komisyon' : 'Earn $300 – $500 Daily Commission');
+        ? (isTr ? `${normalizeDirectorCurrency(singleCurr.shortLabel)} Kazanç Vaadi` : `${singleCurr.shortLabel} Offer`)
+        : cleanMidSentenceFragment(clean, { lang, maxWords: 7, maxChars: 52 });
+    const clauseLines = clean
+      .split(/[,;:—–]|\b(?:ve|ama|diyerek)\b/iu)
+      .map((c) => cleanMidSentenceFragment(c, { lang, maxWords: 9, maxChars: 68 }))
+      .filter((c) => c && c.split(/\s+/).length >= 3)
+      .slice(0, 3);
+    if (clauseLines.length > 0) extra.offerLines = clauseLines;
   } else if (safeId === 'money_layering_web') {
     const currMetrics = metrics.filter((m) => m.unitType === 'currency').sort((a, b) => b.toValue - a.toValue);
-    const totalAmt = currMetrics[0]?.toValue >= 1000 ? currMetrics[0].toValue : 100000;
+    const hasIban = /iban/iu.test(clean);
+    const hasCrypto = /usdt|trc20|kripto|soğuk\s+cüzdan|p2p/iu.test(clean);
+    const hasCurr = currMetrics.length > 0 && currMetrics[0].toValue >= 100;
+    const totalAmt = hasCurr ? currMetrics[0].toValue : null;
     const fmtAmt = (n) => (isTr ? `${Math.round(n).toLocaleString('tr-TR')} TL` : `$${Math.round(n).toLocaleString('en-US')}`);
-    extra.sourceLabel = isTr ? 'Kiralık IBAN' : 'Rented IBAN';
-    extra.sourceAmount = fmtAmt(totalAmt);
-    extra.midNodes = isTr
-      ? [
-          { label: 'Ara Hesap', amount: fmtAmt(totalAmt * 0.2) },
-          { label: 'Ön Ödemeli Cüzdan', amount: fmtAmt(totalAmt * 0.3) },
-          { label: '3. Kiralık IBAN', amount: fmtAmt(totalAmt * 0.5) },
-        ]
-      : [
-          { label: 'Mule Account', amount: fmtAmt(totalAmt * 0.2) },
-          { label: 'Prepaid Wallet', amount: fmtAmt(totalAmt * 0.3) },
-          { label: '3rd Shell IBAN', amount: fmtAmt(totalAmt * 0.5) },
-        ];
-    extra.cryptoTitle = 'USDT · TRC20';
-    extra.cryptoSub = isTr ? 'P2P · Soğuk Cüzdan' : 'P2P · Cold Wallet';
+    extra.sourceLabel = hasIban ? (isTr ? 'Kiralık IBAN' : 'Rented IBAN') : (isTr ? 'İlk Hesap' : 'Entry Account');
+    extra.sourceAmount = totalAmt ? fmtAmt(totalAmt) : (isTr ? 'Toplam Akış' : 'Total Flow');
+    extra.midNodes = totalAmt
+      ? (isTr
+          ? [
+              { label: 'Ara Hesap', amount: fmtAmt(totalAmt * 0.2) },
+              { label: 'Ön Ödemeli Cüzdan', amount: fmtAmt(totalAmt * 0.3) },
+              { label: hasIban ? '3. Ara IBAN' : '3. Ara Hesap', amount: fmtAmt(totalAmt * 0.5) },
+            ]
+          : [
+              { label: 'Mule Account', amount: fmtAmt(totalAmt * 0.2) },
+              { label: 'Prepaid Wallet', amount: fmtAmt(totalAmt * 0.3) },
+              { label: '3rd Shell Account', amount: fmtAmt(totalAmt * 0.5) },
+            ])
+      : (isTr
+          ? [
+              { label: '1. Ara Düğüm', amount: 'Bölüm 1' },
+              { label: '2. Ara Düğüm', amount: 'Bölüm 2' },
+              { label: '3. Ara Düğüm', amount: 'Bölüm 3' },
+            ]
+          : [
+              { label: 'Split Node 1', amount: 'Part 1' },
+              { label: 'Split Node 2', amount: 'Part 2' },
+              { label: 'Split Node 3', amount: 'Part 3' },
+            ]);
+    extra.cryptoTitle = hasCrypto ? 'USDT · TRC20' : (isTr ? 'Son Çıkış' : 'Final Exit');
+    extra.cryptoSub = hasCrypto ? (isTr ? 'P2P · Soğuk Cüzdan' : 'P2P · Cold Wallet') : (isTr ? 'İz Kayboluyor' : 'Trail Vanishes');
   } else if (safeId === 'case_file_explosion') {
     const countM = clean.match(/\b(12|on\s+iki|10|on|8|sekiz|6|altı|9|dokuz)\s+(?:ayrı|mağdur|dosya|dava)/iu);
     const wordToNum = { 'on iki': 12, on: 10, sekiz: 8, altı: 6, dokuz: 9 };
-    let fileCount = 12;
+    let fileCount = 6;
     if (countM) {
       const k = countM[1].toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
       fileCount = /^\d+$/.test(k) ? Number(k) : (wordToNum[k] || 12);
     }
+    const hasTck = /tck|158/iu.test(clean);
+    const hasIban = /iban|hesap/iu.test(clean);
+    const hasYears = /4\s+yıldan\s+10|hapis|ağır\s+ceza/iu.test(clean);
     extra.fileCount = Math.max(4, Math.min(12, fileCount));
-    extra.lawCode = isTr ? 'TCK 158/1-f' : 'FELONY FRAUD';
-    extra.penaltyTag = isTr ? '4–10 YIL / DOSYA' : '4–10 YRS / CASE';
+    extra.originTitle = hasIban ? (isTr ? '1 HESAP' : '1 ACCOUNT') : (isTr ? '1 KAYNAK' : '1 SOURCE');
+    extra.originSub = isTr ? `${extra.fileCount} Ayrı Dosya` : `${extra.fileCount} Separate Cases`;
+    extra.lawCode = hasTck ? 'TCK 158/1-f' : (isTr ? 'AĞIR CEZA' : 'CRIMINAL FILE');
+    extra.penaltyTag = hasYears ? (isTr ? '4–10 YIL / DOSYA' : '4–10 YRS / CASE') : (isTr ? `${extra.fileCount} AYRI DOSYA` : `${extra.fileCount} CASES`);
   } else if (safeId === 'triangle_scam_diagram') {
     extra.topLabel = isTr ? 'Dolandırıcı' : 'Scammer';
     extra.leftLabel = isTr ? 'Mağdur' : 'Victim';
@@ -2852,19 +2913,55 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
     badgeText = isTr ? 'SÜRE DOLUYOR · ACİLİYET' : 'URGENCY PRESSURE';
   } else if (safeId === 'notification_flood') {
     badgeText = isTr ? 'BİLDİRİM GÜRÜLTÜSÜ' : 'NOTIFICATION FLOOD';
+    extra.alertTitle = cleanMidSentenceFragment(clean, { lang, maxWords: 5, maxChars: 38 });
+    extra.alertBody = cleanMidSentenceFragment(clean, { lang, maxWords: 9, maxChars: 64 });
   } else if (safeId === 'trust_badge_illusion') {
     badgeText = isTr ? 'SAHTE GÜVEN SİNYALİ' : 'TRUST ILLUSION';
+    const isCargoCtx = /kargo|paket|teslimat/iu.test(clean);
+    extra.url = isCargoCtx ? 'https://kargo-dogrulama.example' : (isTr ? 'https://ornek-sayfa.example' : 'https://example-page.example');
+    const sigs = clean
+      .split(/[,;:—–]|\b(?:ve|ile)\b/iu)
+      .map((c) => cleanMidSentenceFragment(c, { lang, maxWords: 5, maxChars: 42 }))
+      .filter((c) => c && c.split(/\s+/).length >= 2)
+      .slice(0, 3);
+    if (sigs.length >= 2) extra.signals = sigs;
   } else if (safeId === 'redacted_dossier') {
     badgeText = isTr ? 'ARAŞTIRMA DOSYASI' : 'CASE DOSSIER';
+    const docClauses = clean
+      .split(/[,;:—–]|\b(?:ve|ama|çünkü|fakat|ancak)\b/iu)
+      .map((c) => cleanMidSentenceFragment(c, { lang, maxWords: 9, maxChars: 72 }))
+      .filter((c) => c && c.split(/\s+/).length >= 3)
+      .slice(0, 3);
+    extra.lines =
+      docClauses.length >= 2
+        ? docClauses.map((txt, idx) => ({
+            text: txt,
+            reveal: idx === docClauses.length - 1,
+            accent: idx === docClauses.length - 1 ? 'danger' : 'amber',
+          }))
+        : [
+            { text: cleanMidSentenceFragment(clean, { lang, maxWords: 10, maxChars: 74 }), reveal: true, accent: 'amber' },
+          ];
   } else if (safeId === 'contract_clause_zoom') {
     badgeText = isTr ? 'KRİTİK SATIR ODAĞI' : 'CRITICAL LINE';
-    extra.focusLine = caption || (isTr ? 'Gözden kaçan kritik detay' : 'Overlooked critical detail');
+    extra.focusLine = cleanMidSentenceFragment(clean, { lang, maxWords: 10, maxChars: 72 });
   } else if (safeId === 'verdict_stamp_card') {
     badgeText = isTr ? 'OTOPSİ BULGUSU' : 'FINDING';
     extra.title = caption || (isTr ? 'Temel bulgu doğrulandı.' : 'Core finding confirmed.');
     extra.stamp = isDangerTone(clean) ? (isTr ? 'TUZAK' : 'TRAP') : (isTr ? 'KANITLANDI' : 'CONFIRMED');
   } else if (safeId === 'pros_cons_matrix') {
     badgeText = isTr ? 'GÖRÜNEN VS GERÇEK' : 'SURFACE VS REALITY';
+    const contrastParts = clean
+      .split(/(?:^|[^\p{L}\p{N}])(?:ama|oysa|fakat|ancak|yerine|karşısında|but|however|whereas|instead)(?=$|[^\p{L}\p{N}])|[,;:—–]/iu)
+      .map((c) => cleanMidSentenceFragment(c, { lang, maxWords: 7, maxChars: 54 }))
+      .filter((c) => c && c.split(/\s+/).length >= 2);
+    if (contrastParts.length >= 2) {
+      extra.leftItems = [contrastParts[0]];
+      extra.rightItems = [contrastParts[1]];
+    } else {
+      extra.fallbackText = cleanMidSentenceFragment(clean, { lang, maxWords: 12, maxChars: 86 });
+      extra.requireGroundedData = true;
+    }
   }
 
   return {
@@ -2901,8 +2998,10 @@ export function pickCustomSceneForText(
     if (rule.id === 'subscription_cycle' && !/(abonelik|aylık kira|otomatik yenilen|yenileme|subscription|monthly fee)/iu.test(clean)) continue;
     // V4.0: cloud_pipeline ONLY when real context-bound stages can be extracted from the spoken text (never generic pool boilerplate!)
     if (rule.id === 'cloud_pipeline' && !deriveCloudPipelineStagesFromText(clean, lang)) continue;
-    // V4.0.2 Strict Topic & Completeness Gates:
+    // V4.0.2 / V4.3 Strict Topic & Completeness Gates:
     if (rule.id === 'verdict_stamp_card' && isForbiddenVerdictScene(clean)) continue;
+    if (rule.id === 'pros_cons_matrix' && !/(?:^|[^\p{L}\p{N}])(?:ama|oysa|fakat|ancak|yerine|karşısında|but|however|whereas|instead)(?=$|[^\p{L}\p{N}])/iu.test(clean)) continue;
+    if (rule.id === 'leaking_pipe_money' && !/(?:maaş|brüt|net\s+gelir|vergi\s+kesinti|bütçe|fatura|abonelik\s+gider|salary|gross.*net|tax\s+deduction|budget\s+leak)/iu.test(clean)) continue;
     if (rule.id === 'magnifying_glass_scan' && !hasEnoughMagnifierDetail(clean)) continue;
     if (FINANCE_ONLY_SCENE_IDS.has(rule.id) && !isFinanceSceneContext(clean)) continue;
     if (rule.id === 'urgency_countdown' && !isUrgencySceneContext(clean)) continue;
@@ -5211,8 +5310,10 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
     const unsourcedChartViolation =
       (rawId === 'multi_bar_rank' && !Array.isArray(props.items) && extractMetricsFromSentence(cleanExcerpt).length < 2) ||
       (rawId === 'donut_breakdown' && !Array.isArray(props.slices) && extractMetricsFromSentence(cleanExcerpt).length < 2);
-    // V4.0.2 Strict Topic / Quality Gates on custom_scene (blocks off-topic finance, countdown, generic decision_branch, tiny magnifier & bad verdicts!)
+    // V4.0.2 / V4.3 Strict Topic & Completeness Gates on custom_scene
+    const isLeakyPipeValid = /(?:maaş|brüt|net\s+gelir|vergi\s+kesinti|bütçe|fatura|abonelik\s+gider|salary|gross.*net|tax\s+deduction|budget\s+leak)/iu.test(cleanExcerpt);
     const topicViolation =
+      (rawId === 'leaking_pipe_money' && !isLeakyPipeValid) ||
       (rawId === 'verdict_stamp_card' && isForbiddenVerdictScene(cleanExcerpt)) ||
       (rawId === 'magnifying_glass_scan' && !hasEnoughMagnifierDetail(cleanExcerpt)) ||
       (FINANCE_ONLY_SCENE_IDS.has(rawId) && !isFinanceSceneContext(cleanExcerpt)) ||
@@ -5228,29 +5329,44 @@ function sanitizeTemplateProps(tpl, rawProps, excerpt, { fullScript = '', localE
         ? rawId
         : matched?.sceneId || (isStoryTone ? 'cutout_lantern_roots' : 'contract_clause_zoom');
       const fb = buildCustomScenePropsForText(safeId, cleanExcerpt, { lang });
-      // Merge V3.7 parametric defaults cleanly without overwriting caller-supplied fields (e.g. numbered_step_card stepIndex/prevSteps)
-      props = { ...fb, ...props, sceneId: safeId };
-      const rawCap = props.caption !== undefined ? props.caption : fb.caption;
-      props.caption = cleanMidSentenceFragment(rawCap, { lang, maxWords: 9, maxChars: 72 });
-      for (const subField of ['subtitle', 'subtext', 'footerNote', 'detail', 'focusLine', 'focusText', 'excerpt', 'highlight']) {
-        if (typeof props[subField] === 'string' && props[subField].trim()) {
-          props[subField] = cleanMidSentenceFragment(props[subField], { lang, maxWords: 10, maxChars: 78 });
-        }
+      // V4.3 Source-of-Truth Merge: Gemini / caller-supplied grounded props ALWAYS win over local defaults!
+      const mergedProps = { ...fb };
+      for (const [k, v] of Object.entries(props || {})) {
+        const fbHasNonEmptyArr = Array.isArray(mergedProps[k]) && mergedProps[k].length > 0;
+        const fbHasNonEmptyStr = typeof mergedProps[k] === 'string' && mergedProps[k].length > 0;
+        if (v === undefined || v === null) continue;
+        if (v === '' && fbHasNonEmptyStr) continue;
+        if (Array.isArray(v) && v.length === 0 && fbHasNonEmptyArr) continue;
+        mergedProps[k] = v;
       }
-      props.badgeText = formatLocaleNumberInText(
-        localizeDirectorBadge(truncateAtWordBoundary(props.badgeText !== undefined ? props.badgeText : fb.badgeText, 28, { maxWords: 4 }), lang),
-        lang
-      );
-      props.tagLeft = formatLocaleNumberInText(
-        localizeDirectorBadge(truncateAtWordBoundary(props.tagLeft !== undefined ? props.tagLeft : fb.tagLeft, 24, { maxWords: 3 }), lang),
-        lang
-      );
-      props.tagRight = formatLocaleNumberInText(
-        localizeDirectorBadge(truncateAtWordBoundary(props.tagRight !== undefined ? props.tagRight : fb.tagRight, 24, { maxWords: 3 }), lang),
-        lang
-      );
-      const hw = String(props.hatchWipe || 'none').trim().toLowerCase();
-      props.hatchWipe = ALLOWED_HATCH_WIPES.has(hw) ? hw : 'none';
+      props = { ...mergedProps, sceneId: safeId };
+      if (props.requireGroundedData === true && !props.leftItems?.length && !props.lines?.length && !props.focusLine) {
+        template = 'kinetic_beat';
+        props = buildGroundedKineticBeat(cleanExcerpt);
+        overrideReason = `Insufficient grounded data for ${safeId} -> switched to Kinetic Beat`;
+      } else {
+        const rawCap = props.caption !== undefined ? props.caption : fb.caption;
+        props.caption = cleanMidSentenceFragment(rawCap, { lang, maxWords: 9, maxChars: 72 });
+        for (const subField of ['subtitle', 'subtext', 'footerNote', 'detail', 'focusLine', 'focusText', 'excerpt', 'highlight']) {
+          if (typeof props[subField] === 'string' && props[subField].trim()) {
+            props[subField] = cleanMidSentenceFragment(props[subField], { lang, maxWords: 10, maxChars: 78 });
+          }
+        }
+        props.badgeText = formatLocaleNumberInText(
+          localizeDirectorBadge(truncateAtWordBoundary(props.badgeText !== undefined ? props.badgeText : fb.badgeText, 28, { maxWords: 4 }), lang),
+          lang
+        );
+        props.tagLeft = formatLocaleNumberInText(
+          localizeDirectorBadge(truncateAtWordBoundary(props.tagLeft !== undefined ? props.tagLeft : fb.tagLeft, 24, { maxWords: 3 }), lang),
+          lang
+        );
+        props.tagRight = formatLocaleNumberInText(
+          localizeDirectorBadge(truncateAtWordBoundary(props.tagRight !== undefined ? props.tagRight : fb.tagRight, 24, { maxWords: 3 }), lang),
+          lang
+        );
+        const hw = String(props.hatchWipe || 'none').trim().toLowerCase();
+        props.hatchWipe = ALLOWED_HATCH_WIPES.has(hw) ? hw : 'none';
+      }
     }
   }
 
@@ -6060,6 +6176,7 @@ function enforceDirectorGuardrails(
           let chosenNeutral = null;
           for (let offset = 0; offset < NEUTRAL_FILLER_SCENES.length; offset++) {
             const candId = NEUTRAL_FILLER_SCENES[(neutralCursor + offset) % NEUTRAL_FILLER_SCENES.length];
+            if (candId === 'pros_cons_matrix' && !/(?:^|[^\p{L}\p{N}])(?:ama|oysa|fakat|ancak|yerine|karşısında|but|however|whereas|instead)(?=$|[^\p{L}\p{N}])/iu.test(sc.scriptExcerpt || '')) continue;
             if (!PASS1_RESERVED_TOPIC_SCENES.has(candId) && canUseSceneIdAt(candId, curStartSec, false)) {
               chosenNeutral = candId;
               neutralCursor = (neutralCursor + offset + 1) % NEUTRAL_FILLER_SCENES.length;
@@ -6111,7 +6228,9 @@ function enforceDirectorGuardrails(
       const ex = sc.scriptExcerpt || '';
 
       let mustReplace = false;
-      if (sid === 'verdict_stamp_card' && isForbiddenVerdictScene(ex, i, sanitized.length)) {
+      if (sid === 'leaking_pipe_money' && (i === 0 || !/(?:maaş|brüt|net\s+gelir|vergi\s+kesinti|bütçe|fatura|abonelik\s+gider|salary|gross.*net|tax\s+deduction|budget\s+leak)/iu.test(ex))) {
+        mustReplace = true;
+      } else if (sid === 'verdict_stamp_card' && isForbiddenVerdictScene(ex, i, sanitized.length)) {
         mustReplace = true;
       } else if (sid === 'magnifying_glass_scan' && !hasEnoughMagnifierDetail(ex)) {
         mustReplace = true;
@@ -6157,6 +6276,7 @@ function enforceDirectorGuardrails(
     const V42_VISUAL_UPGRADE_POOL = [
       'evidence_board',
       'redacted_dossier',
+      'contract_clause_zoom',
       'trust_badge_illusion',
       'pros_cons_matrix',
       'threshold_scale',
@@ -6241,6 +6361,7 @@ function enforceDirectorGuardrails(
             const pickId = V42_VISUAL_UPGRADE_POOL[(upgradeCursor + off) % V42_VISUAL_UPGRADE_POOL.length];
             if (pickId === lastCustomId) continue;
             if (pickId === 'magnifying_glass_scan' && !hasEnoughMagnifierDetail(ex)) continue;
+            if (pickId === 'pros_cons_matrix' && !/(?:^|[^\p{L}\p{N}])(?:ama|oysa|fakat|ancak|yerine|karşısında|but|however|whereas|instead)(?=$|[^\p{L}\p{N}])/iu.test(ex)) continue;
             if (FINANCE_ONLY_SCENE_IDS.has(pickId) && !isFinanceSceneContext(ex)) continue;
             if (['money_layering_web', 'telegram_job_scam', 'case_file_explosion', 'triangle_scam_diagram'].includes(pickId)) continue;
             if (pickId === 'evidence_board') {
@@ -6623,7 +6744,7 @@ STRICT RULES:
 3. OPTIONAL WORD-LOCKED CUES ("at" / "wipeAt"): For claim_autopsy.parts, document_forensics.marks, chat_thread.messages, causal_chain.events, fork_path.branches, evidence_board.nodes/links, system_map.flows, layer_peel.layers, loop_cycle.nodes, and before_after_wipe.wipeAt, set "at" (or "wipeAt") to a single exact keyword spoken in that scene's text so animation fires 80ms before that spoken word.
 4. VISUAL HEADLINE & TONE RULE: Distill dense lines into crisp labels; kinetic_beat / quote_card may carry complete natural sentences up to 18 words (NEVER end on a dangling preposition like "to", "my", "of", "the", NEVER cut mid-word with "..."). When the script is personal/emotional/reflective (especially Turkish stories), NEVER emit corporate/report labels like "KEY TAKEAWAY", "ANALİZ", "ZAMAN FARKI", or fabricated dates like "MARCH 2026" — leave kicker/date empty or warm & human.
 5. STRICT COOLDOWN = 3: Never repeat any template within 3 scenes (including across the boundary with previousChunkLast3Templates).
-6. STRICT GROUNDING: Never invent numbers, fake "const step1 =" code, unspoken dates, or unrelated metrics. For code_window, match language to filename extension (.py->py, .css->css, .js->js) and write valid syntax.
+6. STRICT GROUNDING (V4.3 SOURCE OF TRUTH): For EVERY visual/custom scene, populate ALL visible text/number props ("title", "subtitle", "metric", "unit", "leftLabel", "rightLabel", "items", "nodes", "lines", "focusLine", "leftItems", "rightItems", "offerTitle", "offerLines") strictly from THAT scene's spoken text and adjacent context. NEVER invent numbers, fake "const step1 =" code, unspoken dates, or unrelated topic examples (e.g. cargo/SMS/IBAN/TCK unless spoken in THIS video). If a complex template lacks real grounded data in the sentence, pick "kinetic_beat" instead. Never put "leaking_pipe_money" on sceneIndex 0 or non-salary/budget topics.
 7. DISTINCT METADATA: Never repeat the same string across source / badge / date / kicker. Never invent "2024" or any month/year unless spoken (current year is ${curYear}).
 8. VIDEO TONE PROFILE: ${toneInstruction}
 9. ILLUSTRATIVE MIX: ${illustrativeInstruction}
