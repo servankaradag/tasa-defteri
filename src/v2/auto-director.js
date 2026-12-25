@@ -3555,28 +3555,63 @@ function buildForkPathForSentence(text) {
   };
 }
 
-function buildEvidenceBoardForSentence(text) {
+/**
+ * V4.2 Clean Canvas Grounded Evidence Board Builder (locale-aware TR/EN, zero English leakage, zero artificial top kicker).
+ */
+export function buildGroundedEvidenceBoard(text, lang = null) {
   const clean = normalizeEditorialText(text);
+  const isTr =
+    lang === 'tr' ||
+    (lang !== 'en' && /[çğıöşüÇĞİÖŞÜ]|\b(ve|bir|bu|için|ama|ile|değil|olan|banka|hesap|sistem|kanıt)\b/iu.test(clean));
   const parts = clean
-    .split(/[,;:—–]|\b(?:and|plus|linked to|connected to|tied to|ve|bağlı)\b/i)
-    .map((p) => truncateAtWordBoundary(p, 30, { maxWords: 4 }))
-    .filter((p) => p.split(/\s+/).length >= 2);
+    .split(/[,;:—–]|\b(?:and|plus|linked to|connected to|tied to|ve|ama|fakat|bağlı|üzerinden)\b/iu)
+    .map((p) => cleanMidSentenceFragment(p, { lang: isTr ? 'tr' : 'en', maxWords: 4, maxChars: 30 }))
+    .filter((p) => p && p.split(/\s+/).length >= 2);
 
-  const hasMystery = /\b(unknown|missing|mystery|who|unexplained|hidden|gizem|bilinmeyen|kayıp)\b/i.test(clean);
+  const hasMystery = /\b(unknown|missing|mystery|who|unexplained|hidden|gizem|bilinmeyen|kayıp|meçhul)\b/iu.test(clean);
   const nodes = [
-    { id: 'n1', label: parts[0] || 'Primary Clue', note: 'Verified record', icon: 'file_text', unknown: false, at: pickCueWordFromText(parts[0] || clean) },
-    { id: 'n2', label: parts[1] || 'Linked Signal', note: 'Cross-referenced', icon: 'search', unknown: false, at: pickCueWordFromText(parts[1] || clean) },
-    { id: 'n3', label: parts[2] || (hasMystery ? 'Missing Link' : 'Key Source'), note: hasMystery ? 'Unexplained gap' : 'Supporting trace', icon: hasMystery ? 'alert' : 'globe', unknown: hasMystery, at: pickCueWordFromText(parts[2] || clean) },
+    {
+      id: 'n1',
+      label: parts[0] || (isTr ? 'İlk Bulgu' : 'Primary Clue'),
+      note: isTr ? 'Doğrulanan kayıt' : 'Verified record',
+      icon: 'file_text',
+      unknown: false,
+      at: pickCueWordFromText(parts[0] || clean),
+    },
+    {
+      id: 'n2',
+      label: parts[1] || (isTr ? 'Bağlantılı İz' : 'Linked Signal'),
+      note: isTr ? 'Çapraz eşleşme' : 'Cross-referenced',
+      icon: 'search',
+      unknown: false,
+      at: pickCueWordFromText(parts[1] || clean),
+    },
+    {
+      id: 'n3',
+      label: parts[2] || (hasMystery ? (isTr ? 'Eksik Halka' : 'Missing Link') : (isTr ? 'Kritik Kaynak' : 'Key Source')),
+      note: hasMystery ? (isTr ? 'Açıklanmayan boşluk' : 'Unexplained gap') : (isTr ? 'Destekleyici iz' : 'Supporting trace'),
+      icon: hasMystery ? 'alert' : 'globe',
+      unknown: hasMystery,
+      at: pickCueWordFromText(parts[2] || clean),
+    },
   ];
   return {
-    kicker: 'EVIDENCE BOARD',
-    title: truncateAtWordBoundary(toTitlePhrase(clean, 4) || 'CONNECTING THE CLUES', 38, { maxWords: 4 }),
+    kicker: '',
+    title: truncateAtWordBoundary(
+      toTitlePhrase(clean, 4) || (isTr ? 'BAĞLANTI AĞI' : 'CONNECTING THE CLUES'),
+      38,
+      { maxWords: 4 }
+    ),
     nodes,
     links: [
-      { from: 'n1', to: 'n2', label: 'linked', at: '' },
-      { from: 'n2', to: 'n3', label: hasMystery ? 'points to ?' : 'confirms', at: '' },
+      { from: 'n1', to: 'n2', label: isTr ? 'bağlı' : 'linked', at: '' },
+      { from: 'n2', to: 'n3', label: hasMystery ? (isTr ? 'işaret ?' : 'points to ?') : (isTr ? 'doğrular' : 'confirms'), at: '' },
     ],
   };
+}
+
+function buildEvidenceBoardForSentence(text, lang = null) {
+  return buildGroundedEvidenceBoard(text, lang);
 }
 
 function buildSystemMapForSentence(text) {
@@ -6147,7 +6182,9 @@ function enforceDirectorGuardrails(
       if (finalPlainRun >= 3) {
         const ex = sc.scriptExcerpt || '';
         const low = normalizeEditorialText(ex).toLocaleLowerCase('tr-TR');
-        const isLastTwoOutro = i >= sanitized.length - 2 && isForbiddenVerdictScene(ex, i, sanitized.length);
+        const isLastTwoOutro =
+          i >= sanitized.length - 2 &&
+          /(?:görüşmek üzere|bir sonraki|abone|yorumlara|kendine iyi bak|see you|subscribe)/iu.test(low);
         if (isLastTwoOutro) {
           finalPlainRun = 0;
           continue;
@@ -6208,7 +6245,7 @@ function enforceDirectorGuardrails(
             if (['money_layering_web', 'telegram_job_scam', 'case_file_explosion', 'triangle_scam_diagram'].includes(pickId)) continue;
             if (pickId === 'evidence_board') {
               sc.template = 'evidence_board';
-              sc.props = buildGroundedEvidenceBoard(ex);
+              sc.props = buildGroundedEvidenceBoard(ex, lang);
             } else {
               sc.template = 'custom_scene';
               sc.props = buildCustomScenePropsForText(pickId, ex, { lang });

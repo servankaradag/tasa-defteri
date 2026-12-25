@@ -46,6 +46,7 @@ import {
   isUrgencySceneContext,
   hasEnoughMagnifierDetail,
   deriveDecisionBranchFromText,
+  buildGroundedEvidenceBoard,
   planBaseTrackWithDirector,
 } from '../src/v2/auto-director.js';
 import * as realisticUiKit from '../src/v2/template/realistic-ui-kit.js';
@@ -1593,6 +1594,103 @@ async function runAll() {
     });
     assert.equal(/^Neşir\b/iu.test(idiomOut), false, `Idiom "haşır neşir" lost first word: "${idiomOut}"`);
     assert.equal(/olmayan/iu.test(idiomOut), false, `Positive "olan" mutated to "olmayan": "${idiomOut}"`);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 15. V4.2 Step 5E Runtime Branch Coverage: Force 3+ consecutive plain-text
+  //     streaks through EVERY upgrade branch (evidence_board, cloud_pipeline,
+  //     money_layering_web, telegram_job_scam, case_file_explosion, triangle_scam_diagram)
+  // ---------------------------------------------------------------------------
+  await test('15. V4.2 Step 5E runtime coverage: evidence_board, cloud_pipeline & all Pack C upgrade branches (0 ReferenceError)', async () => {
+    // A) Direct buildGroundedEvidenceBoard Turkish & Clean Canvas check
+    const eb = buildGroundedEvidenceBoard('Kayıtlar incelenince sahte kimlik, aracı hesap ve gizli transfer hattı birbirine bağlanıyor.', 'tr');
+    assert.equal(eb.kicker, '', 'Clean Canvas evidence_board kicker must be empty by default');
+    assert.equal(eb.nodes.length, 3);
+    assert.equal(eb.links.length, 2);
+    assert.equal(/Primary Clue|Verified record|Linked Signal/i.test(JSON.stringify(eb)), false, 'English fallback leaked in TR evidence_board!');
+
+    // B) Stress test with 21 neutral prose scenes (exhausts Step 5C neutral pool -> GUARANTEES Step 5E fires
+    //    directly on evidence_board!) + explicit contextual triggers for cloud_pipeline & all 4 Pack C finance scenes!
+    const neutralAdjs = [
+      'ilk', 'öteki', 'sonraki', 'başka', 'yeni', 'farklı', 'sakin',
+      'hızlı', 'derin', 'uzun', 'kısa', 'yavaş', 'açık', 'kapalı',
+      'sessiz', 'geniş', 'dar', 'temiz', 'net', 'sade', 'doğal',
+    ];
+    const stressLines = [
+      ...neutralAdjs.map((w) => `Günlük yaşamda ${w} alışkanlıklar insan davranışını fark ettirmeden şekillendirir.`),
+      'İlk bakışta her şey olağan bir rutin gibi görünür.',
+      'İnsan zihni bu akışa hızla alışır ve sorgulamayı bırakır.',
+      'Arka plan sunucusu üzerinden banka onay akışı anlık olarak karşı tarafa aktarılır.',
+      'Çalıntı para kiralık IBAN üzerinden ön ödemeli cüzdan katmanlama ağıyla USDT soğuk cüzdana dağılır.',
+      'Telegram gruplarında kripto arbitrajı komisyon ilanlarıyla yeni hesap ortakları toplanır.',
+      'TCK 158 kapsamında 12 ayrı ağır ceza dosyası ve yıllarca hapis cezası istemiyle yargılama başlar.',
+      'Üçgen dolandırıcılık kurgusunda hesabına yanlışlıkla gelen parayı başka IBANa atma, bankanı arayıp iade et.',
+    ];
+    const stressScenes = stressLines.map((text, idx) => ({
+      id: `s5e_${idx + 1}`,
+      sceneIndex: idx,
+      startSec: idx * 5,
+      endSec: (idx + 1) * 5,
+      durationSec: 5,
+      scriptExcerpt: text,
+      template: 'broll_placeholder',
+      props: {},
+    }));
+
+    // Run with illustrativeMix: 'infographic_first' so early Pass 2 doesn't pre-fill all prose -> Step 5E MUST fire on prose runs!
+    const plan = await planBaseTrackWithDirector({
+      scenes: stressScenes,
+      fullScript: stressLines.join(' '),
+      lang: 'tr',
+      density: 'full',
+      tone: 'investigative',
+      illustrativeMix: 'infographic_first',
+      themePolicy: 'act_blocks',
+      useGemini: false,
+    });
+
+    const out = plan.scenes;
+    assert.equal(out.length, stressLines.length);
+
+    // Verify max 2 consecutive plain text cards across entire 21-scene timeline!
+    let streak = 0;
+    let maxStreak = 0;
+    for (const sc of out) {
+      if (PLAIN_TEXT_TEMPLATES.has(sc.template)) {
+        streak++;
+        if (streak > maxStreak) maxStreak = streak;
+      } else {
+        streak = 0;
+      }
+    }
+    assert.ok(maxStreak <= 2, `Step 5E allowed ${maxStreak} consecutive plain text cards (max 2)!`);
+
+    // Verify evidence_board + cloud_pipeline + all 4 Pack C finance/crime scenes triggered cleanly!
+    const allTemplatesAndIds = new Set(out.map((s) => (s.template === 'custom_scene' ? s.props?.sceneId : s.template)));
+    for (const expected of [
+      'evidence_board',
+      'cloud_pipeline',
+      'money_layering_web',
+      'telegram_job_scam',
+      'case_file_explosion',
+      'triangle_scam_diagram',
+    ]) {
+      assert.ok(
+        allTemplatesAndIds.has(expected),
+        `Expected Step 5E / Director stress test to exercise "${expected}", got: ${[...allTemplatesAndIds].join(', ')}`
+      );
+    }
+
+    // Render the generated evidence_board frame to prove 100% end-to-end canvas compatibility!
+    const ebScene = out.find((s) => s.template === 'evidence_board');
+    const ebPng = await renderSinglePreviewFrame({
+      template: 'evidence_board',
+      props: { ...ebScene.props, theme: 'dark_slate', lang: 'tr' },
+      durationSec: 5,
+      timeRatio: 0.78,
+      format: 'png',
+    });
+    assert.ok(ebPng.buffer.length > 8000, 'Step 5E evidence_board failed to render!');
   });
 
   await closePreviewRunner();
