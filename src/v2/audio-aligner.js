@@ -358,10 +358,163 @@ export function smartSplitSentences(scriptText, { maxWordsPerScene = 22, minHalf
   return merged;
 }
 
+// V5.0 Shared chronological chapter-stamp / rhetorical-break detectors for Idea-Level Grouping
+const CHRONO_STAMP_SCENE_RX =
+  /^(?:dakika\s+(?:sıfır|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|\d+)|(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|\d+)\s+(?:dakika|saniye|saat|gün|hafta|ay|yıl)\s+sonra|(?:ve\s+)?(?:şimdi\s+)?bugün(?:e\s+gelelim)?|ertesi\s+gün|minute\s+(?:zero|one|two|three|four|five|\d+)|\d+\s+(?:minutes?|hours?|days?|months?|years?)\s+later|today)[.!?…]*$/iu;
+
+const CLOSING_OUTRO_SCENE_RX =
+  /(?:görüşmek\s+üzere|bir\s+sonraki\s+(?:otopsi|bölüm|video)|abone\s+ol|yorumlara\s+yaz|kendine\s+iyi\s+bak|see\s+you\s+in\s+the\s+next|subscribe)/iu;
+
+const NUMBERED_STEP_OPENER_RX =
+  /^(?:[1-9]\s*[.,:\-–)]|(?:bir|iki|üç|dört|beş|birinci|ikinci|üçüncü|first|second|third)\s*[:,.\-–])\s*/iu;
+
+export function isChronoStampText(text) {
+  const clean = String(text || '').trim();
+  if (!clean) return false;
+  return CHRONO_STAMP_SCENE_RX.test(clean);
+}
+
+/**
+ * V5.0 Idea-Level Grouping:
+ * Merges consecutive tiny/fragmented scenes (< 3.5s or < 9 words) into rich 5.0-9.0s (~12-26 word)
+ * complete-thought blocks while preserving exact Whisper word timestamps (`words: [{ w, t }]`).
+ * Strictly preserves:
+ *  - Standalone chronological chapter stamps ("Dakika sıfır.", "Üç ay sonra.", "Ve şimdi bugüne gelelim.")
+ *  - Opening hook (first scene <= 6.0s) & final closing farewell scene
+ *  - Rhetorical Q -> A breaks (never merges a "?" question with its answer)
+ *  - Numbered step openers ("1, / 2, / 3." / "Bir: / İki: / Üç:")
+ *  - Explicit paragraph boundaries (when `_paraIdx` metadata is attached)
+ */
+export function groupIntoIdeaBlocks(
+  scenes,
+  totalDurationSec = null,
+  {
+    minDurSec = 3.5,
+    minWords = 9,
+    targetMinSec = 5.0,
+    maxDurSec = 9.0,
+    maxWords = 26,
+    hookMaxSec = 6.0,
+  } = {}
+) {
+  if (!Array.isArray(scenes) || scenes.length <= 1) return Array.isArray(scenes) ? scenes : [];
+
+  const isLockedStandalone = (sc, idx, arr) => {
+    const txt = String(sc?.scriptExcerpt || '').trim();
+    if (!txt) return false;
+    if (isChronoStampText(txt)) return true;
+    if (idx === arr.length - 1 && CLOSING_OUTRO_SCENE_RX.test(txt)) return true;
+    return false;
+  };
+
+  const endsWithQuestion = (sc) => /\?["'”’)\]]*\s*$/.test(String(sc?.scriptExcerpt || '').trim());
+  const startsWithStep = (sc) => NUMBERED_STEP_OPENER_RX.test(String(sc?.scriptExcerpt || '').trim());
+
+  const mergeTwo = (a, b) => {
+    const aStart = round3(Number(a.startSec) || 0);
+    const bStart = round3(Number(b.startSec) || Number(a.endSec) || aStart);
+    const bEnd = round3(Number(b.endSec) || bStart + (Number(b.durationSec) || 0));
+    const mergedDur = round3(Math.max(0.3, bEnd - aStart));
+    const offsetB = round3(Math.max(0, bStart - aStart));
+
+    const aWords = Array.isArray(a.words) ? a.words.map((w) => ({ w: w.w, t: round3(Number(w.t) || 0) })) : [];
+    const bWords = Array.isArray(b.words)
+      ? b.words.map((w) => ({ w: w.w, t: round3(Math.min(mergedDur, offsetB + (Number(w.t) || 0))) }))
+      : [];
+    const mergedWords = [...aWords, ...bWords].sort((x, y) => x.t - y.t);
+
+    return {
+      ...a,
+      startSec: aStart,
+      endSec: bEnd,
+      durationSec: mergedDur,
+      scriptExcerpt: `${String(a.scriptExcerpt || '').trim()} ${String(b.scriptExcerpt || '').trim()}`.trim(),
+      words: mergedWords,
+      _paraIdx: b._paraIdx ?? a._paraIdx,
+    };
+  };
+
+  const canMergePair = (a, b, aIdx, bIdx, arr) => {
+    if (!a || !b) return false;
+    // Never merge into or out of a chronological chapter stamp or final closing farewell
+    if (isLockedStandalone(a, aIdx, arr) || isLockedStandalone(b, bIdx, arr)) return false;
+    // Never cross explicit paragraph boundaries unless one side is a tiny broken fragment (<= 4 words)
+    const aWords = countWords(a.scriptExcerpt);
+    const bWords = countWords(b.scriptExcerpt);
+    if (
+      Number.isInteger(a._paraIdx) &&
+      Number.isInteger(b._paraIdx) &&
+      a._paraIdx !== b._paraIdx &&
+      aWords > 4 &&
+      bWords > 4
+    ) {
+      return false;
+    }
+    // Preserve Q -> A dramatic rhythm break
+    if (endsWithQuestion(a)) return false;
+    // Preserve separate numbered steps (1, / 2, / 3.)
+    if (startsWithStep(a) || startsWithStep(b)) return false;
+
+    const aDur = Number(a.durationSec) || Math.max(0, (Number(a.endSec) || 0) - (Number(a.startSec) || 0));
+    const bDur = Number(b.durationSec) || Math.max(0, (Number(b.endSec) || 0) - (Number(b.startSec) || 0));
+    const combDur = aDur + bDur;
+    const combWords = aWords + bWords;
+
+    // Opening hook (first scene): keep crisp in 3.5-6.0s band
+    if (aIdx === 0) {
+      return (aDur < minDurSec || aWords < minWords) && combDur <= hookMaxSec && combWords <= 20;
+    }
+
+    // Never exceed idea-block max ceiling
+    if (combDur > maxDurSec || combWords > maxWords) return false;
+
+    // Merge if either scene is a short/micro piece (< 3.5s or < 9 words), OR both are under targetMinSec (5.0s)
+    const aNeedsMerge = aDur < minDurSec || aWords < minWords;
+    const bNeedsMerge = bDur < minDurSec || bWords < minWords;
+    const bothUnderTarget = aDur < targetMinSec && bDur < targetMinSec && combDur <= maxDurSec && combWords <= maxWords;
+    return aNeedsMerge || bNeedsMerge || bothUnderTarget;
+  };
+
+  let cur = scenes.map((s) => ({ ...s }));
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false;
+    const next = [];
+    let i = 0;
+    while (i < cur.length) {
+      if (i + 1 < cur.length && canMergePair(cur[i], cur[i + 1], i, i + 1, cur)) {
+        next.push(mergeTwo(cur[i], cur[i + 1]));
+        i += 2;
+        changed = true;
+      } else {
+        next.push(cur[i]);
+        i += 1;
+      }
+    }
+    cur = next;
+    if (!changed) break;
+  }
+
+  // Re-index cleanly & strip internal _paraIdx helper property
+  const safeTotal = Number.isFinite(Number(totalDurationSec)) ? round3(Number(totalDurationSec)) : null;
+  return cur.map((sc, idx) => {
+    const startSec = idx === 0 ? 0 : round3(cur[idx - 1].endSec);
+    const endSec = idx === cur.length - 1 && safeTotal !== null ? safeTotal : round3(sc.endSec);
+    const cleanScene = { ...sc };
+    delete cleanScene._paraIdx;
+    return {
+      ...cleanScene,
+      id: `scene_${String(idx + 1).padStart(2, '0')}`,
+      startSec,
+      endSec,
+      durationSec: round3(Math.max(0.3, endSec - startSec)),
+    };
+  });
+}
+
 /**
  * Proportional word-count timing fallback (ffprobe duration-based).
  */
-export function buildProportionalScenes(sentences, totalDurationSec) {
+export function buildProportionalScenes(sentences, totalDurationSec, { paragraphIndices = null, groupIdeas = true } = {}) {
   const total = Math.max(1.5, round3(Number(totalDurationSec) || 1.5));
 
   if (!Array.isArray(sentences) || sentences.length === 0) {
@@ -410,11 +563,13 @@ export function buildProportionalScenes(sentences, totalDurationSec) {
       words: [],
       template: 'broll_placeholder',
       props: {},
+      ...(Array.isArray(paragraphIndices) && Number.isInteger(paragraphIndices[i]) ? { _paraIdx: paragraphIndices[i] } : {}),
     });
     cursor = end;
   }
 
-  return applyAntiFreezePass(scenes, [], total);
+  const splitScenes = applyAntiFreezePass(scenes, [], total, { maxSceneSec: groupIdeas ? 9.2 : 7.5 });
+  return groupIdeas ? groupIntoIdeaBlocks(splitScenes, total) : splitScenes;
 }
 
 // ============================================================================
@@ -952,7 +1107,8 @@ export function alignSentencesToWhisperWords(sentences, whisperWords, totalDurat
     };
   });
 
-  const finalScenes = applyAntiFreezePass(scenes, whisperWords, total);
+  const splitScenes = applyAntiFreezePass(scenes, whisperWords, total, { maxSceneSec: 9.2 });
+  const finalScenes = groupIntoIdeaBlocks(splitScenes, total);
   return { scenes: finalScenes, matchedRatio, lowConfidence: false };
 }
 
@@ -1248,7 +1404,22 @@ export async function alignScriptToAudio({
   onLog = () => {},
 } = {}) {
   const isTr = lang === 'tr';
-  const sentences = smartSplitSentences(scriptText);
+  // Preserve explicit paragraph indices (\n\n) so Idea-Level Grouping respects paragraph breaks!
+  const rawParas = String(scriptText || '')
+    .replace(/\r\n/g, '\n')
+    .trim()
+    .split(/\n\s*\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const sentences = [];
+  const paragraphIndices = [];
+  rawParas.forEach((para, pIdx) => {
+    const parts = smartSplitSentences(para, { maxWordsPerScene: 24 });
+    for (const s of parts) {
+      sentences.push(s);
+      paragraphIndices.push(pIdx);
+    }
+  });
 
   if (sentences.length === 0) {
     const scenes = buildProportionalScenes([], durationSec);
@@ -1305,7 +1476,7 @@ export async function alignScriptToAudio({
           : `[Audio Sync] Low Whisper script match (${Math.round(aligned.matchedRatio * 100)}%) → Falling back to estimated sync.`
       );
       return {
-        scenes: buildProportionalScenes(sentences, durationSec),
+        scenes: buildProportionalScenes(sentences, durationSec, { paragraphIndices }),
         syncMeta: {
           mode: 'estimated',
           provider: 'ffprobe',
@@ -1336,7 +1507,7 @@ export async function alignScriptToAudio({
   }
 
   return {
-    scenes: buildProportionalScenes(sentences, durationSec),
+    scenes: buildProportionalScenes(sentences, durationSec, { paragraphIndices }),
     syncMeta: {
       mode: 'estimated',
       provider: 'ffprobe',

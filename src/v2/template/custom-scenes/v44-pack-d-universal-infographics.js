@@ -13,6 +13,13 @@
 
 import { drawElevatedSurface, drawAccentGradientBorder, getUiTheme } from '../realistic-ui-kit.js';
 
+function isMeaningfulSlotText(val) {
+  const s = String(val || '').trim();
+  if (s.length < 2) return false;
+  if (/^0?\d+[.)]?$/.test(s)) return false;
+  return /[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}/.test(s);
+}
+
 function fmt(text, h) {
   const clean = h.cleanDisplayText(String(text || ''));
   if (!clean) return '';
@@ -186,7 +193,7 @@ export const V44_PACK_D_UNIVERSAL_INFOGRAPHICS = [
             ? { title: fmt(s, h), detail: '' }
             : { title: fmt(s?.title || s?.label || '', h), detail: fmt(s?.detail || s?.sub || s?.desc || '', h) }
         )
-        .filter((s) => s.title || s.detail);
+        .filter((s) => isMeaningfulSlotText(s.title) || isMeaningfulSlotText(s.detail));
       if (steps.length < 2) return;
 
       const count = steps.length;
@@ -415,9 +422,9 @@ export const V44_PACK_D_UNIVERSAL_INFOGRAPHICS = [
             ? { title: fmt(e, h), detail: '' }
             : { title: fmt(e?.title || e?.label || '', h), detail: fmt(e?.detail || e?.sub || '', h) }
         )
-        .filter((e) => e.title || e.detail)
+        .filter((e) => isMeaningfulSlotText(e.title) || isMeaningfulSlotText(e.detail))
         .slice(0, 4);
-      if (!triggerObj.title && effects.length === 0) return;
+      if (!isMeaningfulSlotText(triggerObj.title) || effects.length < 2) return;
 
       const trigIn = h.enterBlock(t, 0.03, 0.34, 20);
       const lx = 122;

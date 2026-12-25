@@ -55,11 +55,12 @@ import {
   buildGroundedEvidenceBoard,
   buildGeminiChunkPrompt,
   detectForwardSpoilerLeak,
+  validateSceneSemantics,
   planBaseTrackWithDirector,
   auditAndRepairDirectorPlan,
 } from '../src/v2/auto-director.js';
 import * as realisticUiKit from '../src/v2/template/realistic-ui-kit.js';
-import { applyAntiFreezePass, smartSplitSentences } from '../src/v2/audio-aligner.js';
+import { applyAntiFreezePass, buildProportionalScenes, groupIntoIdeaBlocks, smartSplitSentences } from '../src/v2/audio-aligner.js';
 import {
   renderSinglePreviewFrame,
   renderBaseTrackVideo,
@@ -2266,8 +2267,254 @@ async function runAll() {
     }
   });
 
+  await test('19. V5.0 Semantic Idea-Level Director: 5-9s Idea Grouping, validateSceneSemantics (6 gates), 2-round AI Self-Repair & EP02 0-violation audit', async () => {
+    // 19a) Idea-Level Grouping Test: merges micro 3-5 word chunks into 5-9s idea blocks, preserves Whisper words[],
+    //      preserves chronological stamps ("Dakika sıfır.", "Dakika bir.", "Üç ay sonra."), Q->A "?" break & closing farewell!
+    const rawMicroScenes = [
+      { id: 's1', startSec: 0, endSec: 2.2, durationSec: 2.2, scriptExcerpt: 'Kendi adına açtığın banka hesabı.', words: [{ w: 'Kendi', t: 0.1 }, { w: 'hesabı.', t: 1.8 }] },
+      { id: 's2', startSec: 2.2, endSec: 4.6, durationSec: 2.4, scriptExcerpt: 'Bir günde tüm hayatını değiştirebilir.', words: [{ w: 'Bir', t: 0.1 }, { w: 'değiştirebilir.', t: 1.9 }] },
+      { id: 's3', startSec: 4.6, endSec: 6.2, durationSec: 1.6, scriptExcerpt: 'Dakika sıfır.', words: [{ w: 'Dakika', t: 0.1 }, { w: 'sıfır.', t: 0.8 }] },
+      { id: 's4', startSec: 6.2, endSec: 8.4, durationSec: 2.2, scriptExcerpt: 'Senin hesaptan para geçiyor.', words: [{ w: 'Senin', t: 0.1 }, { w: 'geçiyor.', t: 1.7 }] },
+      { id: 's5', startSec: 8.4, endSec: 10.8, durationSec: 2.4, scriptExcerpt: 'İlk başta benim riskim yok sanıyorsun.', words: [{ w: 'İlk', t: 0.1 }, { w: 'sanıyorsun.', t: 1.9 }] },
+      { id: 's6', startSec: 10.8, endSec: 13.4, durationSec: 2.6, scriptExcerpt: 'Hatta 20 yılı bulan cezaları bilmiyorsun.', words: [{ w: 'Hatta', t: 0.1 }, { w: 'bilmiyorsun.', t: 2.0 }] },
+      { id: 's7', startSec: 13.4, endSec: 15.0, durationSec: 1.6, scriptExcerpt: 'Dakika bir.', words: [{ w: 'Dakika', t: 0.1 }, { w: 'bir.', t: 0.8 }] },
+      { id: 's8', startSec: 15.0, endSec: 18.2, durationSec: 3.2, scriptExcerpt: 'Peki neden bu kadar zahmete giriyorlar?', words: [{ w: 'Peki', t: 0.1 }, { w: 'giriyorlar?', t: 2.6 }] },
+      { id: 's9', startSec: 18.2, endSec: 21.4, durationSec: 3.2, scriptExcerpt: 'Çünkü kendi kimliklerini gizlemek için ara hesap kullanırlar.', words: [{ w: 'Çünkü', t: 0.1 }, { w: 'kullanırlar.', t: 2.7 }] },
+      { id: 's10', startSec: 21.4, endSec: 24.4, durationSec: 3.0, scriptExcerpt: 'Böylece bütün resmi iz senin adına kayıtlı kalır.', words: [{ w: 'Böylece', t: 0.1 }, { w: 'kalır.', t: 2.5 }] },
+      { id: 's11', startSec: 24.4, endSec: 26.2, durationSec: 1.8, scriptExcerpt: 'Üç ay sonra.', words: [{ w: 'Üç', t: 0.1 }, { w: 'sonra.', t: 1.1 }] },
+      { id: 's12', startSec: 26.2, endSec: 29.0, durationSec: 2.8, scriptExcerpt: 'Bir sonraki otopside görüşmek üzere.', words: [{ w: 'Bir', t: 0.1 }, { w: 'üzere.', t: 2.2 }] },
+    ];
+    const grouped = groupIntoIdeaBlocks(rawMicroScenes, 29.0);
+    assert.ok(grouped.length < rawMicroScenes.length, `Expected Idea Grouping to reduce ${rawMicroScenes.length} micro scenes, got ${grouped.length}`);
+    assert.ok(grouped.some((s) => s.scriptExcerpt === 'Dakika sıfır.'), 'Chrono stamp "Dakika sıfır." must stay standalone!');
+    assert.ok(grouped.some((s) => s.scriptExcerpt === 'Dakika bir.'), 'Chrono stamp "Dakika bir." must stay standalone!');
+    assert.ok(grouped.some((s) => s.scriptExcerpt === 'Üç ay sonra.'), 'Chrono stamp "Üç ay sonra." must stay standalone!');
+    assert.equal(grouped[grouped.length - 1].scriptExcerpt, 'Bir sonraki otopside görüşmek üzere.', 'Closing farewell must stay standalone!');
+    const qScene = grouped.find((s) => s.scriptExcerpt.includes('Peki neden bu kadar zahmete giriyorlar?'));
+    assert.ok(qScene && qScene.scriptExcerpt.endsWith('?'), `Rhetorical question must NOT merge with its answer: "${qScene?.scriptExcerpt}"`);
+    assert.equal(
+      grouped.some((s) => s.scriptExcerpt === 'Senin hesaptan para geçiyor.'),
+      false,
+      '4-word micro narrative piece should have been grouped into a full idea block!'
+    );
+    // Verify Whisper words[] preserved and monotonically ordered inside merged blocks
+    const mergedBlock = grouped.find((s) => s.scriptExcerpt.includes('Senin hesaptan para geçiyor.'));
+    assert.ok(mergedBlock && mergedBlock.durationSec >= 4.5 && mergedBlock.durationSec <= 9.0, `Expected merged idea block 4.5-9.0s, got ${mergedBlock?.durationSec}s`);
+    assert.ok(Array.isArray(mergedBlock.words) && mergedBlock.words.length >= 4, 'Merged block lost Whisper words[]!');
+    for (let wi = 1; wi < mergedBlock.words.length; wi++) {
+      assert.ok(mergedBlock.words[wi].t >= mergedBlock.words[wi - 1].t, 'Merged Whisper word timestamps not monotonic!');
+    }
+
+    // 19b) validateSceneSemantics Unit Tests (all 6 hard gates)
+    const rSalad1 = validateSceneSemantics(
+      { template: 'custom_scene', props: { sceneId: 'stat_trio_strip', stats: [{ value: '01', label: 'Senin' }, { value: '02', label: 'Hesaptan' }, { value: '03', label: 'Para' }] } },
+      'Senin hesaptan para dakikalar içinde dışarı çıkar.'
+    );
+    assert.equal(rSalad1.ok, false);
+    assert.ok(rSalad1.codes.includes('NO_WORD_SALAD'), `Expected NO_WORD_SALAD, got ${JSON.stringify(rSalad1)}`);
+
+    const rSalad2 = validateSceneSemantics(
+      { template: 'custom_scene', props: { sceneId: 'chain_weakest_link', links: ['Türk', 'Ceza', 'Kanunu'] } },
+      'Türk Ceza Kanunu kapsamında nitelikli dolandırıcılık dosyası açılır.'
+    );
+    assert.equal(rSalad2.ok, false);
+    assert.ok(rSalad2.codes.includes('NO_WORD_SALAD'), `Expected NO_WORD_SALAD on Türk/Ceza/Kanunu, got ${JSON.stringify(rSalad2)}`);
+
+    const rSalad3 = validateSceneSemantics(
+      { template: 'custom_scene', props: { sceneId: 'entity_network_radar', hub: { title: 'Transfer' }, nodes: [{ label: 'Usdt' }, { label: 'Ye' }, { label: 'Çevriliyor' }] } },
+      "Para dakikalar içinde USDT'ye çevriliyor."
+    );
+    assert.equal(rSalad3.ok, false);
+    assert.ok(rSalad3.codes.includes('NO_WORD_SALAD'), `Expected NO_WORD_SALAD on Usdt/Ye/Çevriliyor, got ${JSON.stringify(rSalad3)}`);
+
+    const rPsychFake = validateSceneSemantics(
+      {
+        template: 'custom_scene',
+        props: {
+          sceneId: 'psych_trigger_meter',
+          triggers: [
+            { label: 'Videoyu', level: 62, tone: 'amber' },
+            { label: 'Özellikle', level: 78, tone: 'amber' },
+            { label: 'Kolay', level: 94, tone: 'danger' },
+          ],
+        },
+      },
+      'Videoyu özellikle kolay yoldan para kazanmak isteyen arkadaşlarınla paylaş.'
+    );
+    assert.equal(rPsychFake.ok, false);
+    assert.ok(
+      rPsychFake.codes.includes('NO_FABRICATED_METRICS') || rPsychFake.codes.includes('NO_WORD_SALAD'),
+      `Expected NO_FABRICATED_METRICS/NO_WORD_SALAD on Videoyu/Özellikle/Kolay, got ${JSON.stringify(rPsychFake)}`
+    );
+
+    const rDonutFake = validateSceneSemantics(
+      { template: 'custom_scene', props: { sceneId: 'percentage_donut_gauge', percent: 80, centerLabel: 'Aynı gün içinde başka' } },
+      'Aynı gün içinde başka bir şehirden daha para geliyor.'
+    );
+    assert.equal(rDonutFake.ok, false);
+    assert.ok(rDonutFake.codes.includes('NO_FABRICATED_METRICS'), `Expected NO_FABRICATED_METRICS on fake %80 donut, got ${JSON.stringify(rDonutFake)}`);
+
+    const rDup = validateSceneSemantics(
+      { template: 'custom_scene', props: { sceneId: 'before_after_state', beforeTitle: 'İşin en tehlikeli kısmı', afterTitle: 'İşin en tehlikeli kısmı' } },
+      'İşin en tehlikeli kısmı tam da burada başlıyor.'
+    );
+    assert.equal(rDup.ok, false);
+    assert.ok(rDup.codes.includes('NO_DUPLICATE_SIDES'), `Expected NO_DUPLICATE_SIDES, got ${JSON.stringify(rDup)}`);
+
+    const rEmpty = validateSceneSemantics(
+      { template: 'custom_scene', props: { sceneId: 'consequence_cascade', trigger: { title: 'Bloke' }, effects: [{ title: '02' }, { title: '03' }, { title: '04' }] } },
+      'Hesabına bloke konuluyor ve hayatın duruyor.'
+    );
+    assert.equal(rEmpty.ok, false);
+    assert.ok(rEmpty.codes.includes('NO_EMPTY_SLOTS'), `Expected NO_EMPTY_SLOTS on 02/03/04 dominoes, got ${JSON.stringify(rEmpty)}`);
+
+    const rCargoLeak = validateSceneSemantics(
+      { template: 'custom_scene', props: { sceneId: 'sms_thread_spoof', senderName: 'KARGO BİLGİ', spoofMsg: '15 TL işlem ücretini ödeyin.' } },
+      'Bir sabah telefonuna bir SMS geliyor ve ifadeye çağrılıyorsun.'
+    );
+    assert.equal(rCargoLeak.ok, false);
+    assert.ok(rCargoLeak.codes.includes('NO_TOPIC_LEAK'), `Expected NO_TOPIC_LEAK on KARGO BİLGİ, got ${JSON.stringify(rCargoLeak)}`);
+
+    const rValidConcept = validateSceneSemantics(
+      {
+        template: 'custom_scene',
+        props: {
+          sceneId: 'chain_weakest_link',
+          links: ['Ara Hesaplar', 'P2P Takas', 'USDT', 'Soğuk Cüzdan'],
+          weakIndex: 0,
+        },
+      },
+      "Çalıntı para ara hesaplardan geçip P2P kripto takasıyla USDT'ye dönerek soğuk cüzdana aktarılır."
+    );
+    assert.equal(rValidConcept.ok, true, `Valid conceptual scene was wrongly rejected: ${JSON.stringify(rValidConcept)}`);
+
+    // 19c) 2-Round AI Self-Repair Loop verification via mock caller
+    let repairCalls = 0;
+    const brokenV5 = [
+      {
+        id: 'scene_01',
+        sceneIndex: 0,
+        startSec: 0,
+        endSec: 6,
+        durationSec: 6,
+        scriptExcerpt: "Para ara hesaplardan geçip P2P takasla USDT'ye çevrilip soğuk cüzdana aktarılır.",
+        template: 'custom_scene',
+        props: { sceneId: 'chain_weakest_link', links: ['Usdt', 'Ye', 'Çevrilip'] },
+      },
+      {
+        id: 'scene_02',
+        sceneIndex: 1,
+        startSec: 6,
+        endSec: 12,
+        durationSec: 6,
+        scriptExcerpt: 'İşin en tehlikeli kısmı burada başlar ve hesabın anında bloke edilip kara listeye alınır.',
+        template: 'custom_scene',
+        props: { sceneId: 'before_after_state', beforeTitle: 'İşin en tehlikeli kısmı', afterTitle: 'İşin en tehlikeli kısmı' },
+      },
+    ];
+    const mockRepairRes = await auditAndRepairDirectorPlan(brokenV5, {
+      lang: 'tr',
+      tone: 'documentary',
+      density: 'full',
+      fullScript: brokenV5.map((s) => s.scriptExcerpt).join(' '),
+      _mockRepairCaller: async (prompt, meta) => {
+        repairCalls++;
+        if (meta.round === 1) {
+          assert.ok(prompt.includes('NO_WORD_SALAD'), 'Round 1 prompt must include NO_WORD_SALAD reason!');
+          assert.ok(prompt.includes('NO_DUPLICATE_SIDES'), 'Round 1 prompt must include NO_DUPLICATE_SIDES reason!');
+          return {
+            scenes: [
+              {
+                sceneIndex: 0,
+                id: 'scene_01',
+                template: 'custom_scene',
+                props: { sceneId: 'chain_weakest_link', links: ['Ara Hesaplar', 'P2P Takas', 'USDT', 'Soğuk Cüzdan'], weakIndex: 0 },
+                aiReason: 'Round 1 conceptual fix',
+              },
+            ],
+          };
+        }
+        return {
+          scenes: [
+            {
+              sceneIndex: 1,
+              id: 'scene_02',
+              template: 'custom_scene',
+              props: {
+                sceneId: 'before_after_state',
+                beforeTitle: 'Normal aktif banka hesabı',
+                beforeDetail: 'Günlük işlemler sorunsuz sürer',
+                afterTitle: 'Anında bloke ve kara liste',
+                afterDetail: 'Tüm finansal erişim durdurulur',
+              },
+              aiReason: 'Round 2 conceptual contrast fix',
+            },
+          ],
+        };
+      },
+    });
+    assert.equal(repairCalls, 2, `Expected 2 AI Self-Repair rounds, got ${repairCalls}`);
+    assert.equal(mockRepairRes.llmRepairedCount, 2, `Expected 2 LLM-repaired scenes, got ${mockRepairRes.llmRepairedCount}`);
+    for (let i = 0; i < mockRepairRes.scenes.length; i++) {
+      const check = validateSceneSemantics(mockRepairRes.scenes[i], mockRepairRes.scenes[i].scriptExcerpt, mockRepairRes.scenes, i, { lang: 'tr' });
+      assert.equal(check.ok, true, `Repaired scene ${i} still failed validateSceneSemantics: ${JSON.stringify(check)}`);
+    }
+
+    // 19d) EP02 Full Script (with 05:00 Police-Summons SMS scene!) -> 0 validateSceneSemantics violations & 0 KARGO BİLGİ leaks!
+    const ep02FullText = [
+      'Kendi adına açtığın tek bir banka hesabı bir günde tüm hayatını değiştirebilir.',
+      'Dakika sıfır.',
+      'Telegram gruplarında günlük 3.000 ile 5.000 TL komisyon vaadiyle gençlerin IBAN hesapları kiralanıyor. İlk başta risksiz ek gelir gibi sunuluyor.',
+      'Peki neden bu kadar zahmete giriyorlar?',
+      'Çünkü şebeke kendi kimliğini gizlemek için parayı paravan hesaplara bölüyor, ara cüzdanlardan geçirip USDT kripto üzerinden soğuk cüzdana aktarıyor.',
+      'Dakika bir.',
+      'Banka sistemindeki şüpheli hareketler MASAK radarına takılıyor, hesaplarına bloke konuluyor ve bankacılık kara listesine giriyorsun.',
+      'Üç ay sonra.',
+      'Bir sabah telefonuna bir SMS geliyor ve nitelikli dolandırıcılık soruşturması kapsamında karakola ifadeye çağrılıyorsun.',
+      'TCK 158 kapsamında bilişim sistemleri kullanıldığında her mağdur şikayeti için 4 ile 10 yıl arası hapis cezası isteniyor.',
+      'Hesabına tanımadığın birinden para gelirse başka IBAN adresine gönderme, bankanı ara ve gönderene iade edilmesini talep et.',
+      'Bir sonraki otopside görüşmek üzere.',
+    ].join('\n\n');
+    const ep02Sentences = smartSplitSentences(ep02FullText, { maxWordsPerScene: 24 });
+    const ep02GroupedScenes = buildProportionalScenes(ep02Sentences, 68);
+    const ep02V5Plan = await planBaseTrackWithDirector({
+      scenes: ep02GroupedScenes,
+      lang: 'tr',
+      density: 'full',
+      tone: 'documentary',
+      illustrativeMix: 'balanced',
+      themePolicy: 'act_blocks',
+      forceLocal: true,
+    });
+    const ep02FullJson = JSON.stringify(ep02V5Plan.scenes);
+    assert.equal(/KARGO\s+BİLGİ|15\s*TL\s+işlem|işlem\s+ücretini/iu.test(ep02FullJson), false, 'KARGO BİLGİ / 15 TL işlem leaked into EP02 plan!');
+    for (let i = 0; i < ep02V5Plan.scenes.length; i++) {
+      const sc = ep02V5Plan.scenes[i];
+      const check = validateSceneSemantics(sc, sc.scriptExcerpt, ep02V5Plan.scenes, i, { lang: 'tr', fullScript: ep02FullText });
+      assert.equal(check.ok, true, `EP02 scene ${i} (${sc.template}/${sc.props?.sceneId || ''}) failed validateSceneSemantics: ${JSON.stringify(check)}`);
+    }
+
+    // Verify sms_thread_spoof renders cleanly with ZERO KARGO BİLGİ when given the police-summons SMS scene!
+    const smsScene = ep02V5Plan.scenes.find((s) => /karakola\s+ifadeye/iu.test(s.scriptExcerpt));
+    assert.ok(smsScene, 'Police-summons SMS scene missing from EP02 plan');
+    const smsPreview = await renderSinglePreviewFrame({
+      template: 'custom_scene',
+      props: {
+        sceneId: 'sms_thread_spoof',
+        senderName: 'RESMİ ÇAĞRI',
+        spoofMsg: 'Soruşturma dosyası kapsamında ifadeye çağrıldınız.',
+        theme: 'dark_slate',
+        lang: 'tr',
+      },
+      durationSec: 4.5,
+      timeRatio: 0.72,
+      format: 'png',
+    });
+    assert.ok(smsPreview.buffer.length > 8000, 'Cleaned sms_thread_spoof failed to render!');
+  });
+
   await closePreviewRunner();
-  console.log(`\nALL ${passed} V4.5 REGRESSION TESTS PASSED!\n`);
+  console.log(`\nALL ${passed} V5.0 REGRESSION TESTS PASSED!\n`);
 }
 
 runAll().catch(async (err) => {

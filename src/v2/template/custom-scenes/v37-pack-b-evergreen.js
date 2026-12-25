@@ -416,13 +416,13 @@ export const V38_PACK_B_EVERGREEN = [
         ? props.items.slice(0, 5)
         : isTr
           ? [
-              { label: 'Sahte Kargo & SMS Linkleri', value: 86, display: '%86', highlight: true },
+              { label: 'Sahte SMS & Bağlantılar', value: 86, display: '%86', highlight: true },
               { label: 'Sahte Banka Çağrıları', value: 54, display: '%54' },
               { label: 'Sosyal Medya Hesap Ele Geçirme', value: 39, display: '%39' },
               { label: 'Sahte E-Ticaret İlanları', value: 24, display: '%24' },
             ]
           : [
-              { label: 'Fake Parcel & SMS Links', value: 86, display: '86%', highlight: true },
+              { label: 'Fake SMS & Links', value: 86, display: '86%', highlight: true },
               { label: 'Impersonation Calls', value: 54, display: '54%' },
               { label: 'Account Takeovers', value: 39, display: '39%' },
               { label: 'Fake Listings', value: 24, display: '24%' },
@@ -769,7 +769,7 @@ export const V38_PACK_B_EVERGREEN = [
         : isTr
           ? [
               { tag: 'ESKİ YÖNTEM', title: 'Amatör & Tekil', detail: 'Elle yazılan hatalı mesajlar' },
-              { tag: 'DÖNÜŞÜM', title: 'Hazır Şablonlar', detail: 'Kopya banka & kargo sayfaları' },
+              { tag: 'DÖNÜŞÜM', title: 'Hazır Şablonlar', detail: 'Kopya banka & giriş sayfaları' },
               { tag: 'BUGÜN', title: 'Otomatik Sistem', detail: 'Canlı panel + toplu SMS ağı', active: true },
             ]
           : [
@@ -1135,7 +1135,7 @@ export const V38_PACK_B_EVERGREEN = [
       const lWin = ui.drawBrowserWindow(ctx, lx, y, bw, bh, {
         theme: th.isLight,
         mode: 'browser',
-        url: 'https://kargo-odeme.co',
+        url: fmt(props.url || 'https://giris-dogrulama.co', h),
       });
       ui.drawStatusPill(ctx, lWin.contentX + 28, lWin.contentY + 42, isTr ? 'KAYNAK' : 'SOURCE', { theme: th.isLight, variant: 'amber', fontSize: 15 });
       ctx.textAlign = 'left';

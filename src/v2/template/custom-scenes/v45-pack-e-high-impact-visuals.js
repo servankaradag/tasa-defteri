@@ -8,6 +8,13 @@
 
 import { drawElevatedSurface, drawAccentGradientBorder, getUiTheme } from '../realistic-ui-kit.js';
 
+function isMeaningfulSlotText(val) {
+  const s = String(val || '').trim();
+  if (s.length < 2) return false;
+  if (/^0?\d+[.)]?$/.test(s)) return false;
+  return /[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}/.test(s);
+}
+
 function fmt(text, h) {
   const clean = h.cleanDisplayText(String(text || ''));
   if (!clean) return '';
@@ -134,7 +141,7 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
           title: fmt(s?.title || s?.label || '', h),
           note: fmt(s?.note || s?.detail || '', h),
         }))
-        .filter((s) => s.title)
+        .filter((s) => isMeaningfulSlotText(s.title))
         .slice(0, 4);
       if (steps.length < 2) return;
 
@@ -272,9 +279,9 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
             ? { num: `0${idx + 1}`, text: fmt(r, h) }
             : { num: fmt(r?.num || `0${idx + 1}`, h), text: fmt(r?.text || r?.title || '', h) }
         )
-        .filter((r) => r.text)
+        .filter((r) => isMeaningfulSlotText(r.text))
         .slice(0, 4);
-      if (rules.length === 0) return;
+      if (rules.length < 2) return;
 
       const intro = h.enterBlock(t, 0.03, 0.34, 18);
       const lx = 136;

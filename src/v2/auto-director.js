@@ -2916,19 +2916,13 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
     tagRight = isTr ? 'NET' : 'NET';
   } else if (safeId === 'iceberg_hidden_layers') {
     const clauses = extractGroundedClauses(clean, 4);
+    const subClauses = clauses
+      .slice(1, 4)
+      .map((c) => cleanMidSentenceFragment(c, { lang, maxWords: 6, maxChars: 38 }))
+      .filter((c) => c && c.split(/\s+/).length >= 2);
     extra.surfaceLabel = cleanMidSentenceFragment(clauses[0] || clean, { lang, maxWords: 5, maxChars: 34 });
     extra.surfaceValue = metrics[0] ? normalizeDirectorCurrency(metrics[0].shortLabel) : '';
-    const subClauses = clauses.slice(1, 4).map((c) => cleanMidSentenceFragment(c, { lang, maxWords: 5, maxChars: 36 })).filter(Boolean);
-    const kws = extractContentWords(clean).slice(1, 4).map((w) => toTitlePhrase(w, lang));
-    extra.hiddenLayers =
-      subClauses.length >= 2
-        ? subClauses
-        : kws.length >= 2
-          ? kws
-          : [
-              cleanMidSentenceFragment(clean, { lang, maxWords: 5, maxChars: 34 }),
-              isTr ? 'Arka Plandaki Asıl Risk' : 'Hidden Underlying Risk',
-            ];
+    extra.hiddenLayers = subClauses.length >= 2 ? subClauses : [];
     tagLeft = extra.surfaceLabel;
     tagRight = extra.hiddenLayers.join(' | ');
   } else if (safeId === 'magnifying_glass_scan') {
@@ -2987,7 +2981,22 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
     badgeText = isTr ? '3D SECURE TUZAĞI' : 'OTP TRAP';
     if (curr) extra.amount = curr.shortLabel;
   } else if (safeId === 'sms_thread_spoof') {
-    badgeText = isTr ? 'SMS BAŞLIK TAKLİDİ' : 'SENDER ID SPOOF';
+    badgeText = isTr ? 'SMS BİLDİRİMİ' : 'SMS ALERT';
+    extra.senderName = /karakol|emniyet|polis|savcı|mahkeme|adliye|uyap/iu.test(clean)
+      ? (isTr ? 'RESMİ ÇAĞRI' : 'OFFICIAL NOTICE')
+      : /banka|hesap|bloke|kart/iu.test(clean)
+        ? (isTr ? 'BANKA BİLDİRİMİ' : 'BANK ALERT')
+        : /kargo|paket|teslimat/iu.test(clean)
+          ? (isTr ? 'TESLİMAT BİLGİ' : 'DELIVERY')
+          : (isTr ? 'BİLDİRİM' : 'MESSAGES');
+    extra.legitMsg1 = /eski\s+mesaj|aynı\s+sohbet|sms\s+spoofing|gönderici\s+başlığı/iu.test(clean)
+      ? (isTr ? 'Önceki resmi bilgilendirme kaydı.' : 'Previous verified notice on thread.')
+      : '';
+    extra.legitMsg2 = '';
+    extra.spoofMsg = cleanMidSentenceFragment(clean, { lang, maxWords: 12, maxChars: 86 });
+    extra.senderTag = /spoof|sahte|taklit|oltalama/iu.test(clean)
+      ? (isTr ? 'SAHTE BAŞLIKLA SIZDI' : 'SPOOFED INJECTION')
+      : (isTr ? 'YENİ SMS BİLDİRİMİ' : 'NEW SMS ALERT');
   } else if (safeId === 'fake_loading_spinner') {
     badgeText = isTr ? 'SAHTE BEKLEME' : 'FAKE LOADING';
   } else if (safeId === 'card_cvv_anatomy') {
@@ -3240,103 +3249,97 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
       extra.requireGroundedData = true;
     }
   } else if (safeId === 'cause_effect_chain') {
-    const clauses = extractGroundedClauses(clean, 3);
-    const toStep = (c, fallback) => {
-      const t = cleanMidSentenceFragment(c || fallback, { lang, maxWords: 5, maxChars: 34 });
+    const clauses = extractGroundedClauses(clean, 3).filter((c) => c.split(/\s+/).length >= 2);
+    const toStep = (c) => {
+      const t = cleanMidSentenceFragment(c, { lang, maxWords: 5, maxChars: 36 });
       const d = c && c.length > t.length + 6 ? cleanMidSentenceFragment(c, { lang, maxWords: 10, maxChars: 68 }) : '';
       return { title: t, detail: d !== t ? d : '' };
     };
+    // V5.0: NEVER mechanically split a single clause at midpoint! Require >=2 real clauses.
     if (clauses.length >= 3) {
-      extra.step1 = toStep(clauses[0], '');
-      extra.step2 = toStep(clauses[1], '');
-      extra.step3 = toStep(clauses[2], '');
+      extra.step1 = toStep(clauses[0]);
+      extra.step2 = toStep(clauses[1]);
+      extra.step3 = toStep(clauses[2]);
     } else if (clauses.length === 2) {
-      extra.step1 = toStep(clauses[0], '');
-      extra.step2 = toStep(clauses[1], '');
-    } else {
-      const ws = clean.split(/\s+/).filter(Boolean);
-      const mid = Math.max(2, Math.floor(ws.length / 2));
-      extra.step1 = { title: cleanMidSentenceFragment(ws.slice(0, mid).join(' '), { lang, maxWords: 5, maxChars: 34 }), detail: '' };
-      extra.step2 = { title: cleanMidSentenceFragment(ws.slice(mid).join(' '), { lang, maxWords: 6, maxChars: 38 }), detail: '' };
+      extra.step1 = toStep(clauses[0]);
+      extra.step2 = toStep(clauses[1]);
     }
   } else if (safeId === 'myth_vs_fact_split') {
     const parts = clean
-      .split(/(?:^|[^\p{L}\p{N}])(?:ama|oysa|fakat|ancak|aslında|gerçekte|yerine|aksine|but|however|actually|instead)(?=$|[^\p{L}\p{N}])|[,;:—–]/iu)
+      .split(/(?:^|[^\p{L}\p{N}])(?:ama|oysa|fakat|ancak|aslında|gerçekte|yerine|aksine|değil|but|however|actually|instead)(?=$|[^\p{L}\p{N}])|[,;:—–]/iu)
       .map((c) => cleanMidSentenceFragment(c, { lang, maxWords: 8, maxChars: 56 }))
       .filter((c) => c && c.split(/\s+/).length >= 2);
     extra.mythTitle = isTr ? 'Görünen İddia' : 'Surface Claim';
     extra.factTitle = isTr ? 'Gerçek Tablo' : 'Actual Reality';
-    extra.mythPoints = parts.length >= 2 ? [parts[0]] : [cleanMidSentenceFragment(clean, { lang, maxWords: 7, maxChars: 52 })];
-    extra.factPoints = parts.length >= 2 ? parts.slice(1, 3) : [caption || cleanMidSentenceFragment(clean, { lang, maxWords: 8, maxChars: 56 })];
+    // V5.0: Require 2 genuinely distinct sides (never duplicate single phrase!)
+    if (parts.length >= 2) {
+      extra.mythPoints = [parts[0]];
+      extra.factPoints = parts.slice(1, 3);
+    } else {
+      extra.mythPoints = [];
+      extra.factPoints = [];
+    }
   } else if (safeId === 'consequence_cascade') {
-    const clauses = extractGroundedClauses(clean, 4);
-    const trig = clauses[0] || clean;
-    extra.trigger = {
-      title: cleanMidSentenceFragment(trig, { lang, maxWords: 5, maxChars: 36 }),
-      detail: trig.length > 42 ? cleanMidSentenceFragment(trig, { lang, maxWords: 9, maxChars: 64 }) : '',
-    };
-    const rest = clauses.slice(1);
-    if (rest.length >= 2) {
-      extra.effects = rest.slice(0, 4).map((c) => ({
+    const clauses = extractGroundedClauses(clean, 4).filter((c) => c.split(/\s+/).length >= 2);
+    if (clauses.length >= 3) {
+      const trig = clauses[0];
+      extra.trigger = {
+        title: cleanMidSentenceFragment(trig, { lang, maxWords: 5, maxChars: 36 }),
+        detail: trig.length > 42 ? cleanMidSentenceFragment(trig, { lang, maxWords: 9, maxChars: 64 }) : '',
+      };
+      extra.effects = clauses.slice(1, 5).map((c) => ({
         title: cleanMidSentenceFragment(c, { lang, maxWords: 6, maxChars: 44 }),
         detail: '',
       }));
     } else {
-      const keywords = extractContentWords(clean).slice(0, 3);
-      extra.effects =
-        keywords.length >= 2
-          ? keywords.map((kw) => ({ title: toTitlePhrase(kw, lang), detail: '' }))
-          : [
-              { title: cleanMidSentenceFragment(clean, { lang, maxWords: 6, maxChars: 44 }), detail: '' },
-              { title: isTr ? 'Doğrudan Hukuki ve Mali Etki' : 'Direct Legal & Financial Impact', detail: '' },
-            ];
+      extra.trigger = null;
+      extra.effects = [];
     }
   } else if (safeId === 'spotlight_dossier_profile') {
-    const clauses = extractGroundedClauses(clean, 4);
-    extra.centerTitle = cleanMidSentenceFragment(clauses[0] || clean, { lang, maxWords: 4, maxChars: 28 });
-    extra.centerSub = metrics[0] ? normalizeDirectorCurrency(metrics[0].shortLabel) : '';
-    const kwSignals = extractContentWords(clean).slice(0, 4).map((w) => ({ title: toTitlePhrase(w, lang), detail: '' }));
-    extra.signals =
-      clauses.length >= 3
-        ? clauses.slice(0, 4).map((c) => ({ title: cleanMidSentenceFragment(c, { lang, maxWords: 4, maxChars: 30 }), detail: '' }))
-        : kwSignals.length >= 2
-          ? kwSignals
-          : [{ title: extra.centerTitle, detail: '' }, { title: caption || cleanMidSentenceFragment(clean, { lang, maxWords: 5, maxChars: 32 }), detail: '' }];
-  } else if (safeId === 'funnel_breakdown') {
-    const sorted = [...metrics].sort((a, b) => b.toValue - a.toValue);
-    const clauses = extractGroundedClauses(clean, 3);
-    if (sorted.length >= 2) {
-      extra.stages = sorted.slice(0, 3).map((m, idx) => ({
-        label: cleanMidSentenceFragment(clauses[idx] || m.badge || clean, { lang, maxWords: 5, maxChars: 36 }),
-        value: normalizeDirectorCurrency(m.shortLabel),
-        note: '',
+    const clauses = extractGroundedClauses(clean, 4).filter((c) => c.split(/\s+/).length >= 2);
+    if (clauses.length >= 3) {
+      extra.centerTitle = cleanMidSentenceFragment(clauses[0], { lang, maxWords: 4, maxChars: 28 });
+      extra.centerSub = metrics[0] ? normalizeDirectorCurrency(metrics[0].shortLabel) : '';
+      extra.signals = clauses.slice(1, 5).map((c) => ({
+        title: cleanMidSentenceFragment(c, { lang, maxWords: 4, maxChars: 30 }),
+        detail: '',
       }));
     } else {
-      extra.stages = (clauses.length >= 2 ? clauses : [clean]).slice(0, 3).map((c, idx) => ({
+      extra.centerTitle = '';
+      extra.signals = [];
+    }
+  } else if (safeId === 'funnel_breakdown') {
+    const sorted = [...metrics].sort((a, b) => b.toValue - a.toValue);
+    const clauses = extractGroundedClauses(clean, 3).filter((c) => c.split(/\s+/).length >= 2);
+    if (sorted.length >= 2) {
+      extra.stages = sorted.slice(0, 3).map((m, idx) => ({
+        label: cleanMidSentenceFragment(clauses[idx] || m.badge || '', { lang, maxWords: 5, maxChars: 36 }),
+        value: normalizeDirectorCurrency(m.shortLabel),
+        note: '',
+      })).filter((s) => s.label && s.label.length >= 2);
+    } else if (clauses.length >= 3) {
+      extra.stages = clauses.slice(0, 3).map((c, idx) => ({
         label: cleanMidSentenceFragment(c, { lang, maxWords: 6, maxChars: 42 }),
         value: `0${idx + 1}`,
         note: '',
       }));
+    } else {
+      extra.stages = [];
     }
   } else if (safeId === 'risk_multiplier_bars') {
     const sorted = [...metrics].sort((a, b) => a.toValue - b.toValue);
-    const clauses = extractGroundedClauses(clean, 4);
+    const clauses = extractGroundedClauses(clean, 4).filter((c) => c.split(/\s+/).length >= 2);
     extra.title = cleanMidSentenceFragment(clean, { lang, maxWords: 7, maxChars: 48 });
     if (sorted.length >= 2) {
       extra.bars = sorted.slice(0, 4).map((m, idx, arr) => ({
-        label: cleanMidSentenceFragment(clauses[idx] || m.badge || '', { lang, maxWords: 3, maxChars: 22 }),
+        label: cleanMidSentenceFragment(clauses[idx] || m.badge || '', { lang, maxWords: 4, maxChars: 26 }),
         value: normalizeDirectorCurrency(m.shortLabel),
         numericValue: m.toValue,
         highlight: idx === arr.length - 1,
-      }));
+      })).filter((b) => b.label);
     } else {
-      const pts = clauses.length >= 2 ? clauses.slice(0, 3) : extractContentWords(clean).slice(0, 3).map((w) => toTitlePhrase(w, lang));
-      extra.bars = pts.map((p, idx, arr) => ({
-        label: cleanMidSentenceFragment(p, { lang, maxWords: 3, maxChars: 22 }),
-        value: `${idx + 1}×`,
-        numericValue: idx + 1,
-        highlight: idx === arr.length - 1,
-      }));
+      // V5.0: NEVER fabricate 1x/2x/3x bars from chopped words!
+      extra.bars = [];
     }
   } else if (safeId === 'decision_fork') {
     const derived = deriveDecisionBranchFromText(clean, lang);
@@ -3347,75 +3350,96 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
       extra.rightTitle = isTr ? 'Doğru Refleks' : 'Safe Reflex';
       extra.rightDetail = derived.rightDesc;
     } else {
-      const clauses = extractGroundedClauses(clean, 3);
-      extra.situation = cleanMidSentenceFragment(clauses[0] || clean, { lang, maxWords: 7, maxChars: 52 });
-      extra.wrongTitle = isTr ? 'Yanlış Refleks' : 'Wrong Move';
-      extra.wrongDetail = cleanMidSentenceFragment(clauses[1] || clean, { lang, maxWords: 8, maxChars: 58 });
-      extra.rightTitle = isTr ? 'Doğru Hamle' : 'Right Reflex';
-      extra.rightDetail = cleanMidSentenceFragment(clauses[2] || clauses[0] || clean, { lang, maxWords: 8, maxChars: 58 });
+      const clauses = extractGroundedClauses(clean, 3).filter((c) => c.split(/\s+/).length >= 2);
+      if (clauses.length >= 3) {
+        extra.situation = cleanMidSentenceFragment(clauses[0], { lang, maxWords: 7, maxChars: 52 });
+        extra.wrongTitle = isTr ? 'Yanlış Refleks' : 'Wrong Move';
+        extra.wrongDetail = cleanMidSentenceFragment(clauses[1], { lang, maxWords: 8, maxChars: 58 });
+        extra.rightTitle = isTr ? 'Doğru Hamle' : 'Right Reflex';
+        extra.rightDetail = cleanMidSentenceFragment(clauses[2], { lang, maxWords: 8, maxChars: 58 });
+      } else {
+        extra.situation = '';
+        extra.wrongTitle = '';
+        extra.wrongDetail = '';
+        extra.rightTitle = '';
+        extra.rightDetail = '';
+      }
     }
   } else if (safeId === 'entity_network_radar') {
-    const clauses = extractGroundedClauses(clean, 5);
-    const kws = extractContentWords(clean).slice(0, 5);
-    extra.hub = {
-      title: cleanMidSentenceFragment(clauses[0] || (kws[0] ? toTitlePhrase(kws[0], lang) : clean), { lang, maxWords: 4, maxChars: 26 }),
-      sub: metrics[0] ? normalizeDirectorCurrency(metrics[0].shortLabel) : '',
-    };
-    const nodePool = clauses.length >= 3 ? clauses.slice(0, 4) : kws.slice(0, 4).map((w) => toTitlePhrase(w, lang));
-    extra.nodes = nodePool.map((lbl, idx, arr) => ({
-      label: cleanMidSentenceFragment(lbl, { lang, maxWords: 4, maxChars: 26 }),
-      sub: '',
-      danger: idx === arr.length - 1,
-    }));
-  } else if (safeId === 'timeline_horizontal_steps') {
-    const clauses = extractGroundedClauses(clean, 4);
-    const items = clauses.length >= 2 ? clauses.slice(0, 4) : [clean];
-    extra.steps = items.map((c, idx) => ({
-      tag: `0${idx + 1}`,
-      title: cleanMidSentenceFragment(c, { lang, maxWords: 4, maxChars: 30 }),
-      note: c.length > 34 ? cleanMidSentenceFragment(c, { lang, maxWords: 8, maxChars: 54 }) : '',
-    }));
-    if (extra.steps.length < 2) {
-      const ws = clean.split(/\s+/).filter(Boolean);
-      const mid = Math.max(2, Math.floor(ws.length / 2));
-      extra.steps = [
-        { tag: '01', title: cleanMidSentenceFragment(ws.slice(0, mid).join(' '), { lang, maxWords: 4, maxChars: 30 }), note: '' },
-        { tag: '02', title: cleanMidSentenceFragment(ws.slice(mid).join(' '), { lang, maxWords: 5, maxChars: 34 }), note: '' },
-      ];
+    const clauses = extractGroundedClauses(clean, 5).filter((c) => c.split(/\s+/).length >= 2);
+    if (clauses.length >= 3) {
+      extra.hub = {
+        title: cleanMidSentenceFragment(clauses[0], { lang, maxWords: 4, maxChars: 26 }),
+        sub: metrics[0] ? normalizeDirectorCurrency(metrics[0].shortLabel) : '',
+      };
+      extra.nodes = clauses.slice(1, 5).map((lbl, idx, arr) => ({
+        label: cleanMidSentenceFragment(lbl, { lang, maxWords: 4, maxChars: 26 }),
+        sub: '',
+        danger: idx === arr.length - 1,
+      }));
+    } else {
+      extra.hub = null;
+      extra.nodes = [];
     }
+  } else if (safeId === 'timeline_horizontal_steps') {
+    const clauses = extractGroundedClauses(clean, 4).filter((c) => c.split(/\s+/).length >= 2);
+    // V5.0: Require >= 2 genuine multi-word clauses; NEVER chop a single short sentence in half!
+    extra.steps =
+      clauses.length >= 2
+        ? clauses.slice(0, 4).map((c, idx) => ({
+            tag: `0${idx + 1}`,
+            title: cleanMidSentenceFragment(c, { lang, maxWords: 5, maxChars: 34 }),
+            note: c.length > 38 ? cleanMidSentenceFragment(c, { lang, maxWords: 8, maxChars: 54 }) : '',
+          }))
+        : [];
   } else if (safeId === 'checklist_shield_rules') {
-    const clauses = extractGroundedClauses(clean, 4);
+    const clauses = extractGroundedClauses(clean, 4).filter((c) => c.split(/\s+/).length >= 2);
     extra.title = cleanMidSentenceFragment(clauses[0] || clean, { lang, maxWords: 4, maxChars: 28 });
-    const ruleSrc = clauses.length >= 2 ? clauses.slice(0, 4) : [clean];
-    extra.rules = ruleSrc.map((c, idx) => ({
-      num: `0${idx + 1}`,
-      text: cleanMidSentenceFragment(c, { lang, maxWords: 9, maxChars: 64 }),
-    }));
+    extra.rules =
+      clauses.length >= 2
+        ? clauses.slice(0, 4).map((c, idx) => ({
+            num: `0${idx + 1}`,
+            text: cleanMidSentenceFragment(c, { lang, maxWords: 9, maxChars: 64 }),
+          }))
+        : [];
   } else if (safeId === 'versus_balance_scale') {
     const sorted = [...metrics].sort((a, b) => a.toValue - b.toValue);
-    const clauses = extractGroundedClauses(clean, 3);
-    extra.lightValue = sorted[0] ? normalizeDirectorCurrency(sorted[0].shortLabel) : '';
-    extra.heavyValue = sorted.length >= 2 ? normalizeDirectorCurrency(sorted[sorted.length - 1].shortLabel) : '';
-    extra.lightLabel = cleanMidSentenceFragment(clauses[0] || clean, { lang, maxWords: 5, maxChars: 36 });
-    extra.heavyLabel = cleanMidSentenceFragment(clauses[1] || clean, { lang, maxWords: 5, maxChars: 36 });
+    const clauses = extractGroundedClauses(clean, 3).filter((c) => c.split(/\s+/).length >= 2);
+    if (sorted.length >= 2 || clauses.length >= 2) {
+      extra.lightValue = sorted[0] ? normalizeDirectorCurrency(sorted[0].shortLabel) : '';
+      extra.heavyValue = sorted.length >= 2 ? normalizeDirectorCurrency(sorted[sorted.length - 1].shortLabel) : '';
+      extra.lightLabel = cleanMidSentenceFragment(clauses[0] || (sorted[0]?.badge || ''), { lang, maxWords: 5, maxChars: 36 });
+      extra.heavyLabel = cleanMidSentenceFragment(clauses[1] || (sorted[sorted.length - 1]?.badge || ''), { lang, maxWords: 5, maxChars: 36 });
+    } else {
+      extra.lightLabel = '';
+      extra.heavyLabel = '';
+    }
   } else if (safeId === 'percentage_donut_gauge') {
+    // V5.0: NEVER fabricate %80 when sentence has no real percentage!
     const pctM = metrics.find((m) => m.unitType === 'percent');
-    const clauses = extractGroundedClauses(clean, 3);
-    extra.percent = pctM ? Math.min(100, Math.max(5, Math.round(pctM.toValue))) : 80;
-    extra.centerLabel = cleanMidSentenceFragment(clauses[0] || clean, { lang, maxWords: 3, maxChars: 22 });
-    extra.breakdown = (clauses.length >= 2 ? clauses.slice(0, 3) : [clean]).map((c) => ({
-      label: cleanMidSentenceFragment(c, { lang, maxWords: 5, maxChars: 36 }),
-      value: '',
-    }));
+    const clauses = extractGroundedClauses(clean, 3).filter((c) => c.split(/\s+/).length >= 2);
+    if (pctM) {
+      extra.percent = Math.min(100, Math.max(1, Math.round(pctM.toValue)));
+      extra.centerLabel = cleanMidSentenceFragment(clauses[0] || pctM.badge || clean, { lang, maxWords: 3, maxChars: 22 });
+      extra.breakdown = clauses.slice(0, 3).map((c) => ({
+        label: cleanMidSentenceFragment(c, { lang, maxWords: 5, maxChars: 36 }),
+        value: '',
+      }));
+    } else {
+      extra.percent = 0;
+      extra.centerLabel = '';
+      extra.breakdown = [];
+    }
   } else if (safeId === 'bank_ledger_freeze') {
-    const clauses = extractGroundedClauses(clean, 3);
-    const kws = extractContentWords(clean).slice(0, 3);
-    const rowSrc = clauses.length >= 2 ? clauses : kws.map((w) => toTitlePhrase(w, lang));
-    extra.rows = rowSrc.slice(0, 3).map((lbl, idx) => ({
-      label: cleanMidSentenceFragment(lbl, { lang, maxWords: 6, maxChars: 44 }),
-      amount: metrics[idx] ? normalizeDirectorCurrency(metrics[idx].shortLabel) : '',
-      status: idx === rowSrc.length - 1 ? (isTr ? 'İNCELEMEDE' : 'FLAGGED') : '',
-    }));
+    const clauses = extractGroundedClauses(clean, 3).filter((c) => c.split(/\s+/).length >= 2);
+    extra.rows =
+      clauses.length >= 2
+        ? clauses.slice(0, 3).map((lbl, idx) => ({
+            label: cleanMidSentenceFragment(lbl, { lang, maxWords: 6, maxChars: 44 }),
+            amount: metrics[idx] ? normalizeDirectorCurrency(metrics[idx].shortLabel) : '',
+            status: idx === clauses.length - 1 ? (isTr ? 'İNCELEMEDE' : 'FLAGGED') : '',
+          }))
+        : [];
     extra.stampLabel = /bloke|dondur/iu.test(clean) ? (isTr ? 'BLOKE EDİLDİ' : 'FROZEN') : (isTr ? 'İNCELEME' : 'UNDER REVIEW');
   } else if (safeId === 'legal_article_card') {
     const codeM = clean.match(/\b(?:TCK|TBK|VUK|CMK|MASAK)\s*\d+(?:\/[\da-z-]+)?/iu);
@@ -3424,52 +3448,69 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
     extra.penalty = penM ? penM[0] : (metrics[0] ? normalizeDirectorCurrency(metrics[0].shortLabel) : cleanMidSentenceFragment(clean, { lang, maxWords: 4, maxChars: 28 }));
     extra.summary = cleanMidSentenceFragment(clean, { lang, maxWords: 12, maxChars: 84 });
   } else if (safeId === 'psych_trigger_meter') {
-    const clauses = extractGroundedClauses(clean, 3);
-    const kws = extractContentWords(clean).slice(0, 3).map((w) => toTitlePhrase(w, lang));
-    const list = clauses.length >= 2 ? clauses.slice(0, 3) : kws.length >= 2 ? kws : [clean];
-    extra.triggers = list.map((lbl, idx, arr) => ({
-      label: cleanMidSentenceFragment(lbl, { lang, maxWords: 5, maxChars: 38 }),
-      level: 62 + idx * 16,
-      tone: idx === arr.length - 1 ? 'danger' : 'amber',
-    }));
+    // V5.0: NEVER chop random sentence words into %62/%78/%94! ONLY emit real conceptual psychological triggers!
+    const lowP = clean.toLocaleLowerCase('tr-TR');
+    const conceptualTriggers = [];
+    if (/kolay\s+(?:para|kazanç|gelir)|komisyon|zahmetsiz|hızlı\s+kazanç|easy\s+money/iu.test(lowP)) {
+      conceptualTriggers.push({ label: isTr ? 'Kolay Kazanç Vaadi' : 'Easy Money Bait', level: 82, tone: 'amber' });
+    }
+    if (/aciliyet|acele|hemen|dakika|süre|vakit|panik|urgency|rush|panic/iu.test(lowP)) {
+      conceptualTriggers.push({ label: isTr ? 'Aciliyet Baskısı' : 'Urgency Pressure', level: 88, tone: 'danger' });
+    }
+    if (/korku|tehdit|ceza|bloke|panik|kaybetme|fear|threat/iu.test(lowP)) {
+      conceptualTriggers.push({ label: isTr ? 'Korku & Panik Tetiklemesi' : 'Fear Trigger', level: 86, tone: 'danger' });
+    }
+    if (/güven|resmi|kurumsal|yasal|şirket|masum|trust|official|legitimate/iu.test(lowP)) {
+      conceptualTriggers.push({ label: isTr ? 'Sahte Kurumsal Güvence' : 'False Institutional Trust', level: 76, tone: 'amber' });
+    }
+    if (/mantık|dikkat|yorgun|sorgula|algı|psikoloji|manipül|karar\s+mekaniz|cognitive|attention/iu.test(lowP)) {
+      conceptualTriggers.push({ label: isTr ? 'Mantık Filtresi Kapanması' : 'Critical Filter Bypass', level: 90, tone: 'danger' });
+    }
+    extra.triggers = conceptualTriggers.length >= 2 ? conceptualTriggers.slice(0, 3) : [];
   } else if (safeId === 'before_after_state') {
     const parts = clean
       .split(/(?:^|[^\p{L}\p{N}])(?:ama|oysa|fakat|ancak|sonra|ardından|yerine|aslında|but|then|instead|now)(?=$|[^\p{L}\p{N}])|[,;:—–]/iu)
       .map((c) => cleanMidSentenceFragment(c, { lang, maxWords: 7, maxChars: 52 }))
       .filter((c) => c && c.split(/\s+/).length >= 2);
-    extra.beforeTitle = parts[0] || cleanMidSentenceFragment(clean, { lang, maxWords: 5, maxChars: 36 });
-    extra.beforeDetail = '';
-    extra.afterTitle = parts[1] || cleanMidSentenceFragment(clean, { lang, maxWords: 6, maxChars: 42 });
-    extra.afterDetail = parts[2] || '';
+    // V5.0: Require 2 distinct states (NEVER copy parts[0] onto afterTitle!)
+    if (parts.length >= 2) {
+      extra.beforeTitle = parts[0];
+      extra.beforeDetail = '';
+      extra.afterTitle = parts[1];
+      extra.afterDetail = parts[2] || '';
+    } else {
+      extra.beforeTitle = '';
+      extra.afterTitle = '';
+    }
   } else if (safeId === 'alert_radar_pulse') {
-    const clauses = extractGroundedClauses(clean, 4);
-    const kws = extractContentWords(clean).slice(0, 4).map((w) => toTitlePhrase(w, lang));
-    extra.exposedTarget = cleanMidSentenceFragment(clauses[0] || kws[0] || clean, { lang, maxWords: 4, maxChars: 28 });
-    extra.exposedSub = clauses[1] ? cleanMidSentenceFragment(clauses[1], { lang, maxWords: 5, maxChars: 34 }) : '';
-    extra.hiddenNodes = (clauses.length >= 3 ? clauses.slice(1, 5) : kws.slice(1, 5)).map((c) =>
-      cleanMidSentenceFragment(c, { lang, maxWords: 3, maxChars: 22 })
-    );
+    const clauses = extractGroundedClauses(clean, 4).filter((c) => c.split(/\s+/).length >= 2);
+    if (clauses.length >= 3) {
+      extra.exposedTarget = cleanMidSentenceFragment(clauses[0], { lang, maxWords: 4, maxChars: 28 });
+      extra.exposedSub = cleanMidSentenceFragment(clauses[1], { lang, maxWords: 5, maxChars: 34 });
+      extra.hiddenNodes = clauses.slice(1, 5).map((c) => cleanMidSentenceFragment(c, { lang, maxWords: 4, maxChars: 26 }));
+    } else {
+      extra.exposedTarget = '';
+      extra.hiddenNodes = [];
+    }
   } else if (safeId === 'stat_trio_strip') {
-    const clauses = extractGroundedClauses(clean, 3);
+    const clauses = extractGroundedClauses(clean, 3).filter((c) => c.split(/\s+/).length >= 2);
+    // V5.0: ONLY populate stat_trio_strip from >= 2 real spoken metrics (NEVER word-chopped 01/02/03!)
     if (metrics.length >= 2) {
       extra.stats = metrics.slice(0, 3).map((m, idx, arr) => ({
         value: normalizeDirectorCurrency(m.shortLabel),
         label: cleanMidSentenceFragment(clauses[idx] || m.badge || '', { lang, maxWords: 4, maxChars: 28 }),
         accent: idx === arr.length - 1 ? 'danger' : idx === 1 ? 'amber' : 'none',
-      }));
+      })).filter((s) => s.value && s.label);
     } else {
-      const pts = clauses.length >= 2 ? clauses.slice(0, 3) : extractContentWords(clean).slice(0, 3).map((w) => toTitlePhrase(w, lang));
-      extra.stats = pts.map((p, idx, arr) => ({
-        value: `0${idx + 1}`,
-        label: cleanMidSentenceFragment(p, { lang, maxWords: 5, maxChars: 34 }),
-        accent: idx === arr.length - 1 ? 'danger' : idx === 1 ? 'amber' : 'none',
-      }));
+      extra.stats = [];
     }
   } else if (safeId === 'chain_weakest_link') {
-    const clauses = extractGroundedClauses(clean, 4);
-    const kws = extractContentWords(clean).slice(0, 4).map((w) => toTitlePhrase(w, lang));
-    const list = clauses.length >= 3 ? clauses.slice(0, 4) : kws.length >= 3 ? kws : clauses.length >= 2 ? clauses : [clean];
-    extra.links = list.map((l) => cleanMidSentenceFragment(l, { lang, maxWords: 4, maxChars: 28 }));
+    const clauses = extractGroundedClauses(clean, 4).filter((c) => c.split(/\s+/).length >= 2);
+    // V5.0: Require >= 3 genuine multi-word clauses; NEVER chop single words ("Türk" / "Ceza" / "Kanunu")!
+    extra.links =
+      clauses.length >= 3
+        ? clauses.slice(0, 4).map((l) => cleanMidSentenceFragment(l, { lang, maxWords: 4, maxChars: 28 }))
+        : [];
     extra.weakIndex = Math.max(0, extra.links.length - 1);
   } else if (safeId === 'quote_verdict_spotlight') {
     const parts = clean
@@ -3480,34 +3521,48 @@ function buildCustomScenePropsForText(sceneId, text, { lang = 'en', hatchWipe = 
     extra.speaker = '';
     extra.realityNote = parts[1] || '';
   } else if (safeId === 'evidence_timeline_grid') {
-    const clauses = extractGroundedClauses(clean, 3);
-    extra.events = (clauses.length >= 2 ? clauses : [clean]).slice(0, 3).map((c, idx) => ({
-      time: `0${idx + 1}`,
-      title: cleanMidSentenceFragment(c, { lang, maxWords: 6, maxChars: 44 }),
-      note: '',
-    }));
+    const clauses = extractGroundedClauses(clean, 3).filter((c) => c.split(/\s+/).length >= 2);
+    extra.events =
+      clauses.length >= 2
+        ? clauses.slice(0, 3).map((c, idx) => ({
+            time: `0${idx + 1}`,
+            title: cleanMidSentenceFragment(c, { lang, maxWords: 6, maxChars: 44 }),
+            note: '',
+          }))
+        : [];
   } else if (safeId === 'cost_vs_penalty_bars') {
     const sorted = [...metrics].sort((a, b) => a.toValue - b.toValue);
-    const clauses = extractGroundedClauses(clean, 2);
-    extra.gainLabel = cleanMidSentenceFragment(clauses[0] || clean, { lang, maxWords: 5, maxChars: 38 });
-    extra.gainValue = sorted[0] ? normalizeDirectorCurrency(sorted[0].shortLabel) : '';
-    extra.costLabel = cleanMidSentenceFragment(clauses[1] || clean, { lang, maxWords: 5, maxChars: 38 });
-    extra.costValue = sorted.length >= 2 ? normalizeDirectorCurrency(sorted[sorted.length - 1].shortLabel) : '';
+    const clauses = extractGroundedClauses(clean, 2).filter((c) => c.split(/\s+/).length >= 2);
+    if (sorted.length >= 2 || clauses.length >= 2) {
+      extra.gainLabel = cleanMidSentenceFragment(clauses[0] || (sorted[0]?.badge || ''), { lang, maxWords: 5, maxChars: 38 });
+      extra.gainValue = sorted[0] ? normalizeDirectorCurrency(sorted[0].shortLabel) : '';
+      extra.costLabel = cleanMidSentenceFragment(clauses[1] || (sorted[sorted.length - 1]?.badge || ''), { lang, maxWords: 5, maxChars: 38 });
+      extra.costValue = sorted.length >= 2 ? normalizeDirectorCurrency(sorted[sorted.length - 1].shortLabel) : '';
+    } else {
+      extra.gainLabel = '';
+      extra.costLabel = '';
+    }
   } else if (safeId === 'pressure_funnel_card') {
-    const clauses = extractGroundedClauses(clean, 3);
+    const clauses = extractGroundedClauses(clean, 3).filter((c) => c.split(/\s+/).length >= 2);
     extra.title = cleanMidSentenceFragment(clauses[0] || clean, { lang, maxWords: 6, maxChars: 44 });
-    extra.steps = (clauses.length >= 2 ? clauses : [clean]).slice(0, 3).map((c) => ({
-      label: cleanMidSentenceFragment(c, { lang, maxWords: 6, maxChars: 44 }),
-      detail: '',
-    }));
+    extra.steps =
+      clauses.length >= 2
+        ? clauses.slice(0, 3).map((c) => ({
+            label: cleanMidSentenceFragment(c, { lang, maxWords: 6, maxChars: 44 }),
+            detail: '',
+          }))
+        : [];
   } else if (safeId === 'shadow_actor_hierarchy') {
-    const clauses = extractGroundedClauses(clean, 4);
-    const kws = extractContentWords(clean).slice(0, 4).map((w) => toTitlePhrase(w, lang));
-    extra.topActor = cleanMidSentenceFragment(clauses[0] || kws[0] || clean, { lang, maxWords: 4, maxChars: 28 });
-    extra.midActors = (clauses.length >= 3 ? clauses.slice(1, 3) : kws.slice(1, 3)).map((c) =>
-      cleanMidSentenceFragment(c, { lang, maxWords: 3, maxChars: 24 })
-    );
-    extra.bottomTarget = cleanMidSentenceFragment(clauses[clauses.length - 1] || kws[kws.length - 1] || clean, { lang, maxWords: 4, maxChars: 30 });
+    const clauses = extractGroundedClauses(clean, 4).filter((c) => c.split(/\s+/).length >= 2);
+    if (clauses.length >= 3) {
+      extra.topActor = cleanMidSentenceFragment(clauses[0], { lang, maxWords: 4, maxChars: 28 });
+      extra.midActors = clauses.slice(1, 3).map((c) => cleanMidSentenceFragment(c, { lang, maxWords: 3, maxChars: 24 }));
+      extra.bottomTarget = cleanMidSentenceFragment(clauses[clauses.length - 1], { lang, maxWords: 4, maxChars: 30 });
+    } else {
+      extra.topActor = '';
+      extra.midActors = [];
+      extra.bottomTarget = '';
+    }
   } else if (safeId === 'warning_rule_callout') {
     const clauses = extractGroundedClauses(clean, 2);
     extra.ruleCode = isTr ? 'KRİTİK KURAL' : 'CRITICAL RULE';
@@ -6764,6 +6819,15 @@ function enforceDirectorGuardrails(
             }
             if (candId === 'pros_cons_matrix' && !/(?:^|[^\p{L}\p{N}])(?:ama|oysa|fakat|ancak|yerine|karşısında|but|however|whereas|instead)(?=$|[^\p{L}\p{N}])/iu.test(sc.scriptExcerpt || '')) continue;
             if (!PASS1_RESERVED_TOPIC_SCENES.has(candId) && canUseSceneIdAt(candId, i, false)) {
+              const testProps = buildCustomScenePropsForText(candId, sc.scriptExcerpt || '', { lang });
+              const semOk = validateSceneSemantics(
+                { template: 'custom_scene', props: testProps },
+                sc.scriptExcerpt || '',
+                sanitized,
+                i,
+                { lang, fullScript }
+              ).ok;
+              if (!semOk) continue;
               chosenNeutral = candId;
               neutralCursor = (neutralCursor + offset + 1) % NEUTRAL_FILLER_SCENES.length;
               break;
@@ -6940,9 +7004,18 @@ function enforceDirectorGuardrails(
 
       for (const cid of contextualCandidates) {
         if (canUseSceneIdAt(cid, idx, false)) {
+          const built = buildCustomScenePropsForText(cid, ex, { lang });
+          const semCheck = validateSceneSemantics(
+            { template: 'custom_scene', props: built },
+            ex,
+            sanitized,
+            idx,
+            { lang, fullScript }
+          );
+          if (!semCheck.ok) continue;
           sc.template = 'custom_scene';
-          sc.props = buildCustomScenePropsForText(cid, ex, { lang });
-          sc.aiReason = isTr ? `V4.5 görsel zenginlik → ${cid}` : `V4.5 visual richness → ${cid}`;
+          sc.props = built;
+          sc.aiReason = isTr ? `V5.0 semantik görsel → ${cid}` : `V5.0 semantic visual → ${cid}`;
           const used = sceneUseIndices.get(cid) || [];
           used.push(idx);
           sceneUseIndices.set(cid, used);
@@ -6977,19 +7050,30 @@ function enforceDirectorGuardrails(
       for (let off = 0; off < V44_VISUAL_UPGRADE_POOL.length; off++) {
         const pickId = V44_VISUAL_UPGRADE_POOL[(upgradeCursor + off) % V44_VISUAL_UPGRADE_POOL.length];
         if (pickId === 'evidence_board') {
-          if (!hasEnoughEvidenceBoardDetail(ex) || !isCooldownSafe(sanitized, idx, 'evidence_board', 6)) continue;
+          if (!hasEnoughEvidenceBoardDetail(ex) || !isCooldownSafe(sanitized, idx, 'evidence_board', 3)) continue;
+          const ebProps = buildGroundedEvidenceBoard(ex, lang);
+          if (!validateSceneSemantics({ template: 'evidence_board', props: ebProps }, ex, sanitized, idx, { lang, fullScript }).ok) continue;
           sc.template = 'evidence_board';
-          sc.props = buildGroundedEvidenceBoard(ex, lang);
-          sc.aiReason = isTr ? 'V4.5 görsel zenginlik → evidence_board' : 'V4.5 visual richness → evidence_board';
+          sc.props = ebProps;
+          sc.aiReason = isTr ? 'V5.0 görsel zenginlik → evidence_board' : 'V5.0 visual richness → evidence_board';
           upgradeCursor = (upgradeCursor + off + 1) % V44_VISUAL_UPGRADE_POOL.length;
           return true;
         }
         if (!canUseSceneIdAt(pickId, idx, false)) continue;
         if (pickId === 'magnifying_glass_scan' && !hasEnoughMagnifierDetail(ex)) continue;
         if (pickId === 'pros_cons_matrix' && !/(?:^|[^\p{L}\p{N}])(?:ama|oysa|fakat|ancak|yerine|karşısında|but|however|whereas|instead)(?=$|[^\p{L}\p{N}])/iu.test(ex)) continue;
+        const built = buildCustomScenePropsForText(pickId, ex, { lang });
+        const semCheck = validateSceneSemantics(
+          { template: 'custom_scene', props: built },
+          ex,
+          sanitized,
+          idx,
+          { lang, fullScript }
+        );
+        if (!semCheck.ok) continue;
         sc.template = 'custom_scene';
-        sc.props = buildCustomScenePropsForText(pickId, ex, { lang });
-        sc.aiReason = isTr ? `V4.5 evrensel infografik → ${pickId}` : `V4.5 universal infographic → ${pickId}`;
+        sc.props = built;
+        sc.aiReason = isTr ? `V5.0 semantik infografik → ${pickId}` : `V5.0 semantic infographic → ${pickId}`;
         const used = sceneUseIndices.get(pickId) || [];
         used.push(idx);
         sceneUseIndices.set(pickId, used);
@@ -7034,18 +7118,18 @@ function enforceDirectorGuardrails(
       }
     }
 
-    // 5E-2) V4.5 High-Impact Density Target (80-85% Rich Infographics -> kinetic_beat <= 20%, plain text <= 25%):
+    // 5E-2) V5.0 Total Plain-Text Cap (ALL plain text cards: kinetic_beat + quote_card + headline_card <= 20%, ZERO word-salad!):
     if (safeDensity === 'full' && isStrictDocTone && sanitized.length >= 6) {
-      const maxKineticCards = Math.max(1, Math.floor(sanitized.length * 0.20));
-      const kineticIndices = sanitized
+      const maxPlainTotal = Math.max(1, Math.floor(sanitized.length * 0.20));
+      const plainIndices = sanitized
         .map((s, idx) => ({ idx, s, wc: String(s.scriptExcerpt || '').split(/\s+/).filter(Boolean).length }))
-        .filter(({ idx, s }) => s.template === 'kinetic_beat' && idx > 0 && idx < sanitized.length - 1);
-      let excessK = kineticIndices.length - maxKineticCards;
-      if (excessK > 0) {
-        kineticIndices.sort((a, b) => b.wc - a.wc);
-        for (const item of kineticIndices) {
-          if (excessK <= 0) break;
-          if (pickV44VisualForScene(item.idx)) excessK--;
+        .filter(({ idx, s }) => (s.template === 'kinetic_beat' || s.template === 'quote_card' || s.template === 'headline_card') && idx > 0 && idx < sanitized.length - 1);
+      let excessP = plainIndices.length - maxPlainTotal;
+      if (excessP > 0) {
+        plainIndices.sort((a, b) => b.wc - a.wc);
+        for (const item of plainIndices) {
+          if (excessP <= 0) break;
+          if (pickV44VisualForScene(item.idx)) excessP--;
         }
       }
     }
@@ -7415,7 +7499,7 @@ export function buildGeminiChunkPrompt({
     .map((e) => `${e.id}(${e.requiredProps.join('/')}${e.maxPerVideo === 1 ? ',max=1' : ''})`)
     .join(' | ');
 
-  return `You are a broadcast-grade YouTube documentary art director (Vox / Johnny Harris / Forensic Documentary Pro V4.5).
+  return `You are a broadcast-grade YouTube documentary art director (Vox / Johnny Harris / Forensic Documentary Pro V5.0).
 Chunk ${chunkNumber}/${totalChunks}. Overall video topic summary: "${videoSummary}"
 Live catalog synced: ${liveCatalog.length} active templates (${customCatalogEntries.length} custom_scene + core).
 Previous chunk's last 3 templates (DO NOT repeat these at the start of this chunk): ${JSON.stringify(previousLast3Templates)}
@@ -7436,13 +7520,22 @@ ALLOWED 61 LUCIDE ICON KEYS (NEVER use "car" or "car_alert"):
 ${JSON.stringify(ICON_NAMES)}
 AVAILABLE LOGOS: ${JSON.stringify(availableLogos)}
 
-STRICT V4.5 PRECISION RULES:
+V5.0 CONCEPTUAL QUALITY — BAD vs. GOOD EXAMPLES (STRICTLY ENFORCED BY validateSceneSemantics):
+- BAD (REJECTED NO_WORD_SALAD): chopping a sentence word-by-word into slots -> ["Senin", "Hesaptan", "Para"] or ["Türk", "Ceza", "Kanunu"] or ["Usdt", "Ye", "Çevriliyor"] or ["Hesaplarına", "Anında", "Bloke"].
+- GOOD: distilling real conceptual labels from the full idea block -> ["Ara Hesaplar", "P2P Kripto", "USDT Sabit Coin", "Soğuk Cüzdan"] or ["İlan Tuzağı", "Kiralık IBAN", "Kripto Çıkışı", "Savcılık Dosyası"].
+- BAD (REJECTED NO_FABRICATED_METRICS): inventing "%80" on percentage_donut_gauge without a spoken percentage, OR putting random sentence words into psych_trigger_meter ("Videoyu %62 / Özellikle %78 / Kolay %94").
+- GOOD: use percentage_donut_gauge ONLY when the scene states a real percentage/ratio; use psych_trigger_meter ONLY for genuine psychological manipulation with real conceptual triggers ("Kolay Kazanç Vaadi", "Mantık Filtresi Kapanması", "Aciliyet Baskısı").
+- BAD (REJECTED NO_DUPLICATE_SIDES): before === after ("ÖNCE: İşin en tehlikeli kısmı -> SONRA: İşin en tehlikeli kısmı").
+- GOOD: two genuinely contrasting states ("ÖNCE: Temiz adli sicil ve aktif hesap -> SONRA: Bloke hesaplar ve ağır ceza dosyası").
+- BAD (REJECTED NO_EMPTY_SLOTS): leaving empty or number-only cards ("02", "03", "04"). Every slot MUST carry a concise conceptual phrase.
+
+STRICT V5.0 PRECISION RULES:
 1. EXACT sceneIndex LOCK & STRICT SCENE ISOLATION (ZERO FORWARD SPOILERS!): Return ONE object for EVERY sceneIndex in SCENES below. Copy "sceneIndex" and "id" EXACTLY. Write every title, node, quote, bullet, and number EXCLUSIVELY from THAT scene's own "text" field! NEVER borrow, preview, or spoil quotes, punchlines, verdicts, or farewells ("görüşmek üzere", "bir sonraki otopsi", "abone") from later scenes!
-2. 80-85% RICH INFOGRAPHIC DENSITY (V4.5): In documentary/investigative full mode, target 80-85% rich visual infographics (Pack E + Pack D + Pack A/B/C + Core charts/diagrams) and ONLY 15-20% kinetic_beat. NEVER place two kinetic_beat scenes back-to-back (max 1 consecutive)!
-3. ZERO PLACEHOLDERS & ZERO LEAKS: NEVER emit generic placeholders ("Bölüm 1", "Bölüm 2", "Aşama 01", "Toplam Akış", "Son Çıkış", "ornek-sayfa.example", "app.local", "Görünen İlk Kalem", "Ek Katman 01", "Bağlantılı İz", "Çapraz eşleşme", "Kritik Kaynak", "Destekleyici iz") or English labels ("KEY TAKEAWAY", "PRIMARY CLUE", "VERIFIED RECORD") in Turkish scenes, or unrelated EP01 cargo strings ("15 TL · KÜÇÜK YEM", "kargo-takip-odeme.xyz", "KARGO BİLDİRİMİ") unless literally spoken in THIS video!
+2. 80-85% RICH INFOGRAPHIC DENSITY (V5.0): In documentary/investigative full mode, target 80-85% rich conceptual infographics (Pack E + Pack D + Pack A/B/C + Core charts/diagrams) and keep ALL plain-text cards combined (kinetic_beat + quote_card + headline_card) <= 20% of scenes! NEVER place two plain-text cards back-to-back (max 1 consecutive)!
+3. ZERO PLACEHOLDERS & ZERO LEAKS: NEVER emit generic placeholders ("Bölüm 1", "Bölüm 2", "Aşama 01", "Toplam Akış", "Son Çıkış", "ornek-sayfa.example", "app.local", "Görünen İlk Kalem", "Ek Katman 01", "Bağlantılı İz", "Çapraz eşleşme", "Kritik Kaynak", "Destekleyici iz") or English labels ("KEY TAKEAWAY", "PRIMARY CLUE", "VERIFIED RECORD") in Turkish scenes, or unrelated EP01 cargo strings ("KARGO BİLGİ", "15 TL işlem ücretini", "15 TL · KÜÇÜK YEM", "kargo-takip-odeme.xyz", "KARGO BİLDİRİMİ") unless literally spoken in THIS video!
 4. STRICT TOPIC LOCKS:
    - "browser_address_bar" / "trust_badge_illusion" ONLY when text explicitly mentions a website/URL/domain/link.
-   - "sms_thread_spoof" / "sms_phishing_hook" / "social_toast" (MESAJLAR) ONLY when text explicitly mentions SMS, message, notification, WhatsApp, Telegram, DM, or alert.
+   - "sms_thread_spoof" / "sms_phishing_hook" / "social_toast" (MESAJLAR) ONLY when text explicitly mentions SMS, message, notification, WhatsApp, Telegram, DM, or alert — and ALWAYS populate senderName/spoofMsg from THIS scene's topic (NEVER cargo defaults!).
    - "iceberg_hidden_layers" MAX 1 per episode AND ONLY when text explicitly contrasts surface/iceberg/tip vs hidden mass underneath!
    - "document_forensics" ONLY on >=5-word scenes explicitly discussing a document, law, contract, dossier, or log (NEVER on short fragments like "5 Kollu").
    - "evidence_board" ONLY when text genuinely names 2+ distinct entities/clues/sources (NEVER fill with generic labels).
@@ -7667,7 +7760,7 @@ function hasForbiddenPlaceholderInProps(props = {}, fullScript = '', lang = 'tr'
     }
   }
   const scriptLow = String(fullScript || '').toLocaleLowerCase('tr-TR');
-  if (scriptLow && !/\bkargo\b/iu.test(scriptLow) && /\bkargo\b/iu.test(serialized)) {
+  if (scriptLow && !/\bkargo\b/iu.test(scriptLow) && /(?:\bkargo\b|\bKARGO\s+BİLGİ\b|işlem\s+ücretini\s+ödeyin)/iu.test(serialized)) {
     return 'Cross-topic EP01 cargo leak in non-cargo script';
   }
   if (scriptLow && !/\b15\s*tl\b/iu.test(scriptLow) && /\b15\s*tl\b/iu.test(serialized)) {
@@ -7722,15 +7815,294 @@ function isCustomScenePropsComplete(sceneId, props = {}) {
   return true;
 }
 
+// ============================================================================
+// V5.0 CENTRAL SEMANTIC INTEGRITY AUDITOR (validateSceneSemantics)
+// ============================================================================
+
+const BARE_TR_SUFFIX_OR_PARTICLE = new Set([
+  'ye', 'ya', 'da', 'de', 'ta', 'te', 'nın', 'nin', 'nun', 'nün', 'ın', 'in', 'un', 'ün',
+  'dan', 'den', 'tan', 'ten', 'la', 'le', 've', 'ile', 'için', 'ama', 'fakat', 'ancak',
+  'bir', 'bu', 'şu', 'o', 'ki', 'mi', 'mı', 'mu', 'mü', 'ne', 'en', 'çok', 'daha', 'bile',
+  'veya', 'ya', 'hem', 'gibi', 'kadar', 'olarak', 'olan', 'the', 'and', 'for', 'of', 'to', 'in',
+]);
+
+const PSYCH_MANIPULATION_CTX_RX =
+  /(?:psikoloji|manipül|aciliyet|acele|panik|korku|kolay\s+(?:para|kazanç|gelir)|komisyon\s+vaad|zahmetsiz|güven|mantık|dikkat|yorgun|baskı|tetikle|ikna|kandır|tuzak|hırs|heyecan|stres|kaygı|urgency|fear|panic|psych|manipul|bait|trust|cognitive)/iu;
+
+const REAL_PERCENT_OR_RATIO_RX =
+  /(?:%\s*\d|\d\s*%|yüzde\s+\d|\boran[ıiuü]?\b|\byarıs[ıi]\b|\bçeyrek\b|\bonda\s+\w+|\büçte\s+\w+|\bpercent\b|\bratio\b|\bhalf\b)/iu;
+
+const MULTI_SLOT_SCENE_IDS = new Set([
+  'consequence_cascade',
+  'timeline_horizontal_steps',
+  'cause_effect_chain',
+  'checklist_shield_rules',
+  'funnel_breakdown',
+  'stat_trio_strip',
+  'chain_weakest_link',
+  'entity_network_radar',
+  'spotlight_dossier_profile',
+  'risk_multiplier_bars',
+  'bank_ledger_freeze',
+  'psych_trigger_meter',
+  'evidence_timeline_grid',
+  'pressure_funnel_card',
+]);
+
+function normalizeSemTokens(text) {
+  return String(text || '')
+    .toLocaleLowerCase('tr-TR')
+    .replace(/['’`]/g, ' ')
+    .replace(/[^a-zçğıöşü0-9\s]/gi, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function isEmptyOrNumericSlot(val) {
+  const s = String(val || '').trim();
+  if (s.length < 2) return true;
+  if (/^0?\d+[.)]?$/.test(s)) return true;
+  return !/[a-zA-ZçğıöşüÇĞİÖŞÜ]{2,}/.test(s);
+}
+
+function computeSideOverlap(leftText, rightText) {
+  const lClean = String(leftText || '').trim().toLocaleLowerCase('tr-TR');
+  const rClean = String(rightText || '').trim().toLocaleLowerCase('tr-TR');
+  if (!lClean || !rClean) return 0;
+  if (lClean === rClean) return 1;
+  const lToks = normalizeSemTokens(lClean).filter((w) => w.length >= 2 && !SPOILER_STOP_WORDS.has(w));
+  const rToks = normalizeSemTokens(rClean).filter((w) => w.length >= 2 && !SPOILER_STOP_WORDS.has(w));
+  if (lToks.length === 0 || rToks.length === 0) return lClean === rClean ? 1 : 0;
+  const lSet = new Set(lToks);
+  const rSet = new Set(rToks);
+  let shared = 0;
+  for (const t of lSet) if (rSet.has(t)) shared++;
+  return shared / Math.max(1, Math.min(lSet.size, rSet.size));
+}
+
+function extractSlotLabelList(template, props = {}) {
+  const p = props && typeof props === 'object' ? props : {};
+  const sid = template === 'custom_scene' ? String(p.sceneId || '').trim() : template;
+  const list = [];
+  const pushText = (item) => {
+    if (typeof item === 'string') list.push(item.trim());
+    else if (item && typeof item === 'object') {
+      list.push(String(item.title || item.label || item.text || '').trim());
+    } else {
+      list.push('');
+    }
+  };
+  if (sid === 'cause_effect_chain') {
+    const raw = Array.isArray(p.steps) && p.steps.length ? p.steps : [p.step1, p.step2, p.step3].filter((x) => x !== undefined);
+    raw.forEach(pushText);
+  } else if (Array.isArray(p.steps)) p.steps.forEach(pushText);
+  else if (Array.isArray(p.effects)) p.effects.forEach(pushText);
+  else if (Array.isArray(p.rules)) p.rules.forEach(pushText);
+  else if (Array.isArray(p.stages)) p.stages.forEach(pushText);
+  else if (Array.isArray(p.stats)) p.stats.forEach((s) => list.push(String(s?.label || s?.title || '').trim()));
+  else if (Array.isArray(p.links)) p.links.forEach(pushText);
+  else if (Array.isArray(p.nodes)) p.nodes.forEach(pushText);
+  else if (Array.isArray(p.signals)) p.signals.forEach(pushText);
+  else if (Array.isArray(p.bars)) p.bars.forEach(pushText);
+  else if (Array.isArray(p.rows)) p.rows.forEach(pushText);
+  else if (Array.isArray(p.triggers)) p.triggers.forEach(pushText);
+  else if (Array.isArray(p.events)) p.events.forEach(pushText);
+  else if (Array.isArray(p.hiddenNodes)) p.hiddenNodes.forEach(pushText);
+  else if (Array.isArray(p.hiddenLayers)) p.hiddenLayers.forEach(pushText);
+  else if (Array.isArray(p.items)) p.items.forEach(pushText);
+  return { sid, labels: list };
+}
+
 /**
- * V4.5 Stage-2 Quality Auditor, Forward Spoiler Guard & Self-Repair Pass:
- * Inspects every planned scene for:
- *  1. Forward spoiler / cross-scene theft (detectForwardSpoilerLeak)
- *  2. Forbidden placeholders, Turkish English-label leaks & cross-topic leaks
- *  3. Missing required structured props (Pack A–E + modernized iceberg)
- *  4. Strict topic-lock violations (URL / SMS / social_toast / document_forensics / evidence_board / iceberg / verdict / leaking_pipe_money)
- *  5. Global cooldown violations (< 8 scenes gap, > 2 uses, triangle_scam_diagram & iceberg_hidden_layers > 1)
- *  6. Consecutive kinetic_beat > 1 AND excess kinetic_beat ratio (> 22% in full documentary density -> 80-85% rich visuals!)
+ * V5.0 Central Semantic Integrity Validator:
+ * Enforces 6 hard gates on EVERY scene before render:
+ *  1. NO_WORD_SALAD: rejects word-by-word chopped sentence slots & bare TR inflection suffixes/particles
+ *  2. NO_DUPLICATE_SIDES: rejects >=65% overlapping left/right comparison or before/after cards
+ *  3. NO_FABRICATED_METRICS: rejects fabricated percentages on donut/psych gauges & unlabeled/fuzzy counters
+ *  4. NO_EMPTY_SLOTS: rejects empty or number-only ("02", "03", "04") multi-slot cards
+ *  5. NO_TOPIC_LEAK: rejects cross-topic cargo/15 TL leaks, forbidden placeholders & TR English labels
+ *  6. NO_FORWARD_SPOILER: rejects premature future-scene quote/farewell leaks
+ */
+export function validateSceneSemantics(
+  scene,
+  sourceText = '',
+  allScenes = [],
+  index = 0,
+  { lang = 'tr', fullScript = '' } = {}
+) {
+  const codes = [];
+  const reasons = [];
+  if (!scene || scene.template === 'broll_placeholder') {
+    return { ok: true, codes, reasons };
+  }
+
+  const tpl = String(scene.template || '');
+  const p = scene.props && typeof scene.props === 'object' ? scene.props : {};
+  const sid = tpl === 'custom_scene' ? String(p.sceneId || '').trim() : tpl;
+  const ex = normalizeEditorialText(sourceText || scene.scriptExcerpt || '');
+  const srcTokens = normalizeSemTokens(ex);
+  const addFail = (code, msg) => {
+    if (!codes.includes(code)) codes.push(code);
+    reasons.push(`${code}: ${msg}`);
+  };
+
+  // 1) NO_EMPTY_SLOTS & NO_WORD_SALAD
+  const { labels } = extractSlotLabelList(tpl, p);
+  const requiresMultiSlot =
+    MULTI_SLOT_SCENE_IDS.has(sid) ||
+    tpl === 'evidence_board' ||
+    (sid === 'domino_chain_trigger' && labels.length > 0);
+
+  if (requiresMultiSlot) {
+    const validLabels = labels.filter((lbl) => !isEmptyOrNumericSlot(lbl));
+    if (labels.length < 2 || validLabels.length < 2 || validLabels.length < labels.length) {
+      addFail('NO_EMPTY_SLOTS', `${sid} has empty or number-only slots (${JSON.stringify(labels)})`);
+    }
+  }
+
+  if (labels.length >= 2) {
+    // 1a) Bare Turkish suffix / particle / stopword as standalone card title (e.g. "Ye", "De", "Ve")
+    for (const lbl of labels) {
+      const toks = normalizeSemTokens(lbl);
+      if (toks.length === 1 && BARE_TR_SUFFIX_OR_PARTICLE.has(toks[0])) {
+        addFail('NO_WORD_SALAD', `Bare suffix/particle "${lbl}" used as standalone slot in ${sid}`);
+        break;
+      }
+    }
+
+    // 1b) Sequential 1-word chopping straight from sourceText (e.g. ["Senin", "Hesaptan", "Para"], ["Türk", "Ceza", "Kanunu"], ["Usdt", "Ye", "Çevriliyor"])
+    const singleTokItems = labels.map((lbl) => {
+      const toks = normalizeSemTokens(lbl);
+      return toks.length === 1 ? toks[0] : null;
+    });
+    const singleCount = singleTokItems.filter(Boolean).length;
+    if (singleCount >= 2 && srcTokens.length >= 3) {
+      // Find whether >= 2 consecutive single-word labels appear back-to-back in sourceText token order
+      let consecutiveHits = 0;
+      for (let i = 0; i < singleTokItems.length - 1; i++) {
+        const w1 = singleTokItems[i];
+        const w2 = singleTokItems[i + 1];
+        if (!w1 || !w2) continue;
+        for (let k = 0; k < srcTokens.length - 1; k++) {
+          if (srcTokens[k] === w1 && (srcTokens[k + 1] === w2 || srcTokens[k + 2] === w2)) {
+            consecutiveHits++;
+            break;
+          }
+        }
+      }
+      if (consecutiveHits >= 2 || (singleTokItems.length === 2 && consecutiveHits >= 1 && singleCount === 2)) {
+        addFail('NO_WORD_SALAD', `${sid} mechanically chopped consecutive words from sentence: ${JSON.stringify(labels)}`);
+      }
+    }
+  }
+
+  // 2) NO_DUPLICATE_SIDES
+  const sidePairs = [];
+  if (sid === 'before_after_state') {
+    const l = `${p.beforeTitle || ''} ${p.beforeDetail || ''}`.trim();
+    const r = `${p.afterTitle || ''} ${p.afterDetail || ''}`.trim();
+    if (!l || !r) addFail('NO_EMPTY_SLOTS', 'before_after_state missing before or after side');
+    else sidePairs.push(['before', l, 'after', r]);
+  } else if (sid === 'versus_balance_scale') {
+    const l = `${p.lightLabel || ''} ${p.lightValue || ''}`.trim();
+    const r = `${p.heavyLabel || ''} ${p.heavyValue || ''}`.trim();
+    if (!l || !r) addFail('NO_EMPTY_SLOTS', 'versus_balance_scale missing light or heavy side');
+    else sidePairs.push(['light', l, 'heavy', r]);
+  } else if (sid === 'myth_vs_fact_split') {
+    const l = Array.isArray(p.mythPoints) && p.mythPoints.length ? p.mythPoints.join(' ') : String(p.mythTitle || '');
+    const r = Array.isArray(p.factPoints) && p.factPoints.length ? p.factPoints.join(' ') : String(p.factTitle || '');
+    if (!l.trim() || !r.trim()) addFail('NO_EMPTY_SLOTS', 'myth_vs_fact_split missing myth or fact points');
+    else sidePairs.push(['myth', l, 'fact', r]);
+  } else if (sid === 'decision_fork') {
+    const l = String(p.wrongDetail || p.wrongTitle || '').trim();
+    const r = String(p.rightDetail || p.rightTitle || '').trim();
+    if (!l || !r) addFail('NO_EMPTY_SLOTS', 'decision_fork missing wrong or right branch');
+    else sidePairs.push(['wrong', l, 'right', r]);
+  } else if (sid === 'cost_vs_penalty_bars') {
+    const l = `${p.gainLabel || ''} ${p.gainValue || ''}`.trim();
+    const r = `${p.costLabel || ''} ${p.costValue || ''}`.trim();
+    if (!l || !r) addFail('NO_EMPTY_SLOTS', 'cost_vs_penalty_bars missing gain or cost side');
+    else sidePairs.push(['gain', l, 'cost', r]);
+  } else if (tpl === 'versus_split') {
+    const l = Array.isArray(p.left?.points) ? p.left.points.join(' ') : String(p.left?.heading || '');
+    const r = Array.isArray(p.right?.points) ? p.right.points.join(' ') : String(p.right?.heading || '');
+    if (l.trim() && r.trim()) sidePairs.push(['left', l, 'right', r]);
+  } else if (tpl === 'before_after_wipe') {
+    const l = `${p.before?.label || ''} ${p.before?.detail || ''}`.trim();
+    const r = `${p.after?.label || ''} ${p.after?.detail || ''}`.trim();
+    if (l && r) sidePairs.push(['before', l, 'after', r]);
+  } else if (sid === 'pros_cons_matrix' || sid === 'split_screen_compare') {
+    const l = Array.isArray(p.leftItems) ? p.leftItems.join(' ') : String(p.leftTitle || '');
+    const r = Array.isArray(p.rightItems) ? p.rightItems.join(' ') : String(p.rightTitle || '');
+    if (l.trim() && r.trim()) sidePairs.push(['left', l, 'right', r]);
+  }
+
+  for (const [kA, txtA, kB, txtB] of sidePairs) {
+    const sim = computeSideOverlap(txtA, txtB);
+    if (sim >= 0.65) {
+      addFail('NO_DUPLICATE_SIDES', `${sid} duplicated ${kA} and ${kB} sides (${Math.round(sim * 100)}% overlap)`);
+    }
+  }
+
+  // 3) NO_FABRICATED_METRICS
+  if (sid === 'percentage_donut_gauge') {
+    const pctNum = Number(String(p.percent ?? '').replace(/[^\d.]/g, ''));
+    if (!Number.isFinite(pctNum) || pctNum <= 0 || !REAL_PERCENT_OR_RATIO_RX.test(ex)) {
+      addFail('NO_FABRICATED_METRICS', `percentage_donut_gauge used without real spoken percentage/ratio in "${ex.slice(0, 60)}"`);
+    }
+  }
+  if (sid === 'psych_trigger_meter') {
+    const trigArr = Array.isArray(p.triggers) ? p.triggers : [];
+    const hasPsychCtx = PSYCH_MANIPULATION_CTX_RX.test(ex);
+    const hasSingleWordRandom = trigArr.some((tr) => {
+      const toks = normalizeSemTokens(tr?.label || tr?.title || '');
+      return toks.length === 1 && !/korku|panik|aciliyet|güven|hırs|baskı|stres|fear|panic|trust|greed|urgency/iu.test(toks[0]);
+    });
+    const hasFakeLadder =
+      trigArr.length >= 2 &&
+      trigArr.every((tr, idx) => Number(tr?.level) === 62 + idx * 16) &&
+      hasSingleWordRandom;
+    if (!hasPsychCtx || hasSingleWordRandom || hasFakeLadder) {
+      addFail('NO_FABRICATED_METRICS', 'psych_trigger_meter used with non-psychological context or fabricated random-word levels');
+    }
+  }
+  if (tpl === 'rolling_counter') {
+    const hasLabel = Boolean(String(p.subtitle || p.label || p.topBadge || '').trim());
+    const exactMetrics = extractMetricsFromSentence(ex);
+    if (!hasLabel || exactMetrics.length === 0) {
+      addFail('NO_FABRICATED_METRICS', 'Unlabeled or fuzzy rolling_counter');
+    }
+  }
+
+  // 4) NO_TOPIC_LEAK (cargo/15 TL leaks, forbidden placeholders, TR English labels)
+  const leakContext = fullScript || ex;
+  const leakHit = hasForbiddenPlaceholderInProps(p, leakContext, lang);
+  if (leakHit) {
+    addFail('NO_TOPIC_LEAK', leakHit);
+  } else {
+    const serialized = JSON.stringify(p || {});
+    if (ex && !/\bkargo\b/iu.test(ex) && !/\bkargo\b/iu.test(leakContext) && /\bkargo\b/iu.test(serialized)) {
+      addFail('NO_TOPIC_LEAK', 'Hardcoded cargo/KARGO leak in non-cargo scene');
+    }
+  }
+
+  // 5) NO_FORWARD_SPOILER
+  if (Array.isArray(allScenes) && allScenes.length > 0) {
+    const spoilerHit = detectForwardSpoilerLeak(index, p, allScenes);
+    if (spoilerHit) {
+      addFail('NO_FORWARD_SPOILER', spoilerHit);
+    }
+  }
+
+  return { ok: codes.length === 0, codes, reasons };
+}
+
+/**
+ * V5.0 Stage-2 Semantic Integrity Auditor & 2-Round AI Self-Repair Pass:
+ * Runs validateSceneSemantics (all 6 hard gates) + topic locks + cooldown + total plain-text <= 20% cap.
+ * Sends rejected scenes with exact rejection codes/reasons to Gemini/Groq for up to 2 fast repair rounds,
+ * validating every returned fix via validateSceneSemantics before accepting, and falling back safely to
+ * clean kinetic_beat if still invalid (ZERO word-salad / ZERO broken cards guaranteed!).
  */
 export async function auditAndRepairDirectorPlan(
   scenes = [],
@@ -7761,26 +8133,12 @@ export async function auditAndRepairDirectorPlan(
       if (!sc || sc.template === 'broll_placeholder') continue;
       const ex = normalizeEditorialText(sc.scriptExcerpt || '');
       const wc = ex.split(/\s+/).filter(Boolean).length;
-      const reasons = [];
 
-      // 0) V4.5 Forward-spoiler / cross-scene theft check
-      const spoilerHit = detectForwardSpoilerLeak(i, sc.props, list);
-      if (spoilerHit) reasons.push(spoilerHit);
+      // 0) Central V5.0 Semantic Integrity Validator (all 6 rules!)
+      const sem = validateSceneSemantics(sc, ex, list, i, { lang, fullScript: scriptContext });
+      const reasons = [...sem.reasons];
 
-      // 1) Forbidden placeholder / Turkish English-label / cross-topic leak check
-      const leakHit = hasForbiddenPlaceholderInProps(sc.props, scriptContext, lang);
-      if (leakHit) reasons.push(leakHit);
-
-      // 2) Rolling counter unlabeled or fuzzy-only check
-      if (sc.template === 'rolling_counter') {
-        const hasLabel = Boolean(String(sc.props?.subtitle || sc.props?.label || sc.props?.topBadge || '').trim());
-        const exactMetrics = extractMetricsFromSentence(ex);
-        if (!hasLabel || exactMetrics.length === 0) {
-          reasons.push('Unlabeled or fuzzy rolling_counter');
-        }
-      }
-
-      // 3) Core UI strict topic locks
+      // 1) Core UI strict topic locks
       if (sc.template === 'browser_card' && !isUrlOrWebContext(ex)) {
         reasons.push('browser_card used without URL/web context');
       }
@@ -7794,7 +8152,7 @@ export async function auditAndRepairDirectorPlan(
         reasons.push('evidence_board used on short/low-detail scene');
       }
 
-      // 4) Custom scene completeness, topic locks, and cooldown >= 8 / max 2 / triangle & iceberg <= 1
+      // 2) Custom scene completeness, topic locks, and cooldown >= 8 / max 2 / triangle & iceberg <= 1
       if (sc.template === 'custom_scene') {
         const sid = String(sc.props?.sceneId || '').trim();
         if (!ALLOWED_CUSTOM_SCENE_IDS.has(sid)) {
@@ -7835,41 +8193,40 @@ export async function auditAndRepairDirectorPlan(
       }
 
       if (reasons.length > 0) {
-        flagged.push({ index: i, reasons });
+        flagged.push({ index: i, reasons, codes: sem.codes });
       }
     }
 
-    // 5) V4.5 Consecutive kinetic_beat (> 1) & Excess kinetic_beat ratio (> 22% -> 80-85% rich infographics!)
+    // 3) V5.0 Total Plain-Text Cap (kinetic_beat + quote_card + headline_card <= 20%, max 1 consecutive)
     if (safeDensity === 'full' && isDocTone && list.length >= 6) {
       const flaggedSet = new Set(flagged.map((f) => f.index));
-      // 5a) Break any consecutive kinetic_beat streak (max 1 consecutive)
-      let kbStreak = 0;
+      const isPlainCard = (s) => s?.template === 'kinetic_beat' || s?.template === 'quote_card' || s?.template === 'headline_card';
+      let plainStreak = 0;
       for (let i = 0; i < list.length; i++) {
-        if (list[i]?.template === 'kinetic_beat') {
-          kbStreak++;
+        if (isPlainCard(list[i])) {
+          plainStreak++;
           const wc = String(list[i]?.scriptExcerpt || '').split(/\s+/).filter(Boolean).length;
-          if (kbStreak > 1 && wc >= 4 && !flaggedSet.has(i)) {
-            flagged.push({ index: i, reasons: ['Consecutive kinetic_beat (>1): upgrade to Pack E/D visual'] });
+          if (plainStreak > 1 && wc >= 6 && !flaggedSet.has(i)) {
+            flagged.push({ index: i, reasons: ['Consecutive plain-text card (>1): upgrade to conceptual Pack E/D visual'], codes: ['PLAIN_STREAK'] });
             flaggedSet.add(i);
-            kbStreak = 0;
+            plainStreak = 0;
           }
         } else {
-          kbStreak = 0;
+          plainStreak = 0;
         }
       }
 
-      // 5b) Cap total kinetic_beat ratio <= 22%
-      const maxKb = Math.max(1, Math.floor(list.length * 0.22));
-      const kbList = list
+      const maxPlain = Math.max(1, Math.floor(list.length * 0.20));
+      const plainList = list
         .map((s, idx) => ({ idx, s, wc: String(s.scriptExcerpt || '').split(/\s+/).filter(Boolean).length }))
-        .filter(({ idx, s }) => s.template === 'kinetic_beat' && !flaggedSet.has(idx));
-      let excess = kbList.length - maxKb;
+        .filter(({ idx, s }) => isPlainCard(s) && !flaggedSet.has(idx));
+      let excess = plainList.length - maxPlain;
       if (excess > 0) {
-        kbList.sort((a, b) => b.wc - a.wc);
-        for (const item of kbList) {
+        plainList.sort((a, b) => b.wc - a.wc);
+        for (const item of plainList) {
           if (excess <= 0) break;
-          if (item.wc < 4) continue;
-          flagged.push({ index: item.idx, reasons: ['Excess kinetic_beat ratio (>22%): upgrade to Pack E/D visual'] });
+          if (item.wc < 6) continue;
+          flagged.push({ index: item.idx, reasons: ['Excess plain-text ratio (>20%): upgrade to conceptual Pack E/D visual'], codes: ['PLAIN_RATIO'] });
           flaggedSet.add(item.idx);
           excess--;
         }
@@ -7888,69 +8245,87 @@ export async function auditAndRepairDirectorPlan(
   const repairCaller =
     _mockRepairCaller ||
     (geminiApiKey || groqApiKey
-      ? (prompt) => callLlmWithFallback(prompt, { geminiApiKey, groqApiKey })
+      ? (prompt, meta) => callLlmWithFallback(prompt, { geminiApiKey, groqApiKey })
       : null);
 
-  // Optional 1x batched AI Self-Repair call for ONLY the flagged scenes
-  if (repairCaller && firstAudit.flagged.length > 0) {
-    try {
-      onLog(
-        isTr
-          ? `[AI Yönetmen Pro V4.5] 2. Aşama Denetçi ${firstAudit.flagged.length} sahnede kusur buldu → AI Self-Repair çalıştırılıyor...`
-          : `[AI Director Pro V4.5] Stage-2 Auditor flagged ${firstAudit.flagged.length} scene(s) → Running AI Self-Repair...`
-      );
-      const repairItems = firstAudit.flagged.slice(0, 18).map((f) => {
-        const sc = repaired[f.index];
-        return {
-          sceneIndex: f.index,
-          id: sc.id || `scene_${String(f.index + 1).padStart(2, '0')}`,
-          text: String(sc.scriptExcerpt || ''),
-          issues: f.reasons,
-        };
-      });
-      const repairPrompt = `You are a strict documentary QA editor fixing ONLY the flagged scenes below.
-For EVERY sceneIndex in FLAGGED_SCENES, pick a CLEAN, TOPIC-SAFE Pack E or Pack D universal infographic via template="custom_scene" (${UNIVERSAL_HIGH_IMPACT_IDS.join(', ')}) with 100% grounded ${isTr ? 'Turkish' : 'English'} props taken EXCLUSIVELY from THAT scene's own "text" field!
-STRICTLY FORBIDDEN: spoilers from other scenes, "KEY TAKEAWAY", "PRIMARY CLUE", "Bağlantılı İz", "Çapraz eşleşme", "Bölüm 1", "Aşama 01", "Toplam Akış", "Son Çıkış", "ornek-sayfa.example", "app.local", "KÜÇÜK YEM", "15 TL Kargo".
-Keep sceneIds distinct (cooldown >= 8 scenes).
+  // V5.0 Up to 2 fast AI Self-Repair rounds with exact rejection codes & BAD vs. GOOD examples!
+  if (repairCaller) {
+    for (let round = 1; round <= 2; round++) {
+      const curAudit = round === 1 ? firstAudit : scanIssues(repaired);
+      if (curAudit.flagged.length === 0) break;
+      try {
+        onLog(
+          isTr
+            ? `[AI Yönetmen Pro V5.0] Semantik Denetçi Tur ${round}/2: ${curAudit.flagged.length} sahne onarılıyor...`
+            : `[AI Director Pro V5.0] Semantic Auditor Round ${round}/2: repairing ${curAudit.flagged.length} scene(s)...`
+        );
+        const repairItems = curAudit.flagged.slice(0, 18).map((f) => {
+          const sc = repaired[f.index];
+          return {
+            sceneIndex: f.index,
+            id: sc.id || `scene_${String(f.index + 1).padStart(2, '0')}`,
+            text: String(sc.scriptExcerpt || ''),
+            rejectedTemplate: sc.template === 'custom_scene' ? `custom_scene:${sc.props?.sceneId || ''}` : sc.template,
+            rejectionReasons: f.reasons,
+          };
+        });
+        const repairPrompt = `You are a strict V5.0 documentary QA editor fixing ONLY the rejected scenes below (Repair Round ${round}/2).
+For EVERY sceneIndex in REJECTED_SCENES, fix the exact rejectionReasons by choosing a CLEAN, TOPIC-SAFE Pack E or Pack D infographic via template="custom_scene" (${UNIVERSAL_HIGH_IMPACT_IDS.join(', ')}) with genuine conceptual ${isTr ? 'Turkish' : 'English'} props taken EXCLUSIVELY from THAT scene's own "text" field!
+STRICT SEMANTIC RULES:
+- NO_WORD_SALAD: NEVER chop words sequentially ("Senin/Hesaptan/Para", "Usdt/Ye/Çevriliyor", "Türk/Ceza/Kanunu"). Instead synthesize real conceptual labels (e.g. ["Ara Hesaplar", "P2P Kripto", "USDT", "Soğuk Cüzdan"]).
+- NO_DUPLICATE_SIDES: left and right sides MUST be genuinely different (<65% overlap).
+- NO_FABRICATED_METRICS: NEVER invent percentages on percentage_donut_gauge or random-word bars on psych_trigger_meter.
+- NO_EMPTY_SLOTS: EVERY slot must have a meaningful phrase (never "02", "03", "04").
+- NO_TOPIC_LEAK & NO_FORWARD_SPOILER: NEVER use "KARGO BİLGİ", "15 TL işlem", "KEY TAKEAWAY", "Bağlantılı İz", or future-scene quotes.
+- If a scene is too short for a multi-slot infographic, use "warning_rule_callout", "quote_verdict_spotlight", "legal_article_card", or "kinetic_beat".
 
-FLAGGED_SCENES:
+REJECTED_SCENES:
 ${JSON.stringify(repairItems, null, 2)}
 
 Reply strictly in valid JSON:
 { "scenes": [{ "sceneIndex": 0, "id": "scene_01", "template": "custom_scene", "props": { "sceneId": "..." }, "aiReason": "..." }] }`;
 
-      const res = await repairCaller(repairPrompt, { isSelfRepair: true, flaggedCount: repairItems.length });
-      const aiFixed = Array.isArray(res?.scenes) ? res.scenes : [];
-      const flaggedIndexSet = new Set(repairItems.map((x) => x.sceneIndex));
-      for (const fix of aiFixed) {
-        const idx = Number(fix?.sceneIndex);
-        if (!flaggedIndexSet.has(idx) || !repaired[idx]) continue;
-        const tpl = ALLOWED_TEMPLATES.has(fix.template) ? fix.template : null;
-        if (!tpl) continue;
-        const nextProps = fix.props && typeof fix.props === 'object' ? { ...fix.props } : {};
-        if (hasForbiddenPlaceholderInProps(nextProps, scriptContext, lang)) continue;
-        if (detectForwardSpoilerLeak(idx, nextProps, repaired)) continue;
-        if (tpl === 'social_toast' && !isSmsOrMessagingContext(repaired[idx].scriptExcerpt)) continue;
-        if (tpl === 'document_forensics' && !isDocumentForensicsContext(repaired[idx].scriptExcerpt)) continue;
-        if (tpl === 'evidence_board' && !hasEnoughEvidenceBoardDetail(repaired[idx].scriptExcerpt)) continue;
-        if (tpl === 'custom_scene') {
-          const sid = String(nextProps.sceneId || '').trim();
-          if (!ALLOWED_CUSTOM_SCENE_IDS.has(sid) || !isCustomScenePropsComplete(sid, nextProps)) continue;
-          if (URL_WEB_ONLY_SCENE_IDS.has(sid) && !isUrlOrWebContext(repaired[idx].scriptExcerpt)) continue;
-          if (SMS_MSG_ONLY_SCENE_IDS.has(sid) && !isSmsOrMessagingContext(repaired[idx].scriptExcerpt)) continue;
-          if (sid === 'iceberg_hidden_layers' && !isIcebergContext(repaired[idx].scriptExcerpt)) continue;
+        const res = await repairCaller(repairPrompt, { isSelfRepair: true, round, flaggedCount: repairItems.length });
+        const aiFixed = Array.isArray(res?.scenes) ? res.scenes : [];
+        const flaggedIndexSet = new Set(repairItems.map((x) => x.sceneIndex));
+        let roundFixes = 0;
+        for (const fix of aiFixed) {
+          const idx = Number(fix?.sceneIndex);
+          if (!flaggedIndexSet.has(idx) || !repaired[idx]) continue;
+          const tpl = ALLOWED_TEMPLATES.has(fix.template) ? fix.template : null;
+          if (!tpl) continue;
+          const nextProps = fix.props && typeof fix.props === 'object' ? { ...fix.props } : {};
+          const candScene = { template: tpl, props: nextProps, scriptExcerpt: repaired[idx].scriptExcerpt };
+          const semCheck = validateSceneSemantics(candScene, repaired[idx].scriptExcerpt, repaired, idx, {
+            lang,
+            fullScript: scriptContext,
+          });
+          if (!semCheck.ok) continue;
+          if (tpl === 'social_toast' && !isSmsOrMessagingContext(repaired[idx].scriptExcerpt)) continue;
+          if (tpl === 'document_forensics' && !isDocumentForensicsContext(repaired[idx].scriptExcerpt)) continue;
+          if (tpl === 'evidence_board' && !hasEnoughEvidenceBoardDetail(repaired[idx].scriptExcerpt)) continue;
+          if (tpl === 'custom_scene') {
+            const sid = String(nextProps.sceneId || '').trim();
+            if (!ALLOWED_CUSTOM_SCENE_IDS.has(sid) || !isCustomScenePropsComplete(sid, nextProps)) continue;
+            if (URL_WEB_ONLY_SCENE_IDS.has(sid) && !isUrlOrWebContext(repaired[idx].scriptExcerpt)) continue;
+            if (SMS_MSG_ONLY_SCENE_IDS.has(sid) && !isSmsOrMessagingContext(repaired[idx].scriptExcerpt)) continue;
+            if (sid === 'iceberg_hidden_layers' && !isIcebergContext(repaired[idx].scriptExcerpt)) continue;
+          }
+          repaired[idx].template = tpl;
+          repaired[idx].props = nextProps;
+          repaired[idx].aiReason = String(fix.aiReason || (isTr ? `AI Self-Repair Tur ${round}` : `AI Self-Repair Round ${round}`));
+          llmRepairedCount++;
+          roundFixes++;
         }
-        repaired[idx].template = tpl;
-        repaired[idx].props = nextProps;
-        repaired[idx].aiReason = String(fix.aiReason || (isTr ? 'AI Self-Repair onarımı' : 'AI Self-Repair fix'));
-        llmRepairedCount++;
+        if (roundFixes === 0) break;
+      } catch {
+        break;
       }
-    } catch {
-      // Fall through cleanly to deterministic Pack E + Pack D repair below
     }
   }
 
-  // Deterministic final repair pass: guarantees ZERO spoilers, ZERO placeholders, ZERO English leaks, ZERO topic/cooldown violations!
+  // Deterministic final safety pass: ONLY accepts candidates passing validateSceneSemantics!
+  // If no infographic genuinely passes semantic gates, falls back cleanly to kinetic_beat (ZERO broken cards!).
   const secondAudit = scanIssues(repaired);
   let detRepaired = 0;
   if (secondAudit.flagged.length > 0) {
@@ -7973,36 +8348,52 @@ Reply strictly in valid JSON:
       const sc = repaired[idx];
       const ex = normalizeEditorialText(sc?.scriptExcerpt || '');
       const wc = ex.split(/\s+/).filter(Boolean).length;
+      const isOnlyPlainRatioFlag = item.codes?.every((c) => c === 'PLAIN_STREAK' || c === 'PLAIN_RATIO') && item.reasons.every((r) => /plain-text/i.test(r));
       let fixed = false;
 
       if (isDocTone && wc >= 4) {
-        for (let off = 0; off < UNIVERSAL_HIGH_IMPACT_IDS.length; off++) {
-          const candId = UNIVERSAL_HIGH_IMPACT_IDS[(poolCursor + off) % UNIVERSAL_HIGH_IMPACT_IDS.length];
+        const repairCandidates = [...UNIVERSAL_HIGH_IMPACT_IDS, 'contract_clause_zoom', 'magnifying_glass_scan'];
+        for (let off = 0; off < repairCandidates.length; off++) {
+          const candId = repairCandidates[(poolCursor + off) % repairCandidates.length];
           const prevUses = activeCustomUses.get(candId) || [];
           if (prevUses.length >= 2) continue;
           if (prevUses.some((pIdx) => Math.abs(idx - pIdx) < CUSTOM_SCENE_COOLDOWN)) continue;
+          if (candId === 'magnifying_glass_scan' && !hasEnoughMagnifierDetail(ex)) continue;
           const built = buildCustomScenePropsForText(candId, ex, { lang });
-          if (
-            isCustomScenePropsComplete(candId, built) &&
-            !hasForbiddenPlaceholderInProps(built, scriptContext, lang) &&
-            !detectForwardSpoilerLeak(idx, built, repaired)
-          ) {
+          const semCheck = validateSceneSemantics(
+            { template: 'custom_scene', props: built },
+            ex,
+            repaired,
+            idx,
+            { lang, fullScript: scriptContext }
+          );
+          if (isCustomScenePropsComplete(candId, built) && semCheck.ok) {
             sc.template = 'custom_scene';
             sc.props = { ...built, theme: sc.props?.theme || 'dark_slate', lang, tone: safeTone };
             sc.aiReason = isTr
-              ? `V4.5 Denetçi onarımı → ${candId}`
-              : `V4.5 Auditor repair → ${candId}`;
+              ? `V5.0 Semantik Denetçi onarımı → ${candId}`
+              : `V5.0 Semantic Auditor repair → ${candId}`;
             prevUses.push(idx);
             activeCustomUses.set(candId, prevUses);
-            poolCursor = (poolCursor + off + 1) % UNIVERSAL_HIGH_IMPACT_IDS.length;
+            poolCursor = (poolCursor + off + 1) % repairCandidates.length;
             fixed = true;
             detRepaired++;
             break;
           }
         }
+        if (!fixed && hasEnoughEvidenceBoardDetail(ex) && isCooldownSafe(repaired, idx, 'evidence_board', 3)) {
+          const ebProps = buildGroundedEvidenceBoard(ex, lang);
+          if (validateSceneSemantics({ template: 'evidence_board', props: ebProps }, ex, repaired, idx, { lang, fullScript: scriptContext }).ok) {
+            sc.template = 'evidence_board';
+            sc.props = { ...ebProps, theme: sc.props?.theme || 'dark_slate', lang, tone: safeTone };
+            sc.aiReason = isTr ? 'V5.0 Semantik Denetçi onarımı → evidence_board' : 'V5.0 Semantic Auditor repair → evidence_board';
+            fixed = true;
+            detRepaired++;
+          }
+        }
       }
 
-      if (!fixed) {
+      if (!fixed && !isOnlyPlainRatioFlag) {
         sc.template = 'kinetic_beat';
         sc.props = {
           ...buildGroundedKineticBeat(ex),
@@ -8010,7 +8401,7 @@ Reply strictly in valid JSON:
           lang,
           tone: safeTone,
         };
-        sc.aiReason = isTr ? 'V4.5 Denetçi güvenli yedek → Kinetik Tipografi' : 'V4.5 Auditor safe fallback → Kinetic Beat';
+        sc.aiReason = isTr ? 'V5.0 Semantik Denetçi güvenli yedek → Kinetik Tipografi' : 'V5.0 Semantic Auditor safe fallback → Kinetic Beat';
         detRepaired++;
       }
     }

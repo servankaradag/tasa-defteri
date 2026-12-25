@@ -881,8 +881,8 @@ export const V37_DOCUMENTARY_PACK = [
       const features = Array.isArray(props.features) && props.features.length
         ? props.features.slice(0, 4)
         : isTr
-          ? ['Hazır operatör kontrol paneli', 'Kopya banka & kargo şablonları', 'Anlık 3D Secure yönlendirme']
-          : ['Turnkey operator dashboard', 'Cloned bank & parcel templates', 'Live 3D Secure relay'];
+          ? ['Hazır operatör kontrol paneli', 'Kopya giriş & doğrulama şablonları', 'Anlık 3D Secure yönlendirme']
+          : ['Turnkey operator dashboard', 'Cloned login & verification templates', 'Live 3D Secure relay'];
 
       const intro = h.enterBlock(t, 0.04, 0.36, 22);
       const w = 900;
@@ -1000,7 +1000,7 @@ export const V37_DOCUMENTARY_PACK = [
       ctx.fillStyle = th.muted;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('kargo-01.xyz', lx, cy - 36);
+      ctx.fillText(fmt(props.oldDomain || 'sahte-01.xyz', h), lx, cy - 36);
       ctx.save();
       ctx.translate(lx, cy + 28);
       ctx.rotate(-0.08);
@@ -1053,7 +1053,7 @@ export const V37_DOCUMENTARY_PACK = [
       ctx.stroke();
       ctx.font = h.fontSpec('mono', 20, 600);
       ctx.fillStyle = th.text;
-      ctx.fillText('kargo-02.xyz', rx, cy - 34 + newIn.y);
+      ctx.fillText(fmt(props.newDomain || 'sahte-02.xyz', h), rx, cy - 34 + newIn.y);
       drawBadge(ctx, newLbl, rx, cy + 34 + newIn.y, th, h, '#2EAD6B', 1);
       ctx.restore();
 
@@ -1193,10 +1193,10 @@ export const V37_DOCUMENTARY_PACK = [
       const isTr = h.isTr;
       const ui = h.ui;
       const pal = ui.getUiTheme(th);
-      const sender = fmt(props.senderName || (isTr ? 'KARGO BİLGİ' : 'DELIVERY ALERT'), h);
-      const legit1 = fmt(props.legitMsg1 || (isTr ? 'Gönderiniz dağıtıma çıktı.' : 'Your parcel is out for delivery.'), h);
-      const legit2 = fmt(props.legitMsg2 || (isTr ? 'Teslimat başarıyla tamamlandı.' : 'Package delivered at front door.'), h);
-      const spoofMsg = fmt(props.spoofMsg || (isTr ? 'Eksik adres nedeniyle teslimat durduruldu. 15 TL işlem ücretini ödeyin.' : 'Address error: delivery paused. Pay $2 fee to release.'), h);
+      const sender = fmt(props.senderName || (isTr ? 'BİLDİRİM' : 'MESSAGES'), h);
+      const legit1 = fmt(props.legitMsg1 || '', h);
+      const legit2 = fmt(props.legitMsg2 || '', h);
+      const spoofMsg = fmt(props.spoofMsg || props.smsBody || props.caption || (isTr ? 'Yeni kritik bildirim kaydı.' : 'New critical message received.'), h);
 
       const intro = h.enterBlock(t, 0.04, 0.34, 20);
       const spoofIn = h.enterBlock(t, 0.38, 0.38, 26);
@@ -1241,33 +1241,39 @@ export const V37_DOCUMENTARY_PACK = [
       const bw = screen.screenW - 56;
       let curY = screen.contentTop + 94;
 
-      // Legit past bubbles dim softly as spoofed SMS drops into the same thread
-      ctx.save();
-      ctx.globalAlpha = h.lerp(1.0, 0.44, focusP);
-      const b1 = ui.drawSMSBubble(ctx, bx, curY, Math.round(bw * 0.86), legit1, { theme: false, fontSize: 17, time: '12 Eki' });
-      curY += b1.height + 14;
-      const b2 = ui.drawSMSBubble(ctx, bx, curY, Math.round(bw * 0.86), legit2, { theme: false, fontSize: 17, time: '04 Kas' });
-      curY += b2.height + 24;
-      ctx.restore();
+      // Legit past bubbles dim softly as spoofed SMS drops into the same thread (only drawn if provided!)
+      if (legit1 || legit2) {
+        ctx.save();
+        ctx.globalAlpha = h.lerp(1.0, 0.44, focusP);
+        if (legit1) {
+          const b1 = ui.drawSMSBubble(ctx, bx, curY, Math.round(bw * 0.86), legit1, { theme: false, fontSize: 17, time: isTr ? 'Önceki' : 'Earlier' });
+          curY += b1.height + 14;
+        }
+        if (legit2) {
+          const b2 = ui.drawSMSBubble(ctx, bx, curY, Math.round(bw * 0.86), legit2, { theme: false, fontSize: 17, time: isTr ? 'Geçmiş' : 'Past' });
+          curY += b2.height + 24;
+        }
+        ctx.restore();
+      }
 
       // Divider "BUGÜN"
       ctx.font = h.fontSpec('mono', 13, 500);
       ctx.fillStyle = '#7E8794';
       ctx.textAlign = 'center';
-      ctx.fillText(isTr ? 'BUGÜN · AYNI ZİNCİR' : 'TODAY · SAME THREAD', avCx, curY);
+      ctx.fillText(legit1 || legit2 ? (isTr ? 'BUGÜN · AYNI ZİNCİR' : 'TODAY · SAME THREAD') : (isTr ? 'BUGÜN · YENİ BİLDİRİM' : 'TODAY · NEW ALERT'), avCx, curY);
       curY += 20;
 
-      // Infiltrating spoofed bubble
+      // Infiltrating / incoming alert bubble
       if (spoofIn.alpha > 0.02) {
         ctx.save();
         ctx.globalAlpha = spoofIn.alpha;
         ui.drawSMSBubble(ctx, bx, curY + spoofIn.y * 0.6, bw, spoofMsg, {
           theme: false,
           suspicious: true,
-          senderTag: isTr ? 'SAHTE BAŞLIKLA SIZDI' : 'SPOOFED INJECTION',
+          senderTag: fmt(props.senderTag || (legit1 || legit2 ? (isTr ? 'SAHTE BAŞLIKLA SIZDI' : 'SPOOFED INJECTION') : (isTr ? 'YENİ SMS BİLDİRİMİ' : 'NEW SMS ALERT')), h),
           fontSize: 18,
           link: fmt(props.link || '', h),
-          time: 'şimdi',
+          time: isTr ? 'şimdi' : 'now',
         });
         ctx.restore();
       }
@@ -1351,7 +1357,7 @@ export const V37_DOCUMENTARY_PACK = [
       const topWin = ui.drawBrowserWindow(ctx, cardX, 128 + intro.y, cardW, 330, {
         theme: th.isLight,
         mode: 'browser',
-        url: isTr ? 'https://kargo-odeme-onay.xyz/3d-bekle' : 'https://parcel-pay.xyz/verifying',
+        url: fmt(props.url || (isTr ? 'https://odeme-onay.xyz/3d-bekle' : 'https://verify-pay.xyz/checking'), h),
         suspiciousUrl: true,
       });
 
@@ -1751,7 +1757,7 @@ export const V37_DOCUMENTARY_PACK = [
       ctx.font = h.fontSpec('mono', 22, 600);
       ctx.fillStyle = pal.text;
       ctx.fillText(
-        isTr ? 'Kod değil, mesajdaki tutar gerçek işlemi belirler.' : 'The amount in the SMS — not the 15 TL bait — is charged.',
+        fmt(props.warningNote || (isTr ? 'Kod değil, mesajdaki tutar gerçek işlemi belirler.' : 'The amount in the SMS determines the real charge.'), h),
         lx + 48,
         ly + lh - 72
       );
@@ -1809,7 +1815,7 @@ export const V37_DOCUMENTARY_PACK = [
       const leftWin = ui.drawBrowserWindow(ctx, lx, y, boxW, boxH, {
         theme: th.isLight,
         mode: 'browser',
-        url: isTr ? 'https://kargo-odeme.xyz/kart' : 'https://parcel-pay.xyz/card',
+        url: fmt(props.url || (isTr ? 'https://odeme-formu.xyz/kart' : 'https://checkout-form.xyz/card'), h),
         suspiciousUrl: true,
       });
 
