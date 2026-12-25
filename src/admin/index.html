@@ -9585,6 +9585,11 @@ Fund Next Build | dollar | fund</textarea>
       btEls.activeDurBadge.textContent = `${Number(proj.durationSec || 0).toFixed(2)} ${L('s', 'sn')}`;
       if (proj.voiceUrl && !btEls.voicePlayer.src.endsWith(proj.voiceUrl)) {
         btEls.voicePlayer.src = proj.voiceUrl;
+        try {
+          btEls.voicePlayer.load();
+        } catch {
+          // ignore media reload errors
+        }
       }
       if (btEls.cleanAudioResultRow && btEls.cleanAudioSummary) {
         const meta = proj.cleanAudioMeta;
@@ -11273,9 +11278,10 @@ Fund Next Build | dollar | fund</textarea>
         window.alert(L('Enable at least one cleaning option.', 'En az bir temizleme seçeneğini işaretleyin.'));
         return;
       }
-      const origText = btEls.cleanSpeechBtn.textContent;
+      const defaultLabel = L('✨ Clean Speech', '✨ Sesi Temizle');
       btEls.cleanSpeechBtn.disabled = true;
       btEls.cleanSpeechBtn.textContent = L('⏳ Cleaning...', '⏳ Temizleniyor...');
+      let errMsg = null;
       try {
         const res = await fetch('/api/audio/clean-speech', {
           method: 'POST',
@@ -11295,7 +11301,7 @@ Fund Next Build | dollar | fund</textarea>
         }
         const idx = btProjects.findIndex((p) => p.id === proj.id);
         if (idx >= 0 && data.project) btProjects[idx] = data.project;
-        renderBtProjectListAndScenes();
+        renderBtProjectAndScenes();
         if (btEls.scriptStatus) {
           btEls.scriptStatus.textContent = L(
             `✓ Speech cleaned (${Number(data.result?.savedSec || 0).toFixed(1)}s saved). Re-run AI Director to sync scenes to cleaned timing.`,
@@ -11304,16 +11310,26 @@ Fund Next Build | dollar | fund</textarea>
           btEls.scriptStatus.style.color = '#86efac';
         }
       } catch (err) {
-        window.alert(err.message);
+        errMsg = err?.message || String(err);
+        if (btEls.scriptStatus) {
+          btEls.scriptStatus.textContent = L(`Audio cleaning error: ${errMsg}`, `Ses temizleme hatası: ${errMsg}`);
+          btEls.scriptStatus.style.color = '#fca5a5';
+        }
       } finally {
         btEls.cleanSpeechBtn.disabled = false;
-        btEls.cleanSpeechBtn.textContent = origText;
+        btEls.cleanSpeechBtn.textContent = defaultLabel;
+      }
+      if (errMsg) {
+        window.alert(errMsg);
       }
     });
 
     const switchBtAudioMode = async (mode) => {
       const proj = getActiveBtProject();
       if (!proj) return;
+      if (btEls.audioRawBtn) btEls.audioRawBtn.disabled = true;
+      if (btEls.audioCleanBtn) btEls.audioCleanBtn.disabled = true;
+      let errMsg = null;
       try {
         const res = await fetch(`/api/v2/basetracks/${encodeURIComponent(proj.id)}/audio-mode`, {
           method: 'POST',
@@ -11324,9 +11340,15 @@ Fund Next Build | dollar | fund</textarea>
         if (!res.ok || !data.ok) throw new Error(data.error || 'Ses modu değiştirilemedi.');
         const idx = btProjects.findIndex((p) => p.id === proj.id);
         if (idx >= 0 && data.project) btProjects[idx] = data.project;
-        renderBtProjectListAndScenes();
+        renderBtProjectAndScenes();
       } catch (err) {
-        window.alert(err.message);
+        errMsg = err?.message || String(err);
+      } finally {
+        if (btEls.audioRawBtn) btEls.audioRawBtn.disabled = false;
+        if (btEls.audioCleanBtn) btEls.audioCleanBtn.disabled = false;
+      }
+      if (errMsg) {
+        window.alert(errMsg);
       }
     };
     btEls.audioRawBtn?.addEventListener('click', () => switchBtAudioMode('raw'));
