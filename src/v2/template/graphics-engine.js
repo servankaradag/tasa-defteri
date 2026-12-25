@@ -9692,6 +9692,7 @@ function hasRequiredCustomSceneData(sceneId, props = {}) {
   if (sceneId === 'trust_badge_illusion') return hasArr(p.signals, 2) || hasStr(p.url);
   if (sceneId === 'browser_address_bar') return hasStr(p.fakeUrl) || hasStr(p.realUrl);
   if (sceneId === 'threshold_scale') return hasStr(p.smallValue) || hasStr(p.largeValue);
+  if (sceneId === 'iceberg_hidden_layers') return hasStr(p.surfaceLabel || p.tagLeft) && (hasArr(p.hiddenLayers, 2) || hasStr(p.tagRight));
   // V4.4 Pack D universal infographics
   if (sceneId === 'cause_effect_chain') return (hasArr(p.steps, 2) || (Boolean(p.step1) && Boolean(p.step2)));
   if (sceneId === 'myth_vs_fact_split') return hasStr(p.mythTitle) || hasStr(p.factTitle) || hasArr(p.mythPoints, 1) || hasArr(p.factPoints, 1);
@@ -9701,6 +9702,24 @@ function hasRequiredCustomSceneData(sceneId, props = {}) {
   if (sceneId === 'risk_multiplier_bars') return hasArr(p.bars, 2);
   if (sceneId === 'decision_fork') return hasStr(p.situation) || (hasStr(p.wrongTitle) && hasStr(p.rightTitle));
   if (sceneId === 'entity_network_radar') return Boolean(p.hub || p.hubTitle) && hasArr(p.nodes, 2);
+  // V4.5 Pack E high-impact universal infographics
+  if (sceneId === 'timeline_horizontal_steps') return hasArr(p.steps, 2);
+  if (sceneId === 'checklist_shield_rules') return hasArr(p.rules, 1);
+  if (sceneId === 'versus_balance_scale') return hasStr(p.lightLabel || p.lightValue) && hasStr(p.heavyLabel || p.heavyValue);
+  if (sceneId === 'percentage_donut_gauge') return Number(String(p.percent ?? '').replace(/[^\d.]/g, '')) > 0 || hasStr(p.centerLabel);
+  if (sceneId === 'bank_ledger_freeze') return hasArr(p.rows, 2);
+  if (sceneId === 'legal_article_card') return hasStr(p.code) || hasStr(p.penalty) || hasStr(p.summary);
+  if (sceneId === 'psych_trigger_meter') return hasArr(p.triggers, 2);
+  if (sceneId === 'before_after_state') return hasStr(p.beforeTitle) || hasStr(p.afterTitle);
+  if (sceneId === 'alert_radar_pulse') return hasStr(p.exposedTarget);
+  if (sceneId === 'stat_trio_strip') return hasArr(p.stats, 2);
+  if (sceneId === 'chain_weakest_link') return hasArr(p.links, 2);
+  if (sceneId === 'quote_verdict_spotlight') return hasStr(p.quote);
+  if (sceneId === 'evidence_timeline_grid') return hasArr(p.events, 2);
+  if (sceneId === 'cost_vs_penalty_bars') return hasStr(p.gainLabel) || hasStr(p.costLabel);
+  if (sceneId === 'pressure_funnel_card') return hasArr(p.steps, 2);
+  if (sceneId === 'shadow_actor_hierarchy') return hasStr(p.topActor) || hasStr(p.bottomTarget);
+  if (sceneId === 'warning_rule_callout') return hasStr(p.headline);
   return true;
 }
 

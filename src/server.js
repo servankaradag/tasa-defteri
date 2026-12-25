@@ -46,7 +46,7 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 dotenv.config({ path: path.join(PROJECT_ROOT, '.env') });
 
 const PORT = Number(process.env.ADMIN_PORT) || 3001;
-const ENGINE_REV = 'v4.4.0-ai-director-pro-pack-d';
+const ENGINE_REV = 'v4.5.0-precision-director-pack-e';
 const EPISODES_DIR = path.join(PROJECT_ROOT, 'data', 'episodes');
 const BASE_TRACK_PROJECTS_DIR = path.join(PROJECT_ROOT, 'data', 'basetracks');
 const LEGACY_SCRIPT_PATH = path.join(PROJECT_ROOT, 'data', 'script.json');

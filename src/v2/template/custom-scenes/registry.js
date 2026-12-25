@@ -14,6 +14,7 @@ import { V37_DOCUMENTARY_PACK } from './v37-documentary-pack.js';
 import { V38_PACK_B_EVERGREEN } from './v37-pack-b-evergreen.js';
 import { V42_PACK_C_CHRONOLOGY_FINANCE } from './v42-pack-c-chronology-finance.js';
 import { V44_PACK_D_UNIVERSAL_INFOGRAPHICS } from './v44-pack-d-universal-infographics.js';
+import { V45_PACK_E_HIGH_IMPACT_VISUALS } from './v45-pack-e-high-impact-visuals.js';
 
 const SCENE_MAP = new Map();
 
@@ -35,6 +36,7 @@ export function registerCustomScene(def) {
     defaultCaptionTr: String(def.defaultCaptionTr || def.defaultCaption || ''),
     defaultBadge: String(def.defaultBadge || ''),
     defaultBadgeTr: String(def.defaultBadgeTr || def.defaultBadge || ''),
+    meta: def.meta || null,
     draw: def.draw,
   });
 }
@@ -1477,128 +1479,229 @@ registerCustomScene({
   },
 });
 
-// 10. iceberg_hidden_layers ("Hidden Iceberg / Buzdağı")
+// 10. iceberg_hidden_layers (V4.5 Modern Dark Glass & Luminous Gradient Iceberg — 0 Generic Defaults!)
 registerCustomScene({
   id: 'iceberg_hidden_layers',
   label: 'Hidden Iceberg',
   labelTr: 'Buzdağı',
   category: 'documentary',
-  defaultCaption: 'The free offer is only the tip.',
-  defaultCaptionTr: 'Görünen vaat sadece buzdağının ucu.',
+  defaultCaption: '',
+  defaultCaptionTr: '',
+  meta: {
+    pack: 'core_custom',
+    useWhen: 'ONLY when sentence explicitly contrasts a tiny visible surface/bait against massive hidden danger/depth beneath.',
+    requiredProps: ['surfaceLabel', 'surfaceValue', 'hiddenLayers: [string] (2-3 items)'],
+    maxPerVideo: 1,
+    minGapScenes: 99,
+  },
   draw(ctx, rc, fx, props, t, dur, th, helpers) {
-    const { enterBlock, drawStroke, drawOnDrawable, fontSpec, seed, isTr } = helpers;
+    const { enterBlock, fontSpec, fitFontSize, isTr, ui } = helpers;
+    const pal = ui.getUiTheme(th);
     const isLight = Boolean(th.isLight);
-    const accent = props.accentColor || '#E5A93C';
-    const danger = '#D93829';
-    const ink = isLight ? '#1F2127' : '#F2EFE9';
-    const waterCol = isLight ? '#2F6F9E' : '#4E9CD3';
-    const intro = enterBlock(t, 0.04, 0.45, 18);
-    const waterY = 398;
+    const isTransparent = Boolean(props.transparent || props.backgroundMode === 'capcut_overlay');
 
-    if (props.badgeText) {
-      drawTopBadgePill(ctx, props.badgeText, 108, th, helpers, accent, intro.alpha);
-    }
+    const surfaceLabel = fmtText(props.surfaceLabel || props.tagLeft || '', helpers);
+    const surfaceValue = fmtText(props.surfaceValue || '', helpers);
+    const hiddenLayers = Array.isArray(props.hiddenLayers) && props.hiddenLayers.length >= 2
+      ? props.hiddenLayers.slice(0, 3).map((x) => fmtText(typeof x === 'string' ? x : x?.label || x?.title || '', helpers)).filter(Boolean)
+      : props.tagRight
+        ? fmtText(props.tagRight, helpers).split(/[|,]/).map((s) => s.trim()).filter(Boolean).slice(0, 3)
+        : [];
+    if (!surfaceLabel && hiddenLayers.length === 0) return;
+
+    const intro = enterBlock(t, 0.04, 0.38, 18);
+    const waterY = 394;
+    const bobY = Math.sin(t * 1.35) * 4;
 
     ctx.save();
     ctx.globalAlpha = intro.alpha;
 
-    // Subtle deep underwater tint band
-    ctx.fillStyle = isLight ? 'rgba(47, 111, 158, 0.07)' : 'rgba(78, 156, 211, 0.08)';
-    ctx.fillRect(160, waterY, 1600, 440);
+    // Subtle deep underwater glass tint (bounded strictly inside safe area -> ProRes corners stay [0,0,0,0]!)
+    if (!isTransparent) {
+      const seaGrad = ctx.createLinearGradient(140, waterY, 140, 940);
+      seaGrad.addColorStop(0, isLight ? 'rgba(56, 130, 184, 0.10)' : 'rgba(56, 189, 248, 0.09)');
+      seaGrad.addColorStop(0.55, isLight ? 'rgba(30, 64, 108, 0.05)' : 'rgba(15, 23, 42, 0.14)');
+      seaGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      ctx.beginPath();
+      ctx.roundRect(140, waterY, 1640, 540, [0, 0, 28, 28]);
+      ctx.fillStyle = seaGrad;
+      ctx.fill();
+    }
 
-    // Subtle vertical bobbing
-    const bobY = Math.sin(t * 1.45) * 5;
-
-    // Above-water small iceberg tip
+    // Modern faceted geometric iceberg (left-center at x=560 so right side holds clean glass cards!)
+    const iceCx = 560;
     const tipPts = [
-      [855, waterY + bobY],
-      [942, 218 + bobY],
-      [1018, 280 + bobY],
-      [1078, waterY + bobY],
+      [iceCx - 110, waterY + bobY],
+      [iceCx - 24, 212 + bobY],
+      [iceCx + 52, 276 + bobY],
+      [iceCx + 114, waterY + bobY],
     ];
-    // Huge submerged iceberg mass
     const subPts = [
-      [855, waterY + bobY],
-      [690, 560 + bobY],
-      [795, 765 + bobY],
-      [975, 818 + bobY],
-      [1185, 720 + bobY],
-      [1235, 540 + bobY],
-      [1078, waterY + bobY],
+      [iceCx - 110, waterY + bobY],
+      [iceCx - 256, 566 + bobY],
+      [iceCx - 148, 792 + bobY],
+      [iceCx + 18, 868 + bobY],
+      [iceCx + 218, 748 + bobY],
+      [iceCx + 266, 542 + bobY],
+      [iceCx + 114, waterY + bobY],
     ];
 
-    if (rc) {
-      rc.polygon(subPts, {
-        fill: isLight ? 'rgba(47, 111, 158, 0.24)' : 'rgba(78, 156, 211, 0.26)',
-        fillStyle: 'cross-hatch',
-        hachureAngle: -48,
-        hachureGap: 10,
-        fillWeight: 1.6,
-        stroke: waterCol,
-        strokeWidth: 3.0,
-        roughness: 1.35,
-        seed: seed + 21,
-      });
-      rc.polygon(tipPts, {
-        fill: isLight ? '#FFFFFF' : '#E7EEF5',
-        fillStyle: 'hachure',
-        hachureAngle: -25,
-        hachureGap: 9,
-        fillWeight: 2.2,
-        stroke: ink,
-        strokeWidth: 3.2,
-        roughness: 1.2,
-        seed: seed + 11,
-      });
+    // Submerged mass with sleek deep-slate gradient + glowing facet edges
+    ctx.save();
+    ctx.beginPath();
+    subPts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+    ctx.closePath();
+    const subGrad = ctx.createLinearGradient(iceCx, waterY, iceCx, 870);
+    if (isLight) {
+      subGrad.addColorStop(0, 'rgba(51, 88, 128, 0.34)');
+      subGrad.addColorStop(1, 'rgba(20, 34, 56, 0.56)');
+    } else {
+      subGrad.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+      subGrad.addColorStop(0.5, 'rgba(30, 41, 59, 0.72)');
+      subGrad.addColorStop(1, 'rgba(16, 20, 28, 0.90)');
     }
+    ctx.fillStyle = subGrad;
+    ctx.fill();
+    ctx.strokeStyle = isLight ? 'rgba(30, 64, 108, 0.45)' : 'rgba(125, 211, 252, 0.36)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-    // Animated wavy waterline across stage
-    const wavePts = [];
-    for (let x = 220; x <= 1700; x += 74) {
-      wavePts.push([x, waterY + Math.sin(x * 0.015 + t * 2.4) * 6]);
+    // Subtle internal facet ridge line for crystalline depth
+    ctx.beginPath();
+    ctx.moveTo(iceCx - 24, waterY + bobY);
+    ctx.lineTo(iceCx + 18, 868 + bobY);
+    ctx.moveTo(iceCx - 256, 566 + bobY);
+    ctx.lineTo(iceCx + 12, 624 + bobY);
+    ctx.lineTo(iceCx + 266, 542 + bobY);
+    ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.22)' : 'rgba(186, 230, 253, 0.14)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
+
+    // Above-water small bright amber-lit iceberg tip
+    ctx.save();
+    ctx.beginPath();
+    tipPts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+    ctx.closePath();
+    const tipGrad = ctx.createLinearGradient(iceCx, 212, iceCx, waterY);
+    if (isLight) {
+      tipGrad.addColorStop(0, '#FFFFFF');
+      tipGrad.addColorStop(1, '#E2E8F0');
+    } else {
+      tipGrad.addColorStop(0, '#FFF7E0');
+      tipGrad.addColorStop(0.55, '#FFD166');
+      tipGrad.addColorStop(1, '#38BDF8');
     }
-    if (rc) {
-      const waveD = rc.generator.curve(wavePts, { stroke: waterCol, strokeWidth: 3.4, roughness: 1.0, seed: seed + 41 });
-      drawOnDrawable(ctx, rc, waveD, drawStroke(t, 0.05, 0.55), { stroke: waterCol, strokeWidth: 3.4 });
+    if (!isLight) {
+      ctx.shadowColor = 'rgba(255, 209, 102, 0.28)';
+      ctx.shadowBlur = 18;
     }
+    ctx.fillStyle = tipGrad;
+    ctx.fill();
+    ctx.strokeStyle = isLight ? 'rgba(217,119,6,0.65)' : '#FFD166';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.restore();
 
-    // Above-water label (tagLeft) + 3 submerged layer lines (tagRight)
-    const tipLabel = fmtText(props.tagLeft || (isTr ? 'ÜCRETSİZ' : 'FREE OFFER'), helpers).toUpperCase();
-    ctx.font = fontSpec('mono', 22, 600);
-    ctx.fillStyle = accent;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(tipLabel, 1135, 290 + bobY);
-    if (rc) {
-      rc.line(1035, 290 + bobY, 1122, 290 + bobY, { stroke: accent, strokeWidth: 2.4, roughness: 1.0, seed: seed + 51 });
+    // Translucent luminous waterline across stage
+    ctx.save();
+    const wlGrad = ctx.createLinearGradient(160, waterY, 1760, waterY);
+    wlGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+    wlGrad.addColorStop(0.2, isLight ? 'rgba(37, 99, 235, 0.55)' : 'rgba(125, 211, 252, 0.72)');
+    wlGrad.addColorStop(0.8, isLight ? 'rgba(37, 99, 235, 0.55)' : 'rgba(125, 211, 252, 0.72)');
+    wlGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    if (!isLight) {
+      ctx.shadowColor = 'rgba(56, 189, 248, 0.45)';
+      ctx.shadowBlur = 12;
     }
+    ctx.strokeStyle = wlGrad;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(160, waterY);
+    ctx.lineTo(1760, waterY);
+    ctx.stroke();
+    ctx.restore();
 
-    const subLabels = props.tagRight
-      ? fmtText(props.tagRight, helpers).split(/[|,]/).map((s) => s.trim()).filter(Boolean).slice(0, 3)
-      : isTr
-        ? ['GİZLİ KOMİSYONLAR', 'VERİ TOPLAMA', 'KİLİT MALİYETİ']
-        : ['HIDDEN FEES', 'DATA LOCK-IN', 'SWITCHING COST'];
-
-    subLabels.forEach((lbl, idx) => {
-      const ly = 505 + idx * 94 + bobY;
-      const lp = drawStroke(t, 0.35 + idx * 0.22, 0.42);
-      if (lp <= 0.01) return;
+    // Above-water luminous amber callout card (right side)
+    const cardX = 950;
+    const cardW = 810;
+    if (surfaceLabel) {
+      const sCardY = 188 + bobY * 0.6;
+      const sCardH = 148;
       ctx.save();
-      ctx.globalAlpha = intro.alpha * lp;
-      if (rc) {
-        const ln = rc.generator.line(1205, ly, 1305, ly, { stroke: danger, strokeWidth: 2.4, roughness: 1.0, seed: seed + 71 + idx * 5 });
-        drawOnDrawable(ctx, rc, ln, lp, { stroke: danger, strokeWidth: 2.4 });
-      }
-      ctx.font = fontSpec('mono', 21, 600);
-      ctx.fillStyle = th.text;
+      ctx.strokeStyle = isLight ? '#D97706' : '#FFD166';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(iceCx + 82, 266 + bobY);
+      ctx.lineTo(cardX - 10, sCardY + sCardH / 2);
+      ctx.stroke();
+
+      ui.drawElevatedSurface(ctx, cardX, sCardY, cardW, sCardH, {
+        theme: isLight,
+        radius: 22,
+        shadowStrength: 1.05,
+        accentVariant: 'amber',
+        borderWidth: 2.0,
+      });
+
+      const sMaxW = surfaceValue ? cardW - 260 : cardW - 76;
+      const sFs = fitFontSize(surfaceLabel, sMaxW, 34, 22, 700, 'display');
+      ctx.font = fontSpec('display', sFs, 700);
+      ctx.fillStyle = pal.text;
       ctx.textAlign = 'left';
-      ctx.fillText(lbl.toUpperCase(), 1320, ly);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(surfaceLabel, cardX + 38, sCardY + sCardH / 2);
+
+      if (surfaceValue) {
+        ctx.font = fontSpec('mono', 34, 700);
+        ctx.fillStyle = isLight ? '#D97706' : '#FFD166';
+        ctx.textAlign = 'right';
+        ctx.fillText(surfaceValue, cardX + cardW - 38, sCardY + sCardH / 2);
+      }
+      ctx.restore();
+    }
+
+    // Below-water deepening 2-3 hidden danger glass cards
+    const rowH = 124;
+    const rowGap = 24;
+    hiddenLayers.forEach((lbl, idx) => {
+      const lIn = enterBlock(t, 0.22 + idx * 0.16, 0.34, 16);
+      if (lIn.alpha <= 0.01) return;
+      const ly = 456 + idx * (rowH + rowGap) + lIn.y;
+      const isDeepest = idx === hiddenLayers.length - 1;
+      const col = isDeepest ? (isLight ? '#DC2626' : '#FF6B6B') : (isLight ? '#D97706' : '#FFD166');
+
+      ctx.save();
+      ctx.globalAlpha = intro.alpha * lIn.alpha;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(iceCx + 215 - idx * 24, ly + rowH / 2);
+      ctx.lineTo(cardX - 10, ly + rowH / 2);
+      ctx.stroke();
+
+      ui.drawElevatedSurface(ctx, cardX, ly, cardW, rowH, {
+        theme: isLight,
+        radius: 20,
+        shadowStrength: 1.0,
+        accentVariant: isDeepest ? 'danger' : idx === 1 ? 'amber' : 'none',
+        borderWidth: isDeepest ? 2.0 : 1.5,
+      });
+
+      ctx.font = fontSpec('mono', 20, 700);
+      ctx.fillStyle = col;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`0${idx + 1}`, cardX + 34, ly + rowH / 2);
+
+      const lFs = fitFontSize(lbl, cardW - 126, 32, 22, 700, 'display');
+      ctx.font = fontSpec('display', lFs, 700);
+      ctx.fillStyle = isDeepest ? (isLight ? '#DC2626' : '#FFE4E6') : pal.text;
+      ctx.fillText(lbl, cardX + 86, ly + rowH / 2);
       ctx.restore();
     });
 
     ctx.restore();
-    const cap = props.caption !== undefined ? props.caption : (isTr ? 'Görünen vaat sadece buzdağının ucu.' : 'The free offer is only the tip.');
-    drawSceneCaption(ctx, cap, 932, th, helpers, enterBlock(t, 0.28, 0.45, 12).alpha);
   },
 });
 
@@ -1889,3 +1992,100 @@ registerCustomScenePack(V38_PACK_B_EVERGREEN);
 registerCustomScenePack(V42_PACK_C_CHRONOLOGY_FINANCE);
 // Register V4.4 Modular Pack D Universal Documentary Infographics (+8 scenes -> 64 total)
 registerCustomScenePack(V44_PACK_D_UNIVERSAL_INFOGRAPHICS);
+// Register V4.5 Modular Pack E High-Impact Universal Visuals (+17 scenes -> 81 custom + 29 core = 110 total graphics)
+registerCustomScenePack(V45_PACK_E_HIGH_IMPACT_VISUALS);
+
+// ============================================================================
+// V4.5 SINGLE SOURCE OF TRUTH — LIVE DIRECTOR TEMPLATE CATALOG (110+ Graphics)
+// ============================================================================
+const PACK_A_IDS = new Set(V37_DOCUMENTARY_PACK.map((s) => s.id));
+const PACK_B_IDS = new Set(V38_PACK_B_EVERGREEN.map((s) => s.id));
+const PACK_C_IDS = new Set(V42_PACK_C_CHRONOLOGY_FINANCE.map((s) => s.id));
+const PACK_D_IDS = new Set(V44_PACK_D_UNIVERSAL_INFOGRAPHICS.map((s) => s.id));
+const PACK_E_IDS = new Set(V45_PACK_E_HIGH_IMPACT_VISUALS.map((s) => s.id));
+
+const PACK_D_CATALOG_META = {
+  cause_effect_chain: { useWhen: '3-step cause -> mechanism -> effect chain.', requiredProps: ['step1:{title,detail}', 'step2:{title,detail}', 'step3:{title,detail}'] },
+  myth_vs_fact_split: { useWhen: 'Claim/myth vs. verified fact side-by-side.', requiredProps: ['mythTitle', 'mythPoints[]', 'factTitle', 'factPoints[]'] },
+  consequence_cascade: { useWhen: 'Single trigger cascading into 3-4 severe consequences.', requiredProps: ['trigger:{title,detail}', 'effects:[{title,detail}]'] },
+  spotlight_dossier_profile: { useWhen: 'Single exposed target surrounded by 3-4 evidence signals.', requiredProps: ['centerTitle', 'centerSub', 'signals:[{title,detail}]'] },
+  funnel_breakdown: { useWhen: '3-4 tapering funnel/filtering stages with counts or labels.', requiredProps: ['stages:[{label,value,note}]'] },
+  risk_multiplier_bars: { useWhen: '3-4 escalating vertical columns (cost, penalty, growth).', requiredProps: ['title', 'bars:[{label,value,highlight}]'] },
+  decision_fork: { useWhen: 'Situation splitting into wrong trap move vs. safe reflex.', requiredProps: ['situation', 'wrongTitle', 'wrongDetail', 'rightTitle', 'rightDetail'] },
+  entity_network_radar: { useWhen: 'Central hub connected to 4-5 orbital actors/entities.', requiredProps: ['hub:{title,sub}', 'nodes:[{label,sub,danger}]'] },
+};
+
+const CORE_DIRECTOR_CATALOG = [
+  { id: 'rolling_counter', template: 'rolling_counter', pack: 'core', category: 'numeric', useWhen: 'Single exact spoken metric with clear subtitle/label.', requiredProps: ['toValue', 'prefix', 'suffix', 'subtitle'], maxPerVideo: 3, minGapScenes: 6 },
+  { id: 'stat_grid', template: 'stat_grid', pack: 'core', category: 'numeric', useWhen: '2-4 distinct spoken numbers compared side-by-side.', requiredProps: ['items:[{label,value,prefix,suffix,highlight}]'], maxPerVideo: 3, minGapScenes: 6 },
+  { id: 'bar_chart', template: 'bar_chart', pack: 'core', category: 'numeric', useWhen: '2-5 comparable spoken numeric quantities.', requiredProps: ['title', 'items:[{label,value,highlight}]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'line_chart', template: 'line_chart', pack: 'core', category: 'numeric', useWhen: 'Explicit time-series trend with >=3 numeric points.', requiredProps: ['title', 'points:[{label,value}]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'progress_meter', template: 'progress_meter', pack: 'core', category: 'numeric', useWhen: 'Current progress toward an explicit numeric goal.', requiredProps: ['title', 'current', 'target', 'subtitle'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'spectrum_gauge', template: 'spectrum_gauge', pack: 'core', category: 'numeric', useWhen: 'Degree/risk position between two named poles.', requiredProps: ['title', 'leftLabel', 'rightLabel', 'position'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'timeline_strip', template: 'timeline_strip', pack: 'core', category: 'process', useWhen: 'Explicit chronological dates/years/milestones.', requiredProps: ['nodes:[{year,label}]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'process_flow', template: 'process_flow', pack: 'core', category: 'process', useWhen: '3-4 sequential workflow steps.', requiredProps: ['title', 'steps:[{label,sublabel}]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'checklist_card', template: 'checklist_card', pack: 'core', category: 'process', useWhen: 'Short checklist of verified/rejected points.', requiredProps: ['title', 'items:[{text,status}]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'causal_chain', template: 'causal_chain', pack: 'core', category: 'process', useWhen: 'Cause-effect sequence of 3-4 events.', requiredProps: ['title', 'events:[{label,note}]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'fork_path', template: 'fork_path', pack: 'core', category: 'process', useWhen: 'Decision split with 2-3 branches.', requiredProps: ['prompt', 'branches:[{label,outcome}]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'versus_split', template: 'versus_split', pack: 'core', category: 'contrast', useWhen: 'Static X vs. Y two-column comparison.', requiredProps: ['left:{heading,points[]}', 'right:{heading,points[]}'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'before_after_wipe', template: 'before_after_wipe', pack: 'core', category: 'contrast', useWhen: 'Temporal before-vs-after transformation.', requiredProps: ['before:{label,detail}', 'after:{label,detail}'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'claim_autopsy', template: 'claim_autopsy', pack: 'core', category: 'evidence', useWhen: 'Dissecting a hype claim or myth with verdicts.', requiredProps: ['claim', 'parts:[{text,verdict,note}]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'evidence_board', template: 'evidence_board', pack: 'core', category: 'evidence', useWhen: 'Connecting >=2 explicit distinct clues/entities (NEVER generic placeholders).', requiredProps: ['title', 'nodes:[{id,label,note}]', 'links:[{from,to}]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'document_forensics', template: 'document_forensics', pack: 'core', category: 'evidence', useWhen: 'Document/log/clause excerpt (>=5 words, real document context ONLY).', requiredProps: ['title', 'lines[]', 'marks[]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'system_map', template: 'system_map', pack: 'core', category: 'systems', useWhen: 'Technical/data architecture components and flows.', requiredProps: ['title', 'nodes[]', 'flows[]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'layer_peel', template: 'layer_peel', pack: 'core', category: 'systems', useWhen: 'Peeling outer surface layers to reveal core truth (max 1).', requiredProps: ['layers:[{label,note}]', 'core:{label,note}'], maxPerVideo: 1, minGapScenes: 99 },
+  { id: 'loop_cycle', template: 'loop_cycle', pack: 'core', category: 'systems', useWhen: 'Self-reinforcing cycle or repeating loop.', requiredProps: ['title', 'nodes:[{label}]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'browser_card', template: 'browser_card', pack: 'core', category: 'ui', useWhen: 'ONLY when scene explicitly mentions a URL, domain, or web page.', requiredProps: ['url', 'title'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'social_toast', template: 'social_toast', pack: 'core', category: 'ui', useWhen: 'ONLY when scene explicitly mentions SMS, phone alert, DM, or notification.', requiredProps: ['toasts:[{app,title,subtitle}]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'chat_thread', template: 'chat_thread', pack: 'core', category: 'ui', useWhen: 'ONLY when scene describes a chat/DM/AI prompt exchange.', requiredProps: ['header', 'messages:[{role,text}]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'code_window', template: 'code_window', pack: 'core', category: 'ui', useWhen: 'ONLY when scene explicitly discusses code, scripts, or CLI.', requiredProps: ['filename', 'codeLines[]'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'brand_vs', template: 'brand_vs', pack: 'core', category: 'contrast', useWhen: 'ONLY when >=2 real brands are compared.', requiredProps: ['left:{brand}', 'right:{brand}'], maxPerVideo: 2, minGapScenes: 8 },
+  { id: 'brand_alert_cards', template: 'brand_alert_cards', pack: 'core', category: 'contrast', useWhen: 'ONLY when 3 named brands are flagged together.', requiredProps: ['brands[]'], maxPerVideo: 1, minGapScenes: 99 },
+  { id: 'headline_card', template: 'headline_card', pack: 'core', category: 'editorial', useWhen: 'Short punchy editorial thesis headline.', requiredProps: ['headline', 'highlightText'], maxPerVideo: 4, minGapScenes: 4 },
+  { id: 'callout_zoom', template: 'callout_zoom', pack: 'core', category: 'editorial', useWhen: 'Zooming into one critical quoted sentence.', requiredProps: ['highlightQuote', 'highlightWord'], maxPerVideo: 3, minGapScenes: 5 },
+  { id: 'quote_card', template: 'quote_card', pack: 'core', category: 'editorial', useWhen: 'Breathing editorial pull-quote (keep plain text <= 20% total).', requiredProps: ['quote', 'highlightWord'], maxPerVideo: 4, minGapScenes: 4 },
+  { id: 'kinetic_beat', template: 'kinetic_beat', pack: 'core', category: 'editorial', useWhen: 'Short punchy 2-3s hook/transition ONLY (target 15-20% total, max 1 consecutive!).', requiredProps: ['text', 'highlightWord'], maxPerVideo: 12, minGapScenes: 2 },
+];
+
+export function getDirectorTemplateCatalog({ tone = 'documentary' } = {}) {
+  const isAll = tone === 'all';
+  const isStory = tone === 'story';
+  const customEntries = Array.from(SCENE_MAP.values())
+    .filter((sc) => (isAll ? true : isStory ? sc.category === 'story' : sc.category === 'documentary'))
+    .map((sc) => {
+      const pack = PACK_E_IDS.has(sc.id)
+        ? 'pack_e'
+        : PACK_D_IDS.has(sc.id)
+          ? 'pack_d'
+          : PACK_C_IDS.has(sc.id)
+            ? 'pack_c'
+            : PACK_B_IDS.has(sc.id)
+              ? 'pack_b'
+              : PACK_A_IDS.has(sc.id)
+                ? 'pack_a'
+                : 'core_custom';
+      const dMeta = PACK_D_CATALOG_META[sc.id] || sc.meta || {};
+      const maxPerVideo =
+        dMeta.maxPerVideo ??
+        (sc.id === 'timeline_chapter_stamp' || sc.id === 'numbered_step_card'
+          ? 12
+          : sc.id === 'iceberg_hidden_layers' || sc.id === 'triangle_scam_diagram' || sc.id === 'sms_phishing_hook'
+            ? 1
+            : 2);
+      const minGapScenes =
+        dMeta.minGapScenes ??
+        (sc.id === 'timeline_chapter_stamp' || sc.id === 'numbered_step_card' ? 1 : 8);
+      return {
+        id: sc.id,
+        template: 'custom_scene',
+        pack,
+        category: sc.category,
+        useWhen: dMeta.useWhen || `${sc.label} (${sc.labelTr}) — populate strictly from scene text.`,
+        requiredProps: Array.isArray(dMeta.requiredProps) ? dMeta.requiredProps : ['grounded scene props'],
+        maxPerVideo,
+        minGapScenes,
+      };
+    });
+
+  return [...CORE_DIRECTOR_CATALOG, ...customEntries];
+}

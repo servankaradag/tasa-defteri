@@ -131,6 +131,9 @@ const NO_SPLIT_AFTER_MODIFIER = new Set([
   'karşıdaki', 'yeni', 'eski', 'son', 'ilk', 'görüşmek', 'olmak', 'tam',
   'kendi', 'birkaç', 'öne', 'geri', 'ortaya', 'eline', 'adını', 'kimliğini',
   'geleceğini', 'liraya', 'paraya', 'hesabını', 'hayatını', 'karşı', 'doğru',
+  'kişisel', 'özel', 'resmi', 'bireysel', 'ticari', 'yabancı', 'hukuki', 'mali',
+  'dijital', 'sıradan', 'küçük', 'büyük', 'yüksek', 'düşük', 'ağır',
+  'tanımadığı', 'tanımadığın', 'bilmediğin', 'öğrencinin', 'kişinin', 'hesabın', 'bankanın',
   'a', 'an', 'the', 'every', 'each', 'hundreds', 'thousands', 'millions',
 ]);
 
@@ -142,6 +145,9 @@ const NO_SPLIT_BEFORE_HEAD_NOUN = new Set([
   'üzere', 'olarak', 'bilgi', 'bilgiye', 'kuyumcu', 'dolandırıcıya', 'fabrika', 'fabrikası',
   'adını', 'kimliğini', 'geleceğini', 'sürüyorsun', 'atıyorsun', 'veriyorsun', 'bırakıyorsun',
   'koyuyorsun', 'açıyorsun', 'ediyorsun', 'yapıyorsun', 'oluyorsun', 'geçiyorsun',
+  'iban', "iban'ı", "iban'ına", "iban'ından", 'ibanı', 'ibanına', 'ibanından',
+  'hesabı', 'hesabına', 'hesabından', 'geçirmez', 'geçmez', 'vermez', 'atmaz',
+  'yapmaz', 'bırakmaz', 'koymaz', 'çalışmaz', 'durmaz', 'bitmez', 'kalmaz', 'olmaz', 'etmez',
 ]);
 
 /**

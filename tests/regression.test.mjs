@@ -27,15 +27,18 @@ import { fileURLToPath } from 'node:url';
 import {
   listCustomScenes,
   getCustomScene,
+  getDirectorTemplateCatalog,
 } from '../src/v2/template/custom-scenes/registry.js';
 import { V37_DOCUMENTARY_PACK } from '../src/v2/template/custom-scenes/v37-documentary-pack.js';
 import { V38_PACK_B_EVERGREEN } from '../src/v2/template/custom-scenes/v37-pack-b-evergreen.js';
 import { V42_PACK_C_CHRONOLOGY_FINANCE } from '../src/v2/template/custom-scenes/v42-pack-c-chronology-finance.js';
 import { V44_PACK_D_UNIVERSAL_INFOGRAPHICS } from '../src/v2/template/custom-scenes/v44-pack-d-universal-infographics.js';
+import { V45_PACK_E_HIGH_IMPACT_VISUALS } from '../src/v2/template/custom-scenes/v45-pack-e-high-impact-visuals.js';
 import { buildCleaningPlan, cleanSpeechAudio } from '../src/audio/smart-audio-cleaner.js';
 import {
   STORY_ONLY_SCENE_IDS,
   PACK_D_SCENE_IDS,
+  PACK_E_PRIMARY_IDS,
   V44_FORBIDDEN_PLACEHOLDER_PATTERNS,
   extractMetricsFromSentence,
   cleanMidSentenceFragment,
@@ -50,6 +53,8 @@ import {
   hasEnoughMagnifierDetail,
   deriveDecisionBranchFromText,
   buildGroundedEvidenceBoard,
+  buildGeminiChunkPrompt,
+  detectForwardSpoilerLeak,
   planBaseTrackWithDirector,
   auditAndRepairDirectorPlan,
 } from '../src/v2/auto-director.js';
@@ -160,15 +165,17 @@ function buildOtopsi01FullScenes() {
 async function runAll() {
   console.log('\n=== Tasa Defteri V3.8 Regression Suite ===\n');
 
-  await test('1. Modular Pack A + Pack B + Pack C + Pack D loads 64 custom scenes (7 story + 57 doc = 93 graphics) & 0 Math.random()', async () => {
+  await test('1. Modular Pack A–E loads 81 custom scenes (7 story + 74 doc = 110 total graphics) & 0 Math.random()', async () => {
     const all = listCustomScenes();
     assert.equal(V37_DOCUMENTARY_PACK.length, 18, 'Pack A must export 18 scenes');
     assert.equal(V38_PACK_B_EVERGREEN.length, 21, 'Pack B must export 21 scenes');
     assert.equal(V42_PACK_C_CHRONOLOGY_FINANCE.length, 5, 'Pack C must export 5 scenes');
     assert.equal(V44_PACK_D_UNIVERSAL_INFOGRAPHICS.length, 8, 'Pack D must export 8 universal scenes');
-    assert.equal(all.length, 64, `Expected 64 custom scenes (93 total graphics), got ${all.length}`);
+    assert.equal(V45_PACK_E_HIGH_IMPACT_VISUALS.length, 17, 'Pack E must export 17 high-impact scenes');
+    assert.equal(all.length, 81, `Expected 81 custom scenes (110 total graphics), got ${all.length}`);
     assert.equal(all.filter((s) => s.category === 'story').length, 7);
-    assert.equal(all.filter((s) => s.category === 'documentary').length, 57);
+    assert.equal(all.filter((s) => s.category === 'documentary').length, 74);
+    assert.equal(getDirectorTemplateCatalog({ tone: 'all' }).length, 110, 'Live catalog must report 110 total graphics (29 core + 81 custom)');
     for (const sc of all) {
       assert.ok(Array.isArray(sc.genres) && sc.genres.length > 0, `Scene ${sc.id} missing genres`);
       assert.ok(getCustomScene(sc.id), `getCustomScene(${sc.id}) failed`);
@@ -178,6 +185,7 @@ async function runAll() {
       'src/v2/template/custom-scenes/v37-pack-b-evergreen.js',
       'src/v2/template/custom-scenes/v42-pack-c-chronology-finance.js',
       'src/v2/template/custom-scenes/v44-pack-d-universal-infographics.js',
+      'src/v2/template/custom-scenes/v45-pack-e-high-impact-visuals.js',
     ]) {
       const src = await fs.readFile(path.join(ROOT, rel), 'utf-8');
       const stripped = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
@@ -1998,8 +2006,268 @@ async function runAll() {
     assert.notEqual(repairedRes.scenes[1].props?.sceneId, 'trust_badge_illusion', 'Self-Repair must remove URL scene from non-URL MASAK scene!');
   });
 
+  await test('18. V4.5 Precision Director & Pack E: Dynamic 110-graphic LLM prompt sync, Forward-Spoiler Guard, EP02 80-85% visual density, IBAN split integrity & 13 Pack E + Iceberg renders', async () => {
+    // 18a) Dynamic Catalog -> AI Director Prompt Sync: ALL 12 primary Pack E IDs + requiredProps must appear dynamically!
+    const sampleChunk = [
+      { sceneIndex: 0, id: 'scene_01', startSec: 0, endSec: 5, scriptExcerpt: 'Para transferleri dakikalar içinde kripto borsasına akıyor.' },
+      { sceneIndex: 1, id: 'scene_02', startSec: 5, endSec: 10, scriptExcerpt: 'TCK 158 kapsamında her mağdur şikayeti ayrı bir dava açar.' },
+    ];
+    const generatedPrompt = buildGeminiChunkPrompt({
+      chunkScenes: sampleChunk,
+      allScenes: sampleChunk,
+      familyAssignments: [],
+      videoSummary: 'IBAN kiralama tuzağı teknik otopsisi',
+      previousLast3Templates: [],
+      availableLogos: [],
+      lang: 'tr',
+      density: 'full',
+      tone: 'documentary',
+      illustrativeMix: 'balanced',
+      autoMascot: false,
+      chunkNumber: 1,
+      totalChunks: 1,
+    });
+    for (const packEId of PACK_E_PRIMARY_IDS) {
+      assert.ok(generatedPrompt.includes(`"${packEId}"`), `Live prompt missing Pack E sceneId "${packEId}"!`);
+    }
+    assert.ok(generatedPrompt.includes('requiredProps'), 'Live prompt missing requiredProps schema details!');
+    assert.ok(generatedPrompt.includes('ZERO FORWARD SPOILERS'), 'Live prompt missing Strict Scene Isolation / Zero Forward Spoilers rule!');
+    assert.ok(generatedPrompt.includes('80-85%'), 'Live prompt missing 80-85% rich infographic density target!');
+
+    // 18b) Mid-phrase Turkish split integrity ("kişisel IBAN'ından geçirmez")
+    const ibanSplits = smartSplitSentences(
+      "Hiçbir yasal şirket parasını tanımadığı bir öğrencinin kişisel IBAN'ından geçirmez."
+    );
+    assert.equal(
+      ibanSplits.some((s) => /kişisel$/iu.test(s.trim())),
+      false,
+      `smartSplitSentences tore apart "kişisel | IBAN'ından": ${JSON.stringify(ibanSplits)}`
+    );
+
+    // 18c) Forward-Spoiler Guard + V4.5 Auditor Repair (farewell leak, future quote theft, KEY TAKEAWAY, generic evidence_board, short document_forensics, non-SMS social_toast, double iceberg)
+    const spoilerTestScenes = [
+      {
+        id: 'sp_01',
+        sceneIndex: 0,
+        startSec: 0,
+        endSec: 5,
+        durationSec: 5,
+        scriptExcerpt: 'Kendi adına açılan banka hesabı üzerinden dönen sistemin ilk adımına bakalım.',
+        template: 'quote_card',
+        props: { quote: 'Bir sonraki otopside görüşmek üzere, hesabını paylaşma.', badge: 'KEY TAKEAWAY' },
+      },
+      {
+        id: 'sp_02',
+        sceneIndex: 1,
+        startSec: 5,
+        endSec: 10,
+        durationSec: 5,
+        scriptExcerpt: 'Bankadaki transfer akışı ilk dakikalarda sıradan görünür.',
+        template: 'custom_scene',
+        props: {
+          sceneId: 'quote_verdict_spotlight',
+          quote: 'Savcılık dosyasında ıslak imza, dekont ve mobil IP kayıtları doğrudan seni gösterir.',
+          realityNote: 'Gelecek sahneden çalınmış cümle',
+        },
+      },
+      {
+        id: 'sp_03',
+        sceneIndex: 2,
+        startSec: 10,
+        endSec: 15,
+        durationSec: 5,
+        scriptExcerpt: '5 kollu yapı.',
+        template: 'document_forensics',
+        props: { docType: 'REPORT', title: '5 kollu yapı', lines: ['5 kollu yapı'] },
+      },
+      {
+        id: 'sp_04',
+        sceneIndex: 3,
+        startSec: 15,
+        endSec: 20,
+        durationSec: 5,
+        scriptExcerpt: 'Görünen buzdağının altında gizli bir para katmanlama ağı yatar.',
+        template: 'custom_scene',
+        props: {
+          sceneId: 'iceberg_hidden_layers',
+          surfaceLabel: 'Görünen İlan',
+          surfaceValue: 'Ek Gelir',
+          hiddenLayers: [{ title: 'Katmanlama' }, { title: 'Ceza Riski' }],
+        },
+      },
+      {
+        id: 'sp_05',
+        sceneIndex: 4,
+        startSec: 20,
+        endSec: 25,
+        durationSec: 5,
+        scriptExcerpt: 'Buzdağının altındaki diğer katmanlarda vergi cezası bulunur.',
+        template: 'custom_scene',
+        props: {
+          sceneId: 'iceberg_hidden_layers',
+          surfaceLabel: 'Görünen Kazanç',
+          surfaceValue: 'Komisyon',
+          hiddenLayers: [{ title: 'Vergi Cezası' }, { title: 'Kara Liste' }],
+        },
+      },
+      {
+        id: 'sp_06',
+        sceneIndex: 5,
+        startSec: 25,
+        endSec: 30,
+        durationSec: 5,
+        scriptExcerpt: 'Kripto borsalarına aktarılan tutar soğuk cüzdana geçer.',
+        template: 'social_toast',
+        props: { toasts: [{ app: 'MESAJLAR', title: 'Kripto Çıkışı', subtitle: 'Soğuk cüzdan' }] },
+      },
+      {
+        id: 'sp_07',
+        sceneIndex: 6,
+        startSec: 30,
+        endSec: 35,
+        durationSec: 5,
+        scriptExcerpt: 'Savcılık dosyasında ıslak imza, dekont ve mobil IP kayıtları doğrudan seni gösterir.',
+        template: 'evidence_board',
+        props: {
+          title: 'İZLER',
+          nodes: [
+            { id: 'n1', label: 'Kritik Kaynak', note: 'Destekleyici iz' },
+            { id: 'n2', label: 'Bağlantılı İz', note: 'Çapraz eşleşme' },
+          ],
+          links: [{ from: 'n1', to: 'n2', label: 'İz' }],
+        },
+      },
+      {
+        id: 'sp_08',
+        sceneIndex: 7,
+        startSec: 35,
+        endSec: 40,
+        durationSec: 5,
+        scriptExcerpt: 'Bir sonraki otopside görüşmek üzere, hesabını kimseyle paylaşma.',
+        template: 'kinetic_beat',
+        props: { text: 'Bir sonraki otopside görüşmek üzere, hesabını kimseyle paylaşma.' },
+      },
+    ];
+
+    assert.ok(detectForwardSpoilerLeak(0, spoilerTestScenes[0].props, spoilerTestScenes), 'Must detect farewell spoiler in scene 0!');
+    assert.ok(detectForwardSpoilerLeak(1, spoilerTestScenes[1].props, spoilerTestScenes), 'Must detect future-scene quote theft in scene 1!');
+
+    const spoilerRepaired = await auditAndRepairDirectorPlan(spoilerTestScenes, {
+      lang: 'tr',
+      tone: 'documentary',
+      density: 'full',
+      fullScript: spoilerTestScenes.map((s) => s.scriptExcerpt).join(' '),
+    });
+    assert.ok(spoilerRepaired.repairCount >= 6, `Expected >= 6 repaired scenes, got ${spoilerRepaired.repairCount}`);
+    assert.equal(detectForwardSpoilerLeak(0, spoilerRepaired.scenes[0].props, spoilerRepaired.scenes), null, 'Scene 0 farewell spoiler was not cleared!');
+    assert.equal(detectForwardSpoilerLeak(1, spoilerRepaired.scenes[1].props, spoilerRepaired.scenes), null, 'Scene 1 future-quote spoiler was not cleared!');
+    assert.notEqual(spoilerRepaired.scenes[2].template, 'document_forensics', 'Short 3-word fragment kept document_forensics!');
+    assert.notEqual(spoilerRepaired.scenes[5].template, 'social_toast', 'Non-SMS scene kept social_toast!');
+    const repIcebergs = spoilerRepaired.scenes.filter((s) => s.template === 'custom_scene' && s.props?.sceneId === 'iceberg_hidden_layers').length;
+    assert.ok(repIcebergs <= 1, `Expected iceberg_hidden_layers <= 1 after repair, got ${repIcebergs}`);
+    const repSerialized = JSON.stringify(spoilerRepaired.scenes);
+    assert.equal(/KEY TAKEAWAY/i.test(repSerialized), false, 'KEY TAKEAWAY survived repair!');
+    assert.equal(/Bağlantılı İz|Çapraz eşleşme|Kritik Kaynak|Destekleyici iz/i.test(repSerialized), false, 'Generic evidence_board placeholder survived repair!');
+
+    // 18d) EP02 80-85% Infographic Density & Max-1 Consecutive kinetic_beat Audit
+    const ep02DensityLines = [
+      'Kendi adına açtığın tek bir banka hesabı tüm hayatını bir günde değiştirebilir.',
+      'Telegram gruplarında günlük 3.000 TL komisyon vaadiyle gençlerin IBAN hesapları kiralanıyor.',
+      'Sanılanın aksine bu kripto arbitrajı değil, doğrudan suç gelirini aklama katmanıdır.',
+      'İlk adımda ilan verilir, ikinci adımda hesap alınır, üçüncü adımda para aktarılır ve hesap bloke olur.',
+      'Görünen buzdağının altında katmanlı bir kara para ağı ve ağır ceza sorumluluğu gizlidir.',
+      'Buzdağının altındaki diğer katmanlarda vergi cezaları ve bankacılık kara listesi bekler.',
+      'Bankadaki hareketler incelenir, MASAK raporu hazırlanır ve tüm hesaplara tedbir blokesi konur.',
+      'TCK 158 kapsamında bilişim sistemleri kullanıldığında 4 ile 10 yıl arası hapis cezası öngörülür.',
+      'Aciliyet baskısı, kolay kazanç vaadi ve sahte kurumsal güvence karar mekanizmanı kilitler.',
+      'İşlem öncesi temiz olan adli sicil işlem sonrası ağır ceza dosyalarına dönüşür.',
+      'Organizatör, saha aracısı, kiralık IBAN ve kripto çıkışı zincirinde yakalanan tek halka hesap sahibidir.',
+      'Anonim hatlar ve sahte profiller kaybolurken resmi kayıtta sadece senin kimliğin parlar.',
+      'Hiçbir yasal şirket parasını tanımadığı bir öğrencinin kişisel IBAN’ından geçirmez.',
+      'Hesabını asla kiralama, kaynağı belirsiz parayı bankaya iade et ve şüpheli teklifleri savcılığa bildir.',
+      'Tek bir günde 14 ayrı soruşturma dosyası açıldığında 500 TL komisyon 10 yıl cezaya dönüşür.',
+      'Bir sonraki otopside görüşmek üzere, hesabını kimseyle paylaşma.',
+    ];
+    const ep02DensityScenes = ep02DensityLines.map((text, idx) => ({
+      id: `ep02_v45_${idx + 1}`,
+      sceneIndex: idx,
+      startSec: idx * 5,
+      endSec: (idx + 1) * 5,
+      durationSec: 5,
+      scriptExcerpt: text,
+      template: 'broll_placeholder',
+      props: {},
+    }));
+    const v45Plan = await planBaseTrackWithDirector({
+      scenes: ep02DensityScenes,
+      fullScript: ep02DensityLines.join(' '),
+      lang: 'tr',
+      density: 'full',
+      tone: 'documentary',
+      illustrativeMix: 'balanced',
+      themePolicy: 'act_blocks',
+      useGemini: false,
+    });
+    const kbCount = v45Plan.scenes.filter((s) => s.template === 'kinetic_beat').length;
+    const kbRatio = kbCount / v45Plan.scenes.length;
+    assert.ok(kbRatio <= 0.25, `V4.5 kinetic_beat ratio too high: ${(kbRatio * 100).toFixed(1)}% (expected <= 25%)`);
+    let maxKbStreak = 0;
+    let curKbStreak = 0;
+    for (const sc of v45Plan.scenes) {
+      if (sc.template === 'kinetic_beat') {
+        curKbStreak++;
+        if (curKbStreak > maxKbStreak) maxKbStreak = curKbStreak;
+      } else {
+        curKbStreak = 0;
+      }
+    }
+    assert.ok(maxKbStreak <= 1, `V4.5 max consecutive kinetic_beat must be <= 1, got ${maxKbStreak}`);
+    const v45Icebergs = v45Plan.scenes.filter((s) => s.template === 'custom_scene' && s.props?.sceneId === 'iceberg_hidden_layers').length;
+    assert.ok(v45Icebergs <= 1, `V4.5 iceberg_hidden_layers appeared ${v45Icebergs} times (max 1)!`);
+    const v45Json = JSON.stringify(v45Plan.scenes);
+    assert.equal(/KEY TAKEAWAY/i.test(v45Json), false, 'KEY TAKEAWAY leaked in V4.5 Turkish plan!');
+    assert.equal(/Bağlantılı İz|Çapraz eşleşme|Kritik Kaynak|Destekleyici iz/i.test(v45Json), false, 'Generic evidence_board labels leaked in V4.5 plan!');
+
+    // 18e) Render ALL 12 primary Pack E scenes + modernized iceberg in dark + ProRes 4444 alpha mode
+    const packESamples = {
+      timeline_horizontal_steps: { steps: [{ tag: '01', title: 'İlan', note: 'Kolay gelir' }, { tag: '02', title: 'Hesap', note: 'IBAN paylaşımı' }, { tag: '03', title: 'Bloke', note: 'Soruşturma' }] },
+      checklist_shield_rules: { title: 'Koruma Kuralları', rules: [{ num: '01', text: 'Hesabını kiralama' }, { num: '02', text: 'Bankanı ara' }] },
+      versus_balance_scale: { lightLabel: 'Komisyon', lightValue: '500 TL', heavyLabel: 'Ağır Ceza', heavyValue: '10 YIL' },
+      percentage_donut_gauge: { percent: 68, centerLabel: 'Genç Hesap', breakdown: [{ label: 'Öğrenciler', value: '%68' }, { label: 'Diğer', value: '%32' }] },
+      bank_ledger_freeze: { rows: [{ label: 'FAST Giriş', amount: '+48.500 TL', status: 'GİRİŞ' }, { label: 'MASAK Tedbir', amount: 'TEDBİR', status: 'BLOKE' }], stampLabel: 'BLOKE EDİLDİ' },
+      legal_article_card: { code: 'TCK 158', penalty: '4 – 10 YIL HAPİS', summary: 'Bilişim sistemleri aracılığıyla dolandırıcılık suçu.' },
+      psych_trigger_meter: { triggers: [{ label: 'Aciliyet', level: 78, tone: 'amber' }, { label: 'Kolay Kazanç', level: 92, tone: 'danger' }] },
+      before_after_state: { beforeTitle: 'Temiz Sicil', beforeDetail: 'Aktif banka hesabı', afterTitle: 'Bloke Hesap', afterDetail: 'Ceza dosyaları' },
+      alert_radar_pulse: { exposedTarget: 'Hesap Sahibi', exposedSub: 'Tek Gerçek Kimlik', hiddenNodes: ['Anonim Hat', 'Sahte Profil'] },
+      stat_trio_strip: { stats: [{ value: '500 TL', label: 'Komisyon', accent: 'amber' }, { value: '14 Dosya', label: 'Soruşturma', accent: 'danger' }, { value: '10 Yıl', label: 'Ceza', accent: 'danger' }] },
+      chain_weakest_link: { links: ['Organizatör', 'Aracı', 'Kiralık IBAN', 'Kripto'], weakIndex: 2 },
+      quote_verdict_spotlight: { quote: 'Hiçbir yasal şirket kişisel IBAN kullanmaz.', speaker: 'Bulgu', realityNote: 'Kurumsal hesap zorunludur.' },
+      iceberg_hidden_layers: { surfaceLabel: 'Görünen Yüzey', surfaceValue: 'Ek Gelir İlanı', hiddenLayers: [{ title: 'Para Katmanlama' }, { title: 'Ceza Sorumluluğu' }] },
+    };
+    for (const [sid, sampleProps] of Object.entries(packESamples)) {
+      const darkOut = await renderSinglePreviewFrame({
+        template: 'custom_scene',
+        props: { sceneId: sid, theme: 'dark_slate', lang: 'tr', ...sampleProps },
+        durationSec: 4.5,
+        timeRatio: 0.72,
+        format: 'png',
+      });
+      assert.ok(darkOut.buffer.length > 8000, `V4.5 dark render failed for ${sid}`);
+
+      const alphaOut = await renderSinglePreviewFrame({
+        template: 'custom_scene',
+        props: { sceneId: sid, theme: 'dark_slate', lang: 'tr', transparent: true, backgroundMode: 'capcut_overlay', ...sampleProps },
+        durationSec: 4.5,
+        timeRatio: 0.72,
+        format: 'png',
+      });
+      assert.equal(alphaOut.buffer[0], 0x89, `V4.5 ProRes alpha PNG header invalid for ${sid}`);
+      assert.ok(alphaOut.buffer.length > 5000, `V4.5 ProRes alpha render empty for ${sid}`);
+    }
+  });
+
   await closePreviewRunner();
-  console.log(`\nALL ${passed} V4.4 REGRESSION TESTS PASSED!\n`);
+  console.log(`\nALL ${passed} V4.5 REGRESSION TESTS PASSED!\n`);
 }
 
 runAll().catch(async (err) => {
