@@ -929,12 +929,14 @@ export function drawBrowserWindow(ctx, x, y, w, h, opts = {}) {
       ctx.stroke();
     }
 
-    const urlStr = String(opts.url || 'https://example.com').trim();
-    ctx.font = uiFont('mono', 16, 500);
-    ctx.fillStyle = opts.suspiciousUrl ? ui.danger : ui.text;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(urlStr.slice(0, 62), urlX + 36, iconCy + 0.5);
+    const urlStr = String(opts.url || '').trim();
+    if (urlStr) {
+      ctx.font = uiFont('mono', 16, 500);
+      ctx.fillStyle = opts.suspiciousUrl ? ui.danger : ui.text;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(urlStr.slice(0, 62), urlX + 36, iconCy + 0.5);
+    }
 
     urlBarBounds = { x: urlX, y: urlY, w: urlW, h: urlH };
   }

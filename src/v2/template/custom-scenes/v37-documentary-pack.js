@@ -417,7 +417,7 @@ export const V37_DOCUMENTARY_PACK = [
       const leftWin = ui.drawBrowserWindow(ctx, lx, py, panelW, panelH, {
         theme: th.isLight,
         mode: 'browser',
-        url: fmt(props.leftUrl || (isTr ? 'https://ornek-arayuz.example' : 'https://sample-ui.example'), h),
+        url: fmt(props.leftUrl || '', h),
         suspiciousUrl: false,
       });
 
@@ -763,11 +763,11 @@ export const V37_DOCUMENTARY_PACK = [
     defaultBadgeTr: 'PSİKOLOJİK EŞİK',
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const isTr = h.isTr;
-      const smallVal = fmt(props.smallValue || (isTr ? '15 TL' : '$2'), h);
-      const largeVal = fmt(props.largeValue || (isTr ? '15.000 TL' : '$2,000'), h);
-      const smallLbl = up(fmt(props.smallLabel || (isTr ? 'KÜÇÜK YEM' : 'TINY BAIT'), h), isTr);
-      const largeLbl = up(fmt(props.largeLabel || (isTr ? 'ALARM TETİKLER' : 'TRIGGERS ALARM'), h), isTr);
-      const threshLbl = up(fmt(props.thresholdLabel || (isTr ? 'ŞÜPHE EŞİĞİ' : 'SUSPICION THRESHOLD'), h), isTr);
+      const smallVal = fmt(props.smallValue || '', h);
+      const largeVal = fmt(props.largeValue || '', h);
+      const smallLbl = up(fmt(props.smallLabel || '', h), isTr);
+      const largeLbl = up(fmt(props.largeLabel || '', h), isTr);
+      const threshLbl = up(fmt(props.thresholdLabel || (isTr ? 'ŞÜPHE EŞİĞİ' : 'THRESHOLD'), h), isTr);
 
       const intro = h.enterBlock(t, 0.04, 0.34, 16);
       const growP = h.clamp01((t - 0.16) / 0.65);
@@ -1266,7 +1266,7 @@ export const V37_DOCUMENTARY_PACK = [
           suspicious: true,
           senderTag: isTr ? 'SAHTE BAŞLIKLA SIZDI' : 'SPOOFED INJECTION',
           fontSize: 18,
-          link: fmt(props.link || (isTr ? 'ornek-baglanti.example' : 'sample-link.example'), h),
+          link: fmt(props.link || '', h),
           time: 'şimdi',
         });
         ctx.restore();
@@ -2127,8 +2127,8 @@ export const V37_DOCUMENTARY_PACK = [
       const isTr = h.isTr;
       const ui = h.ui;
       const pal = ui.getUiTheme(th);
-      const fakeUrl = fmt(props.fakeUrl || (isTr ? 'https://kargo-takip-odeme.xyz/onay' : 'https://parcel-verify-fee.xyz/pay'), h);
-      const realUrl = fmt(props.realUrl || (isTr ? 'Resmi Mobil Uygulama · kurumsal.com.tr' : 'Official App · verified-brand.com'), h);
+      const fakeUrl = fmt(props.fakeUrl || '', h);
+      const realUrl = fmt(props.realUrl || '', h);
 
       const intro = h.enterBlock(t, 0.04, 0.34, 18);
       const ulP = h.drawStroke(t, 0.28, 0.44);

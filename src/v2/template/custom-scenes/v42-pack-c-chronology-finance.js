@@ -389,25 +389,16 @@ export const V42_PACK_C_CHRONOLOGY_FINANCE = [
       const pal = ui.getUiTheme(th);
       const intro = h.enterBlock(t, 0.0, 0.34, 16);
 
-      const sourceLabel = fmt(props.sourceLabel || (isTr ? 'Giriş Düğümü' : 'Entry Node'), h);
-      const sourceAmount = fmt(props.sourceAmount || (isTr ? 'Toplam Akış' : 'Total Flow'), h);
-      const defaultMids = isTr
-        ? [
-            { label: 'Ara Düğüm 01', amount: 'Bölüm 1' },
-            { label: 'Ara Düğüm 02', amount: 'Bölüm 2' },
-            { label: 'Ara Düğüm 03', amount: 'Bölüm 3' },
-          ]
-        : [
-            { label: 'Node 01', amount: 'Split 1' },
-            { label: 'Node 02', amount: 'Split 2' },
-            { label: 'Node 03', amount: 'Split 3' },
-          ];
-      const midNodes = (Array.isArray(props.midNodes) && props.midNodes.length >= 2 ? props.midNodes : defaultMids)
+      const sourceLabel = fmt(props.sourceLabel || '', h);
+      const sourceAmount = fmt(props.sourceAmount || '', h);
+      const midNodes = (Array.isArray(props.midNodes) && props.midNodes.length >= 2 ? props.midNodes : [])
         .slice(0, 3)
-        .map((n) => ({ label: fmt(n.label, h), amount: fmt(n.amount, h) }));
+        .map((n) => ({ label: fmt(n?.label || '', h), amount: fmt(n?.amount || '', h) }))
+        .filter((n) => n.label || n.amount);
+      if (!sourceLabel && !sourceAmount && midNodes.length === 0) return;
 
-      const cryptoTitle = fmt(props.cryptoTitle || (isTr ? 'Çıkış Noktası' : 'Exit Node'), h);
-      const cryptoSub = fmt(props.cryptoSub || (isTr ? 'Son Aşama' : 'Final Stage'), h);
+      const cryptoTitle = fmt(props.cryptoTitle || '', h);
+      const cryptoSub = fmt(props.cryptoSub || '', h);
 
       // Node geometry (cleanly centered inside 1920x1080)
       const leftBox = { x: 118, y: 422, w: 360, h: 236 };

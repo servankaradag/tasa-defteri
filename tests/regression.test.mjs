@@ -31,9 +31,12 @@ import {
 import { V37_DOCUMENTARY_PACK } from '../src/v2/template/custom-scenes/v37-documentary-pack.js';
 import { V38_PACK_B_EVERGREEN } from '../src/v2/template/custom-scenes/v37-pack-b-evergreen.js';
 import { V42_PACK_C_CHRONOLOGY_FINANCE } from '../src/v2/template/custom-scenes/v42-pack-c-chronology-finance.js';
+import { V44_PACK_D_UNIVERSAL_INFOGRAPHICS } from '../src/v2/template/custom-scenes/v44-pack-d-universal-infographics.js';
 import { buildCleaningPlan, cleanSpeechAudio } from '../src/audio/smart-audio-cleaner.js';
 import {
   STORY_ONLY_SCENE_IDS,
+  PACK_D_SCENE_IDS,
+  V44_FORBIDDEN_PLACEHOLDER_PATTERNS,
   extractMetricsFromSentence,
   cleanMidSentenceFragment,
   balanceOrStripQuotes,
@@ -48,6 +51,7 @@ import {
   deriveDecisionBranchFromText,
   buildGroundedEvidenceBoard,
   planBaseTrackWithDirector,
+  auditAndRepairDirectorPlan,
 } from '../src/v2/auto-director.js';
 import * as realisticUiKit from '../src/v2/template/realistic-ui-kit.js';
 import { applyAntiFreezePass, smartSplitSentences } from '../src/v2/audio-aligner.js';
@@ -156,14 +160,15 @@ function buildOtopsi01FullScenes() {
 async function runAll() {
   console.log('\n=== Tasa Defteri V3.8 Regression Suite ===\n');
 
-  await test('1. Modular Pack A + Pack B + Pack C loads 56 custom scenes (7 story + 49 doc = 85 graphics) & 0 Math.random()', async () => {
+  await test('1. Modular Pack A + Pack B + Pack C + Pack D loads 64 custom scenes (7 story + 57 doc = 93 graphics) & 0 Math.random()', async () => {
     const all = listCustomScenes();
     assert.equal(V37_DOCUMENTARY_PACK.length, 18, 'Pack A must export 18 scenes');
     assert.equal(V38_PACK_B_EVERGREEN.length, 21, 'Pack B must export 21 scenes');
     assert.equal(V42_PACK_C_CHRONOLOGY_FINANCE.length, 5, 'Pack C must export 5 scenes');
-    assert.equal(all.length, 56, `Expected 56 custom scenes (85 total graphics), got ${all.length}`);
+    assert.equal(V44_PACK_D_UNIVERSAL_INFOGRAPHICS.length, 8, 'Pack D must export 8 universal scenes');
+    assert.equal(all.length, 64, `Expected 64 custom scenes (93 total graphics), got ${all.length}`);
     assert.equal(all.filter((s) => s.category === 'story').length, 7);
-    assert.equal(all.filter((s) => s.category === 'documentary').length, 49);
+    assert.equal(all.filter((s) => s.category === 'documentary').length, 57);
     for (const sc of all) {
       assert.ok(Array.isArray(sc.genres) && sc.genres.length > 0, `Scene ${sc.id} missing genres`);
       assert.ok(getCustomScene(sc.id), `getCustomScene(${sc.id}) failed`);
@@ -172,6 +177,7 @@ async function runAll() {
       'src/v2/template/custom-scenes/v37-documentary-pack.js',
       'src/v2/template/custom-scenes/v37-pack-b-evergreen.js',
       'src/v2/template/custom-scenes/v42-pack-c-chronology-finance.js',
+      'src/v2/template/custom-scenes/v44-pack-d-universal-infographics.js',
     ]) {
       const src = await fs.readFile(path.join(ROOT, rel), 'utf-8');
       const stripped = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
@@ -1813,8 +1819,187 @@ async function runAll() {
     }
   });
 
+  await test('17. V4.4 AI Director Pro: EP02 0-leak/0-placeholder audit, fuzzy quantifiers, 8 Pack D renders + ProRes alpha & Self-Repair validator', async () => {
+    // 17a) Fuzzy Turkish quantifier guard ("yüz binlerce", "birkaç bin", "on binlerce", "milyonlarca")
+    const fuzzy1 = extractMetricsFromSentence('Yüz binlerce lira hesabından geçip gitti ama eline sadece birkaç bin lira kaldı.');
+    assert.equal(fuzzy1.length, 0, `Fuzzy Turkish quantifiers leaked bogus metrics: ${JSON.stringify(fuzzy1)}`);
+    const fuzzy2 = extractMetricsFromSentence('On binlerce genç onlarca dosyada mağdur durumuna düşüyor, milyonlarca lira dönüyor.');
+    assert.equal(fuzzy2.length, 0, `Fuzzy quantifiers leaked bogus numbers: ${JSON.stringify(fuzzy2)}`);
+
+    // 17b) EP02 full-script director audit
+    const ep02Lines = [
+      'Kendi adına açtığın tek bir banka hesabı tüm hayatını bir günde değiştirebilir.',
+      'Telegram kanallarında günlük 3.000 - 5.000 TL komisyon vaadiyle hesap ortakları aranıyor.',
+      'Sanılanın aksine bu kripto arbitrajı değil, doğrudan suç gelirini aklama katmanıdır.',
+      'Yüz binlerce lira hesabına giriyor ve birkaç bin lira karşılığında tüm iz sana kalıyor.',
+      'Para dakikalar içinde ara hesaplara ve ön ödemeli cüzdanlara bölünerek USDT kriptoya dönüşüyor.',
+      'Savcılık dosyasında ıslak imza, TC kimlik kaydı, dekont ve mobil IP kayıtları doğrudan seni gösterir.',
+      'Banka hesaplarına bloke konur, kara listeye girersin, MASAK raporu ve vergi incelemesi başlar.',
+      'Üçgen dolandırıcılıkta yanlışlıkla hesabına para geldi deyip başka IBAN adresine göndermeni isterler.',
+      'Tek bir hesap yüzünden on iki ayrı ağır ceza dosyası açılır ve TCK 158 kapsamına girer.',
+      'Aynı üçgen tuzağında parayı başka bir hesaba iade ettiğinde zincirin ortağı sayılırsın.',
+      'Hesabına tanımadığın birinden para gelirse paraya dokunma, bankanı kendin ara ve gönderene iade iste.',
+      'Her yeni mağdur şikayeti yeni bir dosya ve yeni bir ceza riski olarak katlanarak büyür.',
+      'Şebeke paravan hesaplar, ara cüzdanlar, borsalar ve kuryeler üzerinden çalışır.',
+      'On binlerce ilanı görenlerden az sayıda kişi hesabını verir ama yakalananların tamamı hesap sahipleridir.',
+      'Kısacası kolay para vaadi ardında kalıcı bir adli sicil ve ağır bir hukuki yük bırakır.',
+      'Bir sonraki otopside görüşmek üzere, hesabını kimseyle paylaşma.',
+    ];
+    const ep02Scenes = ep02Lines.map((t, idx) => ({
+      id: `ep02_v44_${idx + 1}`,
+      sceneIndex: idx,
+      startSec: idx * 5,
+      endSec: (idx + 1) * 5,
+      durationSec: 5,
+      scriptExcerpt: t,
+      template: 'broll_placeholder',
+      props: {},
+    }));
+    const ep02Plan = await planBaseTrackWithDirector({
+      scenes: ep02Scenes,
+      fullScript: ep02Lines.join(' '),
+      lang: 'tr',
+      density: 'full',
+      tone: 'documentary',
+      illustrativeMix: 'balanced',
+      themePolicy: 'act_blocks',
+      useGemini: false,
+    });
+
+    const ep02Json = JSON.stringify(ep02Plan.scenes);
+    for (const rx of V44_FORBIDDEN_PLACEHOLDER_PATTERNS) {
+      assert.equal(rx.test(ep02Json), false, `Forbidden placeholder/EP01 leak matched in EP02: ${rx.source}`);
+    }
+    assert.equal(/\bkargo\b/iu.test(ep02Json), false, 'Cross-topic "kargo" leaked into EP02 plan!');
+    assert.equal(/\b15\s*TL\b/iu.test(ep02Json), false, 'Cross-topic "15 TL" leaked into EP02 plan!');
+
+    // Verify triangle_scam_diagram <= 1
+    const triCount = ep02Plan.scenes.filter((s) => s.template === 'custom_scene' && s.props?.sceneId === 'triangle_scam_diagram').length;
+    assert.ok(triCount <= 1, `triangle_scam_diagram appeared ${triCount} times (max 1)!`);
+
+    // Verify NO URL scenes on non-URL EP02 scenes & NO bogus 99/100/1000 rolling_counter
+    for (const sc of ep02Plan.scenes) {
+      if (sc.template === 'custom_scene') {
+        const sid = sc.props?.sceneId;
+        assert.notEqual(sid, 'browser_address_bar', 'browser_address_bar leaked onto non-URL EP02 scene!');
+        assert.notEqual(sid, 'trust_badge_illusion', 'trust_badge_illusion leaked onto non-URL EP02 scene!');
+      }
+      if (sc.template === 'rolling_counter') {
+        const tv = Number(sc.props?.toValue);
+        assert.ok(![10, 99, 100, 1000].includes(tv), `Fuzzy quantifier produced bogus rolling_counter toValue=${tv}!`);
+        assert.ok(String(sc.props?.subtitle || sc.props?.label || sc.props?.topBadge || '').trim().length > 0, 'Unlabeled rolling_counter found!');
+      }
+    }
+
+    // Verify controlled plain-text ratio (<= 40%)
+    const plainCnt = ep02Plan.scenes.filter((s) => s.template === 'kinetic_beat' || s.template === 'quote_card').length;
+    const plainRatio = plainCnt / ep02Plan.scenes.length;
+    assert.ok(plainRatio <= 0.40, `Plain-text ratio too high (${(plainRatio * 100).toFixed(1)}% > 40%)!`);
+
+    // 17c) Render all 8 Pack D scenes in opaque & ProRes 4444 transparent alpha mode
+    const packDSampleProps = {
+      cause_effect_chain: { step1: { title: 'Neden', detail: 'İlk tetikleyici' }, step2: { title: 'Mekanizma', detail: 'Ara süreç' }, step3: { title: 'Sonuç', detail: 'Nihai etki' } },
+      myth_vs_fact_split: { mythTitle: 'İddia', mythPoints: ['Yasal görünür'], factTitle: 'Gerçek', factPoints: ['Ağır suç kapsamı'] },
+      consequence_cascade: { trigger: { title: 'Tek Hata', detail: 'Hesap paylaşımı' }, effects: [{ title: 'Bloke' }, { title: 'Kara Liste' }, { title: 'MASAK' }] },
+      spotlight_dossier_profile: { centerTitle: 'Hesap Sahibi', centerSub: 'Tek Muhatap', signals: [{ title: 'İmza' }, { title: 'TC Kimlik' }, { title: 'Dekont' }, { title: 'IP Kaydı' }] },
+      funnel_breakdown: { stages: [{ label: 'Görenler', value: '50.000' }, { label: 'Başvuranlar', value: '2.400' }, { label: 'Yakalananlar', value: '180' }] },
+      risk_multiplier_bars: { title: 'Dava Yükü', bars: [{ label: '1. Gün', value: '1 Dosya', numericValue: 1 }, { label: '1. Ay', value: '8 Dosya', numericValue: 8 }, { label: '3. Ay', value: '12 Dosya', numericValue: 12, highlight: true }] },
+      decision_fork: { situation: 'Şüpheli para gelirse?', wrongTitle: 'Yanlış', wrongDetail: 'Başka IBAN adresine atma', rightTitle: 'Doğru', rightDetail: 'Bankanı ara ve iade iste' },
+      entity_network_radar: { hub: { title: 'Merkez Hesap', sub: 'Geçiş Düğümü' }, nodes: [{ label: 'Mağdur' }, { label: 'Ara Cüzdan' }, { label: 'Borsa' }, { label: 'Savcılık', danger: true }] },
+    };
+    for (const pid of PACK_D_SCENE_IDS) {
+      const darkRes = await renderSinglePreviewFrame({
+        template: 'custom_scene',
+        props: { sceneId: pid, theme: 'dark_slate', lang: 'tr', ...packDSampleProps[pid] },
+        durationSec: 4.5,
+        timeRatio: 0.85,
+        format: 'png',
+      });
+      assert.ok(darkRes.buffer.length > 8000, `Pack D dark render failed for ${pid}`);
+
+      const alphaRes = await renderSinglePreviewFrame({
+        template: 'custom_scene',
+        props: { sceneId: pid, theme: 'dark_slate', lang: 'tr', transparent: true, backgroundMode: 'capcut_overlay', ...packDSampleProps[pid] },
+        durationSec: 4.5,
+        timeRatio: 0.85,
+        format: 'png',
+      });
+      assert.equal(alphaRes.buffer[0], 0x89, `Pack D ProRes PNG header invalid for ${pid}`);
+      assert.ok(alphaRes.buffer.length > 5000, `Pack D ProRes alpha render empty for ${pid}`);
+    }
+
+    // 17d) Self-Repair Validator Test: deliberately inject placeholders, URL-on-MASAK & cooldown violation!
+    const brokenPlan = [
+      {
+        id: 'scene_01',
+        sceneIndex: 0,
+        startSec: 0,
+        endSec: 5,
+        durationSec: 5,
+        scriptExcerpt: 'Banka sistemindeki para akışı üç adımda farklı hesaplara dağılıyor.',
+        template: 'custom_scene',
+        props: { sceneId: 'cloud_pipeline', stages: [{ code: '01', title: 'Aşama 01 · Giriş', url: 'app.local/giris' }, { code: '02', title: 'Aşama 02 · İşlem' }, { code: '03', title: 'Aşama 03 · Sonuç' }] },
+      },
+      {
+        id: 'scene_02',
+        sceneIndex: 1,
+        startSec: 5,
+        endSec: 10,
+        durationSec: 5,
+        scriptExcerpt: 'MASAK raporu ve dekont kayıtları doğrudan savcılık dosyasına girer.',
+        template: 'custom_scene',
+        props: { sceneId: 'trust_badge_illusion', url: 'https://ornek-sayfa.example', stamp: 'YANILTICI · TAKLİT', signals: ['Test 1', 'Test 2'] },
+      },
+      {
+        id: 'scene_03',
+        sceneIndex: 2,
+        startSec: 10,
+        endSec: 15,
+        durationSec: 5,
+        scriptExcerpt: 'Üçgen dolandırıcılıkta yanlışlıkla para geldi bahanesiyle başka IBAN istenir.',
+        template: 'custom_scene',
+        props: { sceneId: 'triangle_scam_diagram', topLabel: 'Dolandırıcı', leftLabel: 'Mağdur', rightLabel: 'Senin Hesabın' },
+      },
+      {
+        id: 'scene_04',
+        sceneIndex: 3,
+        startSec: 15,
+        endSec: 20,
+        durationSec: 5,
+        scriptExcerpt: 'İkinci kez aynı üçgen tuzağında para başka hesaba yönlendirilir.',
+        template: 'custom_scene',
+        props: { sceneId: 'triangle_scam_diagram', topLabel: 'Dolandırıcı', leftLabel: 'Mağdur', rightLabel: 'Senin Hesabın' },
+      },
+      {
+        id: 'scene_05',
+        sceneIndex: 4,
+        startSec: 20,
+        endSec: 25,
+        durationSec: 5,
+        scriptExcerpt: 'Hesap üzerindeki transferler parçalara bölünerek farklı cüzdanlara aktarılır.',
+        template: 'custom_scene',
+        props: { sceneId: 'money_layering_web', sourceLabel: 'İlk Hesap', sourceAmount: 'Toplam Akış', midNodes: [{ label: 'Ara 1', amount: 'Bölüm 1' }, { label: 'Ara 2', amount: 'Bölüm 2' }] },
+      },
+    ];
+
+    const repairedRes = await auditAndRepairDirectorPlan(brokenPlan, {
+      lang: 'tr',
+      tone: 'documentary',
+      density: 'full',
+      fullScript: brokenPlan.map((s) => s.scriptExcerpt).join(' '),
+    });
+    assert.ok(repairedRes.repairCount >= 4, `Expected >= 4 repaired scenes, got ${repairedRes.repairCount}`);
+    const repairedJson = JSON.stringify(repairedRes.scenes);
+    for (const rx of V44_FORBIDDEN_PLACEHOLDER_PATTERNS) {
+      assert.equal(rx.test(repairedJson), false, `Self-Repair failed to remove placeholder: ${rx.source}`);
+    }
+    const repairedTriCount = repairedRes.scenes.filter((s) => s.template === 'custom_scene' && s.props?.sceneId === 'triangle_scam_diagram').length;
+    assert.equal(repairedTriCount, 1, `Self-Repair must enforce triangle_scam_diagram <= 1, got ${repairedTriCount}`);
+    assert.notEqual(repairedRes.scenes[1].props?.sceneId, 'trust_badge_illusion', 'Self-Repair must remove URL scene from non-URL MASAK scene!');
+  });
+
   await closePreviewRunner();
-  console.log(`\nALL ${passed} V4.3 REGRESSION TESTS PASSED!\n`);
+  console.log(`\nALL ${passed} V4.4 REGRESSION TESTS PASSED!\n`);
 }
 
 runAll().catch(async (err) => {

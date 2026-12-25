@@ -504,19 +504,8 @@ export const V38_PACK_B_EVERGREEN = [
       const badge = props.badgeText || (isTr ? 'GİZLİ MALİYET YIĞINI' : 'HIDDEN COST STACK');
       const layers = Array.isArray(props.layers) && props.layers.length >= 2
         ? props.layers.slice(0, 4)
-        : isTr
-          ? [
-              { label: 'Görünen İlk Kalem', value: 'Taban', base: true },
-              { label: 'Ek Katman 01', value: 'Katman 1' },
-              { label: 'Ek Katman 02', value: 'Katman 2' },
-              { label: 'Toplam Gerçek Yük', value: 'Toplam', danger: true },
-            ]
-          : [
-              { label: 'Visible Base Item', value: 'Base', base: true },
-              { label: 'Added Layer 01', value: 'Layer 1' },
-              { label: 'Added Layer 02', value: 'Layer 2' },
-              { label: 'Total Real Impact', value: 'Total', danger: true },
-            ];
+        : [];
+      if (layers.length === 0) return;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;
@@ -1220,17 +1209,8 @@ export const V38_PACK_B_EVERGREEN = [
       const badge = isTr && /^data\s*flow$/i.test(String(rawCpBadge).trim()) ? 'VERİ AKIŞI' : rawCpBadge;
       const stages = Array.isArray(props.stages) && props.stages.length === 3
         ? props.stages
-        : isTr
-          ? [
-              { code: '01', title: 'Aşama 01 · Giriş', sub: 'İlk adım burada başlar', mode: 'browser', url: 'app.local/giris' },
-              { code: '02', title: 'Aşama 02 · İşlem', sub: 'Süreç arka planda işlenir', mode: 'terminal', url: 'core.local/islem' },
-              { code: '03', title: 'Aşama 03 · Sonuç', sub: 'Nihai etki burada oluşur', mode: 'browser', url: 'app.local/sonuc', danger: true },
-            ]
-          : [
-              { code: '01', title: 'Stage 01 · Input', sub: 'Initial trigger starts here', mode: 'browser', url: 'app.local/input' },
-              { code: '02', title: 'Stage 02 · Process', sub: 'Background layer runs', mode: 'terminal', url: 'core.local/process' },
-              { code: '03', title: 'Stage 03 · Output', sub: 'Final outcome triggers', mode: 'browser', url: 'app.local/output', danger: true },
-            ];
+        : [];
+      if (stages.length === 0) return;
 
       // Active Stage Focus across full duration (t=0..0.33 -> Stage 0, 0.33..0.66 -> Stage 1, 0.66..1.0 -> Stage 2)
       const normT = h.clamp01(t / Math.max(1.2, dur));
@@ -1915,13 +1895,12 @@ export const V38_PACK_B_EVERGREEN = [
       const isTr = h.isTr;
       const intro = h.enterBlock(t, 0.04, 0.34, 16);
       const badge = props.badgeText || (isTr ? 'SAHTE GÜVEN SİNYALLERİ' : 'FAKE TRUST SIGNALS');
-      const stampText = fmt(props.stamp || (isTr ? 'YANILTICI · TAKLİT' : 'DECEPTIVE · CLONE'), h);
+      const stampText = fmt(props.stamp || '', h);
       const signals = Array.isArray(props.signals) && props.signals.length >= 2
         ? props.signals.slice(0, 3).map((s) => fmt(s, h))
-        : isTr
-          ? ['🔒 Güvenli Görünen Bağlantı Simgesi', '🏛️ Tanıdık Marka & Kurum Görünümü', '📱 Profesyonel Arayüz Tasarımı']
-          : ['🔒 Familiar Security Iconography', '🏛️ Recognizable Brand Identity', '📱 Polished Interface Layout'];
-      const displayUrl = fmt(props.url || (isTr ? 'https://ornek-sayfa.example' : 'https://example-page.example'), h);
+        : [];
+      const displayUrl = fmt(props.url || '', h);
+      if (signals.length === 0 && !displayUrl) return;
 
       ctx.save();
       ctx.globalAlpha = intro.alpha;

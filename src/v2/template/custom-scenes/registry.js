@@ -13,6 +13,7 @@
 import { V37_DOCUMENTARY_PACK } from './v37-documentary-pack.js';
 import { V38_PACK_B_EVERGREEN } from './v37-pack-b-evergreen.js';
 import { V42_PACK_C_CHRONOLOGY_FINANCE } from './v42-pack-c-chronology-finance.js';
+import { V44_PACK_D_UNIVERSAL_INFOGRAPHICS } from './v44-pack-d-universal-infographics.js';
 
 const SCENE_MAP = new Map();
 
@@ -1118,10 +1119,10 @@ registerCustomScene({
   label: 'SMS Phishing Hook',
   labelTr: 'SMS Oltası',
   category: 'documentary',
-  defaultCaption: 'One tiny fee. One hidden hook.',
-  defaultCaptionTr: 'Küçük bir ücret. Görünmeyen bir kanca.',
-  defaultBadge: '$1.50 Parcel Fee',
-  defaultBadgeTr: '15 TL Kargo',
+  defaultCaption: '',
+  defaultCaptionTr: '',
+  defaultBadge: '',
+  defaultBadgeTr: '',
   draw(ctx, rc, fx, props, t, dur, th, helpers) {
     const { clamp01, lerp, enterBlock, popEmphasis, drawStroke, drawOnDrawable, boilSeed, fontSpec, seed, isTr, ui } = helpers;
     const pal = ui.getUiTheme(th);
@@ -1152,7 +1153,7 @@ registerCustomScene({
 
     // Inside iOS Messages header bar
     const hdrY = screen.contentTop + 14;
-    const senderTag = fmtText(props.smsSender || props.tagLeft || (isTr ? 'KARGO BİLDİRİMİ' : 'DELIVERY ALERT'), helpers)
+    const senderTag = fmtText(props.smsSender || props.tagLeft || (isTr ? 'MESAJLAR' : 'MESSAGES'), helpers)
       .toLocaleUpperCase(isTr ? 'tr-TR' : 'en-US');
 
     ctx.save();
@@ -1186,30 +1187,24 @@ registerCustomScene({
     ctx.fillStyle = '#7E8794';
     ctx.fillText(isTr ? 'Bugün 21:41' : 'Today 21:41', avCx, screen.contentTop + 102);
 
-    // Older legitimate muted message bubble
+    // Older muted message bubble (only if explicitly provided or subtle neutral history)
     const msgX = screen.screenX + 20;
     const msgW = screen.screenW - 56;
-    const oldRes = ui.drawSMSBubble(
-      ctx,
-      msgX,
-      screen.contentTop + 124,
-      Math.round(msgW * 0.84),
-      isTr ? 'Gönderiniz dağıtım merkezine ulaştı.' : 'Your shipment arrived at the local hub.',
-      { theme: false, fontSize: 17, time: '14:18' }
-    );
+    const prevMsgText = fmtText(props.prevMessage || '', helpers);
+    const oldRes = prevMsgText
+      ? ui.drawSMSBubble(ctx, msgX, screen.contentTop + 124, Math.round(msgW * 0.84), prevMsgText, {
+          theme: false,
+          fontSize: 17,
+          time: '14:18',
+        })
+      : { height: 24 };
 
     // Phishing SMS bubble popping in below
     const smsPop = popEmphasis(t, 0.18, 0.38, 1.25);
     const bubY = screen.contentTop + 144 + oldRes.height + tugOffsetY;
-    const smsHeadline = fmtText(props.title || props.badgeText || props.smsText || (isTr ? 'Yeni Bildirim' : 'New Alert'), helpers);
-    const smsBody = fmtText(
-      props.smsBody ||
-        (isTr
-          ? `${smsHeadline}: İşlemi tamamlamak için bağlantıyı açın.`
-          : `${smsHeadline}: Open the link to continue.`),
-      helpers
-    );
-    const fakeLink = fmtText(props.smsLink || props.tagRight || (isTr ? 'ornek-baglanti.example' : 'sample-link.example'), helpers);
+    const smsHeadline = fmtText(props.title || props.badgeText || props.smsText || (isTr ? 'Yeni Mesaj' : 'New Message'), helpers);
+    const smsBody = fmtText(props.smsBody || smsHeadline, helpers);
+    const fakeLink = fmtText(props.smsLink || props.tagRight || '', helpers);
 
     let snagX = msgX + msgW - 36;
     let snagY = bubY + 178;
@@ -1892,3 +1887,5 @@ registerCustomScenePack(V37_DOCUMENTARY_PACK);
 registerCustomScenePack(V38_PACK_B_EVERGREEN);
 // Register V4.2 Modular Pack C Chronology & Financial Crime Pack (+5 scenes -> 56 total)
 registerCustomScenePack(V42_PACK_C_CHRONOLOGY_FINANCE);
+// Register V4.4 Modular Pack D Universal Documentary Infographics (+8 scenes -> 64 total)
+registerCustomScenePack(V44_PACK_D_UNIVERSAL_INFOGRAPHICS);

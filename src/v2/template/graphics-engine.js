@@ -9684,10 +9684,23 @@ function hasRequiredCustomSceneData(sceneId, props = {}) {
   if (sceneId === 'pros_cons_matrix') return hasArr(p.leftItems, 1) && hasArr(p.rightItems, 1);
   if (sceneId === 'contract_clause_zoom') return hasStr(p.focusLine) || hasStr(p.caption);
   if (sceneId === 'telegram_job_scam') return hasStr(p.offerTitle) || hasArr(p.offerLines, 1);
-  if (sceneId === 'money_layering_web') return hasStr(p.sourceLabel) || hasStr(p.sourceAmount) || hasArr(p.midNodes, 2);
+  if (sceneId === 'money_layering_web') return (hasStr(p.sourceLabel) || hasStr(p.sourceAmount)) && hasArr(p.midNodes, 2);
   if (sceneId === 'case_file_explosion') return hasStr(p.originTitle) || hasStr(p.lawCode) || Number(p.fileCount) >= 2;
   if (sceneId === 'triangle_scam_diagram') return hasStr(p.topLabel) || hasStr(p.leftLabel) || hasStr(p.rightLabel);
   if (sceneId === 'hidden_cost_stack') return hasArr(p.layers, 2);
+  if (sceneId === 'cloud_pipeline') return hasArr(p.stages, 3);
+  if (sceneId === 'trust_badge_illusion') return hasArr(p.signals, 2) || hasStr(p.url);
+  if (sceneId === 'browser_address_bar') return hasStr(p.fakeUrl) || hasStr(p.realUrl);
+  if (sceneId === 'threshold_scale') return hasStr(p.smallValue) || hasStr(p.largeValue);
+  // V4.4 Pack D universal infographics
+  if (sceneId === 'cause_effect_chain') return (hasArr(p.steps, 2) || (Boolean(p.step1) && Boolean(p.step2)));
+  if (sceneId === 'myth_vs_fact_split') return hasStr(p.mythTitle) || hasStr(p.factTitle) || hasArr(p.mythPoints, 1) || hasArr(p.factPoints, 1);
+  if (sceneId === 'consequence_cascade') return Boolean(p.trigger || p.triggerTitle) && hasArr(p.effects, 2);
+  if (sceneId === 'spotlight_dossier_profile') return (hasStr(p.centerTitle) || hasStr(p.title)) && hasArr(p.signals, 2);
+  if (sceneId === 'funnel_breakdown') return hasArr(p.stages, 2);
+  if (sceneId === 'risk_multiplier_bars') return hasArr(p.bars, 2);
+  if (sceneId === 'decision_fork') return hasStr(p.situation) || (hasStr(p.wrongTitle) && hasStr(p.rightTitle));
+  if (sceneId === 'entity_network_radar') return Boolean(p.hub || p.hubTitle) && hasArr(p.nodes, 2);
   return true;
 }
 
