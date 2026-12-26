@@ -1681,9 +1681,44 @@ function extractDurationChallenge(sentence) {
   return { count, unitLabel, pluralEn, raw: m[0] };
 }
 
+/**
+ * V5.2 Safe availableLogos normalizer:
+ * Accepts array of strings/objects, wrapper object `{ logos: [...] }` / map object, Promise, or null/undefined
+ * and ALWAYS returns a clean string array (eliminates `(availableLogos || []).map is not a function`).
+ */
+export function normalizeAvailableLogos(input) {
+  if (!input) return [];
+  if (typeof input === 'string') {
+    const s = input.trim();
+    return s ? [s] : [];
+  }
+  if (Array.isArray(input)) {
+    const out = [];
+    for (const item of input) {
+      if (typeof item === 'string' && item.trim()) {
+        out.push(item.trim());
+      } else if (item && typeof item === 'object') {
+        const candidate = item.name || item.id || item.slug || item.key || item.fileName || '';
+        if (typeof candidate === 'string' && candidate.trim()) out.push(candidate.trim());
+      }
+    }
+    return out;
+  }
+  if (typeof input === 'object') {
+    if (typeof input.then === 'function') return [];
+    if (Array.isArray(input.logos)) return normalizeAvailableLogos(input.logos);
+    if (Array.isArray(input.items)) return normalizeAvailableLogos(input.items);
+    const vals = Object.values(input);
+    const strVals = vals.filter((v) => typeof v === 'string' && v.trim());
+    if (strVals.length > 0) return strVals.map((v) => v.trim());
+    return Object.keys(input).filter((k) => Boolean(input[k])).map((k) => k.trim()).filter(Boolean);
+  }
+  return [];
+}
+
 function detectBrandsInSentence(sentence, availableLogos = []) {
   const s = String(sentence || '');
-  const logoSet = new Set((availableLogos || []).map((l) => String(l).toLowerCase()));
+  const logoSet = new Set(normalizeAvailableLogos(availableLogos).map((l) => String(l).toLowerCase()));
   const found = [];
   for (const b of KNOWN_BRAND_CATALOG) {
     const rx = new RegExp(`(?:^|[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ])${b.key}(?=$|[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ']|'[a-zçğıöşü]+)`, 'i');
@@ -7556,6 +7591,7 @@ export function buildGeminiChunkPrompt({
     .map((e) => `${e.id}(${e.requiredProps.join('/')}${e.maxPerVideo === 1 ? ',max=1' : ''})`)
     .join(' | ');
 
+  const safeLogos = normalizeAvailableLogos(availableLogos);
   const resolvedMemoryBlock =
     typeof memoryBlock === 'string'
       ? memoryBlock.trim()
@@ -7585,7 +7621,7 @@ ${otherCustomBlock}
 
 ALLOWED 61 LUCIDE ICON KEYS (NEVER use "car" or "car_alert"):
 ${JSON.stringify(ICON_NAMES)}
-AVAILABLE LOGOS: ${JSON.stringify(availableLogos)}
+AVAILABLE LOGOS: ${JSON.stringify(safeLogos)}
 
 V5.0 CONCEPTUAL QUALITY — BAD vs. GOOD EXAMPLES (STRICTLY ENFORCED BY validateSceneSemantics):
 - BAD (REJECTED NO_WORD_SALAD): chopping a sentence word-by-word into slots -> ["Senin", "Hesaptan", "Para"] or ["Türk", "Ceza", "Kanunu"] or ["Usdt", "Ye", "Çevriliyor"] or ["Hesaplarına", "Anında", "Bloke"].
@@ -7720,6 +7756,105 @@ async function callGroqForChunk(prompt, groqApiKey, models = ['llama-3.3-70b-ver
     }
   }
   throw lastErr || new Error('Groq API unreachable.');
+}
+
+/**
+ * Shared JSON LLM client reusing the exact configured Gemini (primary) + Groq (fallback) chain.
+ */
+export async function callLlmJsonWithFallback(
+  prompt,
+  {
+    geminiApiKey = String(process.env.GEMINI_API_KEY || '').trim(),
+    groqApiKey = String(process.env.GROQ_API_KEY || '').trim(),
+    systemPrompt = 'You are a broadcast documentary art director. Reply strictly in valid JSON matching the requested schema.',
+    temperature = 0.35,
+    maxTokens = 8192,
+  } = {}
+) {
+  let lastErr = null;
+  if (geminiApiKey) {
+    const geminiModels = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+    for (const model of geminiModels) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 45000);
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature,
+              maxOutputTokens: Math.max(4096, maxTokens),
+            },
+          }),
+        });
+        clearTimeout(timer);
+        if (!res.ok) {
+          const errBody = await res.text().catch(() => '');
+          lastErr = new Error(`Gemini ${model} HTTP ${res.status}: ${errBody.slice(0, 180)}`);
+          continue;
+        }
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parsed = safeParseGeminiJson(rawText);
+        if (parsed && typeof parsed === 'object') {
+          return { data: parsed, provider: 'gemini', model };
+        }
+        lastErr = new Error(`Gemini ${model} returned non-object JSON.`);
+      } catch (err) {
+        clearTimeout(timer);
+        lastErr = err;
+      }
+    }
+  }
+  if (groqApiKey) {
+    const groqModels = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+    for (const model of groqModels) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 45000);
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${groqApiKey}`,
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            model,
+            response_format: { type: 'json_object' },
+            temperature,
+            max_tokens: maxTokens,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: prompt },
+            ],
+          }),
+        });
+        clearTimeout(timer);
+        if (!res.ok) {
+          const errBody = await res.text().catch(() => '');
+          lastErr = new Error(`Groq ${model} HTTP ${res.status}: ${errBody.slice(0, 180)}`);
+          continue;
+        }
+        const data = await res.json();
+        const rawText = data?.choices?.[0]?.message?.content || '';
+        const parsed = safeParseGeminiJson(rawText);
+        if (parsed && typeof parsed === 'object') {
+          return { data: parsed, provider: 'groq', model: `groq/${model}` };
+        }
+        lastErr = new Error(`Groq ${model} returned non-object JSON.`);
+      } catch (err) {
+        clearTimeout(timer);
+        lastErr = err;
+      }
+    }
+  }
+  throw lastErr || new Error('No LLM API key available.');
 }
 
 async function callLlmWithFallback(prompt, { geminiApiKey = '', groqApiKey = '' } = {}) {
@@ -8263,6 +8398,20 @@ export function validateSceneSemantics(
       addFail('NO_FABRICATED_METRICS', 'Unlabeled or fuzzy rolling_counter');
     }
   }
+  // V5.2: NEVER fabricate unspoken law article numbers (e.g. "MADDE 282") on legal_article_card!
+  if (sid === 'legal_article_card') {
+    const codeStr = String(p.code || '').trim();
+    const codeNums = codeStr.match(/\d{2,}/g) || [];
+    if (codeNums.length > 0) {
+      const missingNum = codeNums.find((num) => !new RegExp(`(?<!\\d)${num}(?!\\d)`).test(ex));
+      if (missingNum) {
+        addFail(
+          'NO_FABRICATED_METRICS',
+          `legal_article_card fabricated unspoken law/article number "${missingNum}" in code "${codeStr}"`
+        );
+      }
+    }
+  }
 
   // 4) NO_TRUNCATED_CLAUSE (V5.0.1: reject dangling half-cut Turkish phrases in graphic boxes!)
   if (lang === 'tr' && tpl !== 'kinetic_beat' && tpl !== 'quote_card' && tpl !== 'callout_zoom' && tpl !== 'headline_card') {
@@ -8284,6 +8433,12 @@ export function validateSceneSemantics(
     const serialized = JSON.stringify(p || {});
     if (ex && !/\bkargo\b/iu.test(ex) && !/\bkargo\b/iu.test(leakContext) && /\bkargo\b/iu.test(serialized)) {
       addFail('NO_TOPIC_LEAK', 'Hardcoded cargo/KARGO leak in non-cargo scene');
+    }
+    if (
+      tpl === 'evidence_board' &&
+      /\b(?:Primary Clue|Timestamped log|Hidden Link|Shared account|Missing Piece|Unverified source)\b/i.test(serialized)
+    ) {
+      addFail('NO_TOPIC_LEAK', 'Hardcoded English evidence_board placeholder leak detected');
     }
   }
 
@@ -8935,6 +9090,57 @@ export function buildEditGuideMarkdown(project, lang = 'en') {
     lines.push(`| ${idx + 1} | \`${range}\` | \`${sc.template || 'broll_placeholder'}\` | ${meta} | ${String(note).replace(/\|/g, '/')} |`);
   });
 
+  // V5.2 Creative Co-Director enrichment (when creativeSuggestions exist on the project)
+  const cs = project?.creativeSuggestions;
+  if (cs && typeof cs === 'object') {
+    const cleanCell = (v) => String(v || '').replace(/\r?\n/g, ' ').replace(/\|/g, '/').trim();
+
+    if (Array.isArray(cs.mascotBeats) && cs.mascotBeats.length > 0) {
+      lines.push('', isTr ? '## 3. 🎭 Maskot Anları (Yaratıcı Eş-Yönetmen)' : '## 3. 🎭 Mascot Reaction Beats (Creative Co-Director)', '');
+      lines.push(
+        isTr
+          ? '| Sahne | Zaman | Maskot & Konum | Kenar Notu | Gerekçe |'
+          : '| Scene | Time | Mascot & Position | Margin Note | Why It Lands |'
+      );
+      lines.push('| --- | --- | --- | --- | --- |');
+      for (const b of cs.mascotBeats) {
+        lines.push(
+          `| #${Number(b.sceneIndex) + 1} | \`${cleanCell(b.timecode)}\` | \`${cleanCell(b.mascotId)}\` (${cleanCell(b.position)}) | ${cleanCell(b.marginNote) || '—'} | ${cleanCell(b.reason) || '—'} |`
+        );
+      }
+    }
+
+    if (Array.isArray(cs.customVisualIdeas) && cs.customVisualIdeas.length > 0) {
+      lines.push('', isTr ? '## 4. 🎨 Bölüme Özel Grafik Fikirleri' : '## 4. 🎨 Custom Episode Visual Ideas', '');
+      lines.push(
+        isTr
+          ? '| Sahne | Zaman | Konsept | Neden Daha İyi? | Görsel Tarif | Üretim Promptu |'
+          : '| Scene | Time | Concept | Why Better? | Visual Spec | Image Prompt |'
+      );
+      lines.push('| --- | --- | --- | --- | --- | --- |');
+      for (const v of cs.customVisualIdeas) {
+        lines.push(
+          `| #${Number(v.sceneIndex) + 1} | \`${cleanCell(v.timecode)}\` | **${cleanCell(v.conceptTitle)}** | ${cleanCell(v.whyBetter)} | ${cleanCell(v.visualSpec)} | \`${cleanCell(v.imagePrompt)}\` |`
+        );
+      }
+    }
+
+    if (Array.isArray(cs.capcutBeatSheet) && cs.capcutBeatSheet.length > 0) {
+      lines.push('', isTr ? '## 5. 🎬 CapCut B-Roll / SFX Rehberi' : '## 5. 🎬 CapCut B-Roll & SFX Beat Sheet', '');
+      lines.push(
+        isTr
+          ? '| Sahne | Zaman | Süre | Tür | Kurgu Önerisi | Stok / SFX Arama |'
+          : '| Scene | Time | Duration | Type | Edit Suggestion | Stock / SFX Query |'
+      );
+      lines.push('| --- | --- | --- | --- | --- | --- |');
+      for (const c of cs.capcutBeatSheet) {
+        lines.push(
+          `| #${Number(c.sceneIndex) + 1} | \`${cleanCell(c.timecode)}\` | ${cleanCell(c.durationSec)} | \`${cleanCell(c.type)}\` | ${cleanCell(c.suggestion)} | \`${cleanCell(c.searchQuery)}\` |`
+        );
+      }
+    }
+  }
+
   lines.push('');
   return lines.join('\n');
 }
@@ -8975,6 +9181,7 @@ export async function planBaseTrackWithDirector({
 } = {}) {
   const safeLang = lang === 'tr' ? 'tr' : 'en';
   const isTr = safeLang === 'tr';
+  const safeLogos = normalizeAvailableLogos(availableLogos);
   const safeDensity = normalizeDensity(density);
   const requestedTone = normalizeTone(tone);
   const fullScript = Array.isArray(scenes) ? scenes.map((s) => s.scriptExcerpt || '').join(' ') : '';
@@ -9022,7 +9229,7 @@ export async function planBaseTrackWithDirector({
           ? `[AI Yönetmen Pro V4.5] Bağlamlı LLM planlama (${scenes.length} sahne, yoğunluk: ${safeDensity}, ton: ${resolvedTone}, illüstrasyon: ${resolvedMix}, tema: ${resolvedThemePolicy})...`
           : `[AI Director Pro V4.5] Contextual LLM planning (${scenes.length} scenes, density: ${safeDensity}, tone: ${resolvedTone}, illustrative: ${resolvedMix}, theme: ${resolvedThemePolicy})...`
       );
-      const res = await runGeminiAutoDirector(scenes, availableLogos, apiKey, {
+      const res = await runGeminiAutoDirector(scenes, safeLogos, apiKey, {
         lang: safeLang,
         density: safeDensity,
         tone: resolvedTone,
@@ -9054,7 +9261,7 @@ export async function planBaseTrackWithDirector({
   }
 
   if (!plannedScenes) {
-    plannedScenes = runLocalAutoDirector(scenes, availableLogos, {
+    plannedScenes = runLocalAutoDirector(scenes, safeLogos, {
       lang: safeLang,
       density: safeDensity,
       tone: resolvedTone,
@@ -9141,6 +9348,7 @@ export async function replanSingleSceneWithDirector({
 } = {}) {
   const safeLang = lang === 'tr' ? 'tr' : 'en';
   const isTr = safeLang === 'tr';
+  const safeLogos = normalizeAvailableLogos(availableLogos);
   const idx = Number(sceneIndex);
   if (!Array.isArray(scenes) || !Number.isInteger(idx) || idx < 0 || idx >= scenes.length) {
     throw new Error(`Invalid sceneIndex for single-scene replan: ${sceneIndex}`);
@@ -9208,7 +9416,7 @@ AVAILABLE PACK E & PACK D VISUALS (via template="custom_scene"):
 ${packHighlights}
 CORE TEMPLATES: kinetic_beat, quote_card, rolling_counter, bar_chart, stat_grid, versus_split, checklist_card, process_flow, callout_zoom, headline_card, timeline_strip, evidence_board, claim_autopsy, document_forensics, before_after_wipe, custom_scene.
 ALLOWED 61 LUCIDE ICONS: ${JSON.stringify(ICON_NAMES)}
-AVAILABLE LOGOS: ${JSON.stringify(availableLogos)}
+AVAILABLE LOGOS: ${JSON.stringify(safeLogos)}
 
 STRICT V5.1 SEMANTIC RULES:
 - Extract ALL titles, bullets, numbers and concepts EXCLUSIVELY from Target Scene's "text".
@@ -9262,7 +9470,7 @@ Reply strictly in valid JSON with a single-element scenes array:
 
   // Deterministic clean local alternative if LLM unavailable or candidate rejected
   if (!chosen) {
-    const ev = evaluateSceneLocally(target, availableLogos, {
+    const ev = evaluateSceneLocally(target, safeLogos, {
       prevExcerpt: prevScene?.scriptExcerpt || '',
       lang: safeLang,
       tone: safeTone,

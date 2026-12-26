@@ -811,10 +811,11 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
     },
     draw(ctx, rc, fx, props, t, dur, th, h) {
       const ui = getUiTheme(th);
-      const code = fmt(props.code || '', h);
+      const rawCode = fmt(props.code || '', h);
       const penalty = fmt(props.penalty || '', h);
       const summary = fmt(props.summary || '', h);
-      if (!code && !penalty && !summary) return;
+      if (!rawCode && !penalty && !summary) return;
+      const code = rawCode || (h.isTr ? 'HUKUKİ ÇERÇEVE' : 'LEGAL FRAMEWORK');
 
       const intro = h.enterBlock(t, 0.03, 0.36, 20);
       const cw = 1340;

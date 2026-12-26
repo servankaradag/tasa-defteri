@@ -8168,19 +8168,15 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
   const durSec = Math.max(0.4, durationMs / 1000);
   const isTransparent = Boolean(props.transparent || props.backgroundMode === 'capcut_overlay');
 
-  const kicker = cleanDisplayText(props.kicker || '');
+  const kicker = props.showTopBadges === true ? cleanDisplayText(props.kicker || '') : '';
   const title = cleanDisplayText(clipTextAtWord(props.title || '', 54));
-  const rawNodes =
-    Array.isArray(props.nodes) && props.nodes.length >= 3
-      ? props.nodes.slice(0, 6)
-      : [
-          { id: 'n1', label: 'Primary Clue', note: 'Timestamped log', icon: 'file_text', unknown: false },
-          { id: 'n2', label: 'Hidden Link', note: 'Shared account', icon: 'search', unknown: false },
-          { id: 'n3', label: 'Missing Piece', note: 'Unverified source', icon: 'alert', unknown: true },
-        ];
+  const rawNodes = Array.isArray(props.nodes)
+    ? props.nodes.filter((nd) => nd && String(nd.label || '').trim()).slice(0, 6)
+    : [];
+  if (rawNodes.length === 0) return;
   const nodes = rawNodes.map((nd, idx) => ({
     id: String(nd?.id || `n${idx + 1}`).trim(),
-    label: cleanDisplayText(clipTextAtWord(nd?.label || `Clue ${idx + 1}`, 34)),
+    label: cleanDisplayText(clipTextAtWord(nd?.label || '', 34)),
     note: cleanDisplayText(clipTextAtWord(nd?.note || '', 40)),
     icon: sanitizeIconName(nd?.icon || (nd?.unknown ? 'search' : 'file_text'), 'file_text'),
     unknown: Boolean(nd?.unknown),
@@ -8249,6 +8245,11 @@ function drawEvidenceBoard(props, currentMs, durationMs) {
   const cardH = n <= 4 ? 210 : 196;
 
   const SLOTS = {
+    1: [[960, topOffset + boardH * 0.48]],
+    2: [
+      [500, topOffset + boardH * 0.48],
+      [1420, topOffset + boardH * 0.48],
+    ],
     3: [
       [440, topOffset + boardH * 0.25],
       [1480, topOffset + boardH * 0.25],

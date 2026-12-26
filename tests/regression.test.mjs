@@ -60,7 +60,17 @@ import {
   planBaseTrackWithDirector,
   auditAndRepairDirectorPlan,
   replanSingleSceneWithDirector,
+  normalizeAvailableLogos,
+  buildEditGuideMarkdown,
 } from '../src/v2/auto-director.js';
+import {
+  generateCreativeSuggestions,
+  normalizeMascotPose,
+  normalizeMascotPosition,
+  VALID_MASCOT_POSES,
+  VALID_MASCOT_POSITIONS,
+  VALID_BEAT_TYPES,
+} from '../src/director/creative-codirector.js';
 import {
   addManualRule,
   buildMemoryPromptBlock,
@@ -2991,8 +3001,164 @@ async function runAll() {
     }
   });
 
+  // ---------------------------------------------------------------------------
+  // TEST 22: V5.2 Creative Co-Director, normalizeAvailableLogos Resilience & Final Leak Bans
+  // ---------------------------------------------------------------------------
+  await test('22. V5.2 normalizeAvailableLogos & replan resilience, 0 Primary Clue/MADDE 282 leaks, Creative Co-Director & Edit Guide', async () => {
+    // 22a) normalizeAvailableLogos & replanSingleSceneWithDirector handle null, {}, Promise, { logos: ['a'] }, ['a'] with 0 crash
+    assert.deepEqual(normalizeAvailableLogos(null), []);
+    assert.deepEqual(normalizeAvailableLogos(undefined), []);
+    assert.deepEqual(normalizeAvailableLogos({}), []);
+    assert.deepEqual(normalizeAvailableLogos(Promise.resolve(['bmw'])), []);
+    assert.deepEqual(normalizeAvailableLogos({ logos: ['bmw', 'ford'] }), ['bmw', 'ford']);
+    assert.deepEqual(normalizeAvailableLogos(['toyota', { name: 'nvidia' }]), ['toyota', 'nvidia']);
+
+    const replanScenes = [
+      { id: 'scene_01', startSec: 0, endSec: 4, durationSec: 4, scriptExcerpt: 'Giriş cümlesi sabit.', template: 'kinetic_beat', props: { text: 'Giriş' } },
+      { id: 'scene_02', startSec: 4, endSec: 9, durationSec: 5, scriptExcerpt: 'Şebeke kendi hesabını kullanmaz çünkü polis dakikalar içinde izi bulur.', template: 'evidence_board', props: { title: 'Test', nodes: [] } },
+    ];
+    for (const weirdLogos of [null, {}, Promise.resolve(['a']), { logos: ['a'] }, ['a']]) {
+      const rp = await replanSingleSceneWithDirector({
+        scenes: replanScenes,
+        sceneIndex: 1,
+        availableLogos: weirdLogos,
+        lang: 'tr',
+        forceLocal: true,
+        userInstruction: 'Temiz anlatı kartına çevir.',
+        memoryPath: path.join(ROOT, 'cache', 'nonexistent_v52_mem.json'),
+      });
+      assert.equal(rp.sceneIndex, 1);
+      assert.ok(rp.scene && rp.scene.template, `Replan failed for availableLogos=${typeof weirdLogos}`);
+    }
+
+    // 22b) evidence_board English defaults ("Primary Clue / Hidden Link / Missing Piece") are completely banned & rejected
+    const leakedBoard = validateSceneSemantics(
+      {
+        template: 'evidence_board',
+        props: {
+          title: 'Bağlantılar',
+          nodes: [
+            { id: 'n1', label: 'Primary Clue', note: 'Timestamped log' },
+            { id: 'n2', label: 'Hidden Link', note: 'Shared account' },
+            { id: 'n3', label: 'Missing Piece', note: 'Unverified source' },
+          ],
+        },
+      },
+      'Bu sistemin gizli bağlantıları tek tek ortaya çıkıyor.',
+      [],
+      0,
+      { lang: 'tr' }
+    );
+    assert.equal(leakedBoard.ok, false, 'English evidence_board placeholders must be rejected!');
+    assert.ok(leakedBoard.codes.includes('NO_TOPIC_LEAK'), `Expected NO_TOPIC_LEAK, got ${JSON.stringify(leakedBoard)}`);
+
+    // Verify graphics-engine.js source has ZERO Primary Clue / Hidden Link / Missing Piece fallback strings
+    const geSrc = await fs.readFile(path.join(ROOT, 'src', 'v2', 'template', 'graphics-engine.js'), 'utf8');
+    assert.equal(/Primary Clue|Timestamped log|Hidden Link|Shared account|Missing Piece|Unverified source/.test(geSrc), false, 'graphics-engine.js still contains hardcoded English evidence_board defaults!');
+
+    // 22c) legal_article_card rejects fabricated unspoken law article numbers (e.g. MADDE 282) while accepting spoken numbers (TCK 158)
+    const fakeLaw = validateSceneSemantics(
+      {
+        template: 'custom_scene',
+        props: {
+          sceneId: 'legal_article_card',
+          code: 'MADDE 282',
+          penalty: 'Ağır Ceza',
+          summary: 'Suç gelirlerini aklama kapsamına girer.',
+        },
+      },
+      'Başkasının parasını kendi hesabından geçirdiğinde ağır ceza soruşturması açılır.',
+      [],
+      0,
+      { lang: 'tr' }
+    );
+    assert.equal(fakeLaw.ok, false, 'Unspoken MADDE 282 on legal_article_card MUST be rejected!');
+    assert.ok(fakeLaw.codes.includes('NO_FABRICATED_METRICS'), `Expected NO_FABRICATED_METRICS, got ${JSON.stringify(fakeLaw)}`);
+
+    const validLaw = validateSceneSemantics(
+      {
+        template: 'custom_scene',
+        props: {
+          sceneId: 'legal_article_card',
+          code: 'TCK 158',
+          penalty: '4–10 Yıl Hapis',
+          summary: 'Nitelikli dolandırıcılık dosyası açılır.',
+        },
+      },
+      'TCK 158 kapsamında dört yıldan on yıla kadar hapis istemiyle yargılanırsın.',
+      [],
+      0,
+      { lang: 'tr' }
+    );
+    assert.equal(validLaw.ok, true, `Spoken TCK 158 should pass validation: ${JSON.stringify(validLaw)}`);
+
+    // 22d) Creative Co-Director generates all 3 layers with valid sceneIndex, valid mascot poses/positions + Edit Guide (.md) export!
+    const demoScenes = [
+      { id: 'scene_01', startSec: 0, endSec: 5, durationSec: 5, scriptExcerpt: 'Bir sabah kapın çalınır ve banka hesaplarının bloke olduğunu öğrenirsin.', template: 'kinetic_beat', props: {} },
+      { id: 'scene_02', startSec: 5, endSec: 10, durationSec: 5, scriptExcerpt: 'Peki sadece bir IBAN paylaşarak nasıl 12 ayrı ağır ceza dosyasına düşersin?', template: 'quote_card', props: {} },
+      { id: 'scene_03', startSec: 10, endSec: 15, durationSec: 5, scriptExcerpt: 'Çalınan para önce ara hesaplardan geçip kriptoya çevrilir.', template: 'custom_scene', props: { sceneId: 'money_layering_web' } },
+      { id: 'scene_04', startSec: 15, endSec: 20, durationSec: 5, scriptExcerpt: 'Sonuçta komisyon diye aldığın 500 TL hayatının en pahalı hatasına dönüşür.', template: 'custom_scene', props: { sceneId: 'cost_vs_penalty_bars' } },
+    ];
+    const mockCoRes = await generateCreativeSuggestions({
+      project: { id: 'ep_test_v52', title: 'IBAN Kiralama Otopsisi', scenes: demoScenes },
+      scenes: demoScenes,
+      lang: 'tr',
+      memoryPromptBlock: '',
+      _mockCaller: async () => ({
+        provider: 'gemini',
+        model: 'gemini-mock',
+        data: {
+          mascotBeats: [
+            { sceneIndex: 1, timecode: '00:05', mascotId: 'panic', position: 'bottom_right', marginNote: '12 ayrı dava?!', reason: 'Şok kırılma anı.' },
+            { sceneIndex: 3, timecode: '00:15', mascotId: 'fleeced', position: 'bottom-left', marginNote: '500 TL uğruna...', reason: 'Fatura anı.' },
+          ],
+          customVisualIdeas: [
+            { sceneIndex: 0, timecode: '00:00', conceptTitle: 'Sabah Kapı & Bloke Ekranı', whyBetter: 'Kancayı somutlaştırır.', visualSpec: 'Karanlık antre silueti + kırmızı bloke kartı.', imagePrompt: 'Dark moody doorway silhouette with glowing red bank freeze alert, editorial 16:9' },
+          ],
+          capcutBeatSheet: [
+            { sceneIndex: 0, timecode: '00:00', durationSec: '2 sn', type: 'sfx_hit', suggestion: 'Kapı çalma SFX + derin sub-bass.', searchQuery: 'door knock dark room sfx' },
+            { sceneIndex: 2, timecode: '00:10', durationSec: '3 sn', type: 'b_roll', suggestion: 'Karanlık ekran transfer B-roll.', searchQuery: 'crypto trading screen dark close up' },
+          ],
+        },
+      }),
+    });
+    assert.ok(mockCoRes.mascotBeats.length >= 2);
+    assert.ok(mockCoRes.customVisualIdeas.length >= 1);
+    assert.ok(mockCoRes.capcutBeatSheet.length >= 2);
+    for (const b of mockCoRes.mascotBeats) {
+      assert.ok(b.sceneIndex >= 0 && b.sceneIndex < demoScenes.length);
+      assert.ok(VALID_MASCOT_POSES.includes(b.mascotId), `Invalid mascotId: ${b.mascotId}`);
+      assert.ok(VALID_MASCOT_POSITIONS.includes(b.position), `Invalid position: ${b.position}`);
+    }
+    for (const c of mockCoRes.capcutBeatSheet) {
+      assert.ok(VALID_BEAT_TYPES.includes(c.type), `Invalid beat type: ${c.type}`);
+    }
+
+    // Verify local fallback also works cleanly when offline
+    const localCoRes = await generateCreativeSuggestions({
+      project: { id: 'ep_test_v52', title: 'IBAN Kiralama Otopsisi', scenes: demoScenes },
+      scenes: demoScenes,
+      lang: 'tr',
+      forceLocal: true,
+      memoryPromptBlock: '',
+    });
+    assert.ok(localCoRes.mascotBeats.length >= 2 && localCoRes.customVisualIdeas.length >= 2 && localCoRes.capcutBeatSheet.length >= 2);
+
+    // Verify Edit Guide (.md) embeds all 3 Creative Co-Director sections
+    const mdOut = buildEditGuideMarkdown(
+      { id: 'ep_test_v52', title: 'IBAN Kiralama Otopsisi', durationSec: 20, scenes: demoScenes, creativeSuggestions: mockCoRes },
+      'tr'
+    );
+    assert.ok(mdOut.includes('Maskot Anları'), 'Edit Guide (.md) missing Maskot Anları section');
+    assert.ok(mdOut.includes('Bölüme Özel Grafik Fikirleri'), 'Edit Guide (.md) missing Özel Grafik Fikirleri section');
+    assert.ok(mdOut.includes('CapCut B-Roll / SFX Rehberi'), 'Edit Guide (.md) missing CapCut B-Roll / SFX Rehberi section');
+    assert.ok(mdOut.includes('12 ayrı dava?!'), 'Edit Guide (.md) missing mascot margin note');
+    assert.equal(normalizeMascotPose('şok'), 'panic');
+    assert.equal(normalizeMascotPosition('bottom_left'), 'bottom-left');
+  });
+
   await closePreviewRunner();
-  console.log(`\nALL ${passed} V5.1 REGRESSION TESTS PASSED!\n`);
+  console.log(`\nALL ${passed} V5.2 REGRESSION TESTS PASSED!\n`);
 }
 
 runAll().catch(async (err) => {

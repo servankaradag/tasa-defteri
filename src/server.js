@@ -17,6 +17,7 @@ import { getAudioDurationSec, resolveTrack } from './services/stitcher.js';
 import {
   buildEditGuideMarkdown,
   buildEditGuideSrt,
+  normalizeAvailableLogos,
   normalizeDensity,
   normalizeIllustrativeMix,
   normalizeThemePolicy,
@@ -24,6 +25,11 @@ import {
   planBaseTrackWithDirector,
   replanSingleSceneWithDirector,
 } from './v2/auto-director.js';
+import {
+  generateCreativeSuggestions,
+  normalizeMascotPose,
+  normalizeMascotPosition,
+} from './director/creative-codirector.js';
 import {
   addManualRule,
   consolidateMemory,
@@ -58,7 +64,7 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 dotenv.config({ path: path.join(PROJECT_ROOT, '.env') });
 
 const PORT = Number(process.env.ADMIN_PORT) || 3001;
-const ENGINE_REV = 'v5.1.0-learning-director-memory';
+const ENGINE_REV = 'v5.2.0-creative-co-director';
 const EPISODES_DIR = path.join(PROJECT_ROOT, 'data', 'episodes');
 const BASE_TRACK_PROJECTS_DIR = path.join(PROJECT_ROOT, 'data', 'basetracks');
 const LEGACY_SCRIPT_PATH = path.join(PROJECT_ROOT, 'data', 'script.json');
@@ -2821,7 +2827,7 @@ app.post('/api/v2/basetracks/:id/scenes/:index/replan', async (req, res) => {
       });
     }
 
-    const logos = listAvailableLogos();
+    const logos = normalizeAvailableLogos(await listAvailableLogos());
     const meta = project.directorMeta || {};
     const replanRes = await replanSingleSceneWithDirector({
       scenes: project.scenes,
@@ -2976,6 +2982,118 @@ app.post('/api/v2/director-memory/reset', (_req, res) => {
   try {
     const memory = resetMemory();
     res.json({ ok: true, memory });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================================
+// V5.2 CREATIVE CO-DIRECTOR REST API (Mascot Beats, Custom Visuals & CapCut Sheet)
+// ============================================================================
+
+app.get('/api/v2/basetracks/:id/creative-suggestions', async (req, res) => {
+  try {
+    const id = sanitizeBaseTrackId(req.params.id);
+    const projPath = path.join(BASE_TRACK_PROJECTS_DIR, `${id}.json`);
+    if (!id || !fs.existsSync(projPath)) {
+      return res.status(404).json({ ok: false, error: 'Ana video projesi bulunamadi.' });
+    }
+    const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
+    res.json({ ok: true, creativeSuggestions: project.creativeSuggestions || null });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/v2/basetracks/:id/creative-suggestions', async (req, res) => {
+  try {
+    const id = sanitizeBaseTrackId(req.params.id);
+    const projPath = path.join(BASE_TRACK_PROJECTS_DIR, `${id}.json`);
+    if (!id || !fs.existsSync(projPath)) {
+      return res.status(404).json({ ok: false, error: 'Ana video projesi bulunamadi.' });
+    }
+    const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
+    const lang = req.body?.lang === 'en' ? 'en' : req.body?.lang === 'tr' ? 'tr' : project.uiLang === 'en' ? 'en' : 'tr';
+    const forceLocal = Boolean(req.body?.forceLocal);
+
+    const creativeSuggestions = await generateCreativeSuggestions({
+      project,
+      scenes: Array.isArray(project.scenes) ? project.scenes : [],
+      transcript: project.scriptText || '',
+      lang,
+      forceLocal,
+    });
+
+    project.creativeSuggestions = creativeSuggestions;
+    project.updatedAt = new Date().toISOString();
+    await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
+    const guides = await writeBaseTrackEditGuides(project).catch(() => null);
+    res.json({ ok: true, creativeSuggestions, project, guides });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/v2/basetracks/:id/creative-suggestions/apply-mascot', async (req, res) => {
+  try {
+    const id = sanitizeBaseTrackId(req.params.id);
+    const projPath = path.join(BASE_TRACK_PROJECTS_DIR, `${id}.json`);
+    if (!id || !fs.existsSync(projPath)) {
+      return res.status(404).json({ ok: false, error: 'Ana video projesi bulunamadi.' });
+    }
+    const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
+    const scenes = Array.isArray(project.scenes) ? project.scenes : [];
+    const beats = Array.isArray(project.creativeSuggestions?.mascotBeats)
+      ? project.creativeSuggestions.mascotBeats
+      : [];
+
+    const applyAll = Boolean(req.body?.applyAll);
+    const targetIdx = Number.isInteger(Number(req.body?.sceneIndex)) ? Number(req.body.sceneIndex) : null;
+
+    const toApply = applyAll
+      ? beats
+      : targetIdx !== null
+        ? beats.filter((b) => Number(b.sceneIndex) === targetIdx)
+        : [];
+
+    // Also allow direct override payload when applying a single beat even if not yet cached
+    if (toApply.length === 0 && targetIdx !== null && req.body?.mascotId) {
+      toApply.push({
+        sceneIndex: targetIdx,
+        mascotId: req.body.mascotId,
+        position: req.body.position || 'bottom-right',
+        marginNote: req.body.marginNote || '',
+      });
+    }
+
+    if (toApply.length === 0) {
+      return res.status(400).json({ ok: false, error: 'Uygulanacak maskot önerisi bulunamadi.' });
+    }
+
+    const appliedIndices = [];
+    for (const beat of toApply) {
+      const idx = Number(beat.sceneIndex);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= scenes.length) continue;
+      const sc = scenes[idx];
+      if (!sc) continue;
+      sc.props = sc.props && typeof sc.props === 'object' ? sc.props : {};
+      sc.props.mascot = {
+        pose: normalizeMascotPose(beat.mascotId, 'skeptical'),
+        anchor: normalizeMascotPosition(beat.position, 'bottom-right'),
+        scale: Number(sc.props.mascot?.scale) || 0.32,
+        note: String(beat.marginNote || '').trim().slice(0, 44),
+        enterDelaySec: Number.isFinite(Number(sc.props.mascot?.enterDelaySec))
+          ? Number(sc.props.mascot.enterDelaySec)
+          : 0.25,
+      };
+      appliedIndices.push(idx);
+    }
+
+    project.scenes = scenes;
+    project.updatedAt = new Date().toISOString();
+    await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
+    const guides = await writeBaseTrackEditGuides(project).catch(() => null);
+    res.json({ ok: true, appliedIndices, scenes: project.scenes, project, guides });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
