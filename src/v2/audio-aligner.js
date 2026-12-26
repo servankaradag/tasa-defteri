@@ -200,18 +200,21 @@ function splitLongSentenceNaturally(sentence, { maxWords = 22, minHalfWords = 5,
   const minIdx = Math.max(minHalfWords, Math.floor(words.length * 0.3));
   const maxIdx = Math.min(words.length - minHalfWords, Math.ceil(words.length * 0.72));
 
-  // Pass 1: Natural punctuation boundary after word[i-1] (, ; : — –)
+  // Pass 1: Natural punctuation boundary after word[i-1] (priority: : ; — – before , so colon leads cleanly into next scene!)
   let bestPunctIdx = -1;
-  let bestPunctDist = Infinity;
+  let bestPunctScore = Infinity;
   for (let i = minIdx; i <= maxIdx; i++) {
     const prevWord = words[i - 1];
     const curWord = words[i];
+    const isColonOrSemi = /[:;]["'”’)\]]*$/.test(prevWord);
     const hasPunctAfterPrev = /[,;:—–]$/.test(prevWord);
     const isDashToken = curWord === '—' || curWord === '–' || curWord === '-';
     if (hasPunctAfterPrev || isDashToken) {
       const dist = Math.abs(i - targetMid);
-      if (dist < bestPunctDist) {
-        bestPunctDist = dist;
+      // Strongly prefer ":" / ";" boundaries over mid-list commas
+      const score = isColonOrSemi ? dist - 6 : dist;
+      if (score < bestPunctScore) {
+        bestPunctScore = score;
         bestPunctIdx = isDashToken ? i + 1 : i;
       }
     }
@@ -290,18 +293,35 @@ export function smartSplitSentences(scriptText, { maxWordsPerScene = 22, minHalf
     }
   }
 
-  // Split overly long sentences (or compound semicolon sentences >= 12 words) at natural boundaries
+  // Split overly long sentences (or compound semicolon/colon sentences >= 10 words) at natural boundaries
+  // V5.1: Priority split right after ":" (":\s+") when both sides have >= 4 words so "tek bir şeye ihtiyaçları var: Kendi adını..."
+  // never strands "Kendi adını" at the tail of the first scene!
   const expanded = [];
   for (const sent of rawSentences) {
-    const semParts =
-      countWords(sent) >= 12 && /;/.test(sent)
-        ? sent
-            .split(/;\s+/)
-            .map((p, i, arr) => (i < arr.length - 1 ? `${p.trim()};` : p.trim()))
-            .filter(Boolean)
-        : [sent];
-    const validSemParts = semParts.length >= 2 && semParts.every((p) => countWords(p) >= 4) ? semParts : [sent];
-    for (const seg of validSemParts) {
+    let clauseParts = [sent];
+    if (countWords(sent) >= 10 && /:\s+/.test(sent)) {
+      const colonIdx = sent.search(/:\s+/);
+      if (colonIdx > 0) {
+        const leftColon = sent.slice(0, colonIdx + 1).trim();
+        const rightColon = sent.slice(colonIdx + 1).trim();
+        if (countWords(leftColon) >= 4 && countWords(rightColon) >= 4) {
+          clauseParts = [leftColon, rightColon];
+        }
+      }
+    }
+    const semExpanded = [];
+    for (const part of clauseParts) {
+      const semParts =
+        countWords(part) >= 12 && /;/.test(part)
+          ? part
+              .split(/;\s+/)
+              .map((p, i, arr) => (i < arr.length - 1 ? `${p.trim()};` : p.trim()))
+              .filter(Boolean)
+          : [part];
+      const validSemParts = semParts.length >= 2 && semParts.every((p) => countWords(p) >= 4) ? semParts : [part];
+      semExpanded.push(...validSemParts);
+    }
+    for (const seg of semExpanded) {
       const parts = splitLongSentenceNaturally(seg, {
         maxWords: maxWordsPerScene,
         minHalfWords,
@@ -463,8 +483,9 @@ export function groupIntoIdeaBlocks(
     ) {
       return false;
     }
-    // Preserve Q -> A dramatic rhythm break
+    // Preserve Q -> A dramatic rhythm break & colon reveal breaks (V5.1)
     if (endsWithQuestion(a)) return false;
+    if (/:\s*["'”’)\]]*\s*$/.test(String(a.scriptExcerpt || '').trim()) && aWords >= 4 && bWords >= 4) return false;
     // Preserve separate numbered steps (1, / 2, / 3.)
     if (startsWithStep(a) || startsWithStep(b)) return false;
 
@@ -1250,10 +1271,11 @@ export function applyAntiFreezePass(
       let strongIdx = -1;
       let strongDist = Infinity;
 
-      // Priority A: internal sentence/comma/semicolon/dash punctuation
+      // Priority A: internal sentence/colon/semicolon/dash/comma punctuation (strongly prioritize ":" / ";" over ",")
       for (let i = minI; i <= maxI; i++) {
         if (/[.!?…;:—–,]["'”’)\]]*$/.test(textWords[i - 1])) {
-          const d = Math.abs(i - approxMid);
+          const isColonOrSemi = /[.!?…;:]["'”’)\]]*$/.test(textWords[i - 1]);
+          const d = Math.abs(i - approxMid) - (isColonOrSemi ? 6 : 0);
           if (d < strongDist) {
             strongDist = d;
             strongIdx = i;

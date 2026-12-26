@@ -22,7 +22,19 @@ import {
   normalizeThemePolicy,
   normalizeTone,
   planBaseTrackWithDirector,
+  replanSingleSceneWithDirector,
 } from './v2/auto-director.js';
+import {
+  addManualRule,
+  consolidateMemory,
+  deleteMemoryItem,
+  loadDirectorMemory,
+  REASON_CODE_DEFS,
+  recordManualEdit,
+  recordReplanOutcome,
+  recordSceneFeedback,
+  resetMemory,
+} from './director/director-memory.js';
 import {
   alignScriptToAudio,
   buildProportionalScenes,
@@ -46,7 +58,7 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 dotenv.config({ path: path.join(PROJECT_ROOT, '.env') });
 
 const PORT = Number(process.env.ADMIN_PORT) || 3001;
-const ENGINE_REV = 'v5.0.1-snappy-pacing-living-canvas';
+const ENGINE_REV = 'v5.1.0-learning-director-memory';
 const EPISODES_DIR = path.join(PROJECT_ROOT, 'data', 'episodes');
 const BASE_TRACK_PROJECTS_DIR = path.join(PROJECT_ROOT, 'data', 'basetracks');
 const LEGACY_SCRIPT_PATH = path.join(PROJECT_ROOT, 'data', 'script.json');
@@ -2728,6 +2740,8 @@ app.put('/api/v2/basetracks/:id/scenes/:index', async (req, res) => {
     }
 
     const cur = project.scenes[idx] || {};
+    const prevTemplate = cur.template || 'broll_placeholder';
+    const prevProps = cur.props && typeof cur.props === 'object' ? JSON.parse(JSON.stringify(cur.props)) : {};
     const incomingProps = req.body?.props && typeof req.body.props === 'object' ? req.body.props : null;
     if (req.body?.template && ALLOWED_BASETRACK_TEMPLATES.has(req.body.template)) {
       cur.template = req.body.template;
@@ -2744,8 +2758,224 @@ app.put('/api/v2/basetracks/:id/scenes/:index', async (req, res) => {
     project.scenes[idx] = cur;
     project.updatedAt = new Date().toISOString();
     await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
+
+    // V5.1 Implicit Learning: silently teach Director Memory when user manually fixes template or props
+    let learnedFromEdit = false;
+    try {
+      const memRes = recordManualEdit({
+        sceneText: cur.scriptExcerpt || '',
+        oldTemplate: prevTemplate,
+        oldProps: prevProps,
+        newTemplate: cur.template || 'broll_placeholder',
+        newProps: cur.props || {},
+        projectId: id,
+        sceneIndex: idx,
+      });
+      learnedFromEdit = Boolean(memRes?.recorded);
+    } catch {
+      // Never block scene save on memory write error
+    }
+
     const guides = await writeBaseTrackEditGuides(project).catch(() => null);
-    res.json({ ok: true, index: idx, scene: cur, project, guides });
+    res.json({ ok: true, index: idx, scene: cur, project, guides, learnedFromEdit });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// V5.1 Targeted Single-Scene Replan Endpoint (replans ONLY scenes[index] with live memory & instruction!)
+app.post('/api/v2/basetracks/:id/scenes/:index/replan', async (req, res) => {
+  try {
+    const id = sanitizeBaseTrackId(req.params.id);
+    const projPath = path.join(BASE_TRACK_PROJECTS_DIR, `${id}.json`);
+    if (!id || !fs.existsSync(projPath)) {
+      return res.status(404).json({ ok: false, error: 'Ana video projesi bulunamadi.' });
+    }
+    const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
+    const idx = Number(req.params.index);
+    if (!Number.isInteger(idx) || !Array.isArray(project.scenes) || idx < 0 || idx >= project.scenes.length) {
+      return res.status(400).json({ ok: false, error: 'Gecersiz sahne indeksi.' });
+    }
+
+    const prevScene = project.scenes[idx] || {};
+    const prevTemplate = prevScene.template || 'broll_placeholder';
+    const prevProps = prevScene.props && typeof prevScene.props === 'object' ? JSON.parse(JSON.stringify(prevScene.props)) : {};
+    const reasonCode = String(req.body?.reasonCode || 'custom').trim();
+    const userInstruction = String(req.body?.userNote || req.body?.userInstruction || '').trim();
+    const saveFeedback = req.body?.saveFeedback !== false;
+    const lang = req.body?.lang === 'en' ? 'en' : req.body?.lang === 'tr' ? 'tr' : project.uiLang === 'en' ? 'en' : 'tr';
+
+    // Record dislike + rule first so the replan prompt immediately sees the newly taught rule!
+    if (saveFeedback) {
+      recordSceneFeedback({
+        type: 'dislike',
+        sceneText: prevScene.scriptExcerpt || '',
+        template: prevTemplate,
+        sceneId: prevProps.sceneId || '',
+        props: prevProps,
+        reasonCode,
+        userNote: userInstruction,
+        projectId: id,
+        sceneIndex: idx,
+        lang,
+      });
+    }
+
+    const logos = listAvailableLogos();
+    const meta = project.directorMeta || {};
+    const replanRes = await replanSingleSceneWithDirector({
+      scenes: project.scenes,
+      sceneIndex: idx,
+      availableLogos: logos,
+      lang,
+      density: meta.density || 'full',
+      tone: meta.resolvedTone || meta.tone || 'documentary',
+      illustrativeMix: meta.illustrativeMix || 'balanced',
+      themePolicy: meta.themePolicy || 'act_blocks',
+      autoMascot: Boolean(meta.autoMascot),
+      userInstruction,
+      reasonCode,
+      onLog: (msg) => console.log(msg),
+    });
+
+    project.scenes[idx] = replanRes.scene;
+    project.updatedAt = new Date().toISOString();
+    await fsp.writeFile(projPath, JSON.stringify(project, null, 2), 'utf-8');
+
+    // Update the feedback correction with the newly generated goodTemplate -> goodProps pair!
+    let memory = null;
+    try {
+      memory = recordReplanOutcome({
+        projectId: id,
+        sceneIndex: idx,
+        sceneText: replanRes.scene.scriptExcerpt || prevScene.scriptExcerpt || '',
+        badTemplate: prevTemplate,
+        badProps: prevProps,
+        goodTemplate: replanRes.scene.template,
+        goodProps: replanRes.scene.props || {},
+        reasonCode,
+        userNote: userInstruction,
+      });
+    } catch {
+      memory = loadDirectorMemory();
+    }
+
+    const guides = await writeBaseTrackEditGuides(project).catch(() => null);
+    res.json({
+      ok: true,
+      index: idx,
+      engine: replanRes.engine,
+      scene: replanRes.scene,
+      project,
+      guides,
+      memory,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================================
+// V5.1 EPISODIC LEARNING DIRECTOR MEMORY REST API
+// ============================================================================
+
+app.get('/api/v2/director-memory', (_req, res) => {
+  try {
+    const memory = loadDirectorMemory();
+    res.json({ ok: true, memory, reasonCodes: REASON_CODE_DEFS });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/v2/director-memory/feedback', async (req, res) => {
+  try {
+    const type = req.body?.type === 'like' ? 'like' : 'dislike';
+    const reasonCode = String(req.body?.reasonCode || 'custom').trim();
+    const userNote = String(req.body?.userNote || '').trim();
+    const lang = req.body?.lang === 'en' ? 'en' : 'tr';
+    const baseTrackId = sanitizeBaseTrackId(req.body?.baseTrackId || '');
+    const sceneIndex = Number.isInteger(Number(req.body?.sceneIndex)) ? Number(req.body.sceneIndex) : null;
+
+    let sceneText = String(req.body?.sceneText || '');
+    let template = String(req.body?.template || '');
+    let sceneId = String(req.body?.sceneId || '');
+    let props = req.body?.props && typeof req.body.props === 'object' ? req.body.props : {};
+
+    // Hydrate from saved project if caller passed baseTrackId + sceneIndex
+    if (baseTrackId && sceneIndex !== null) {
+      const projPath = path.join(BASE_TRACK_PROJECTS_DIR, `${baseTrackId}.json`);
+      if (fs.existsSync(projPath)) {
+        const project = JSON.parse(await fsp.readFile(projPath, 'utf-8'));
+        const sc = Array.isArray(project.scenes) ? project.scenes[sceneIndex] : null;
+        if (sc) {
+          if (!sceneText) sceneText = sc.scriptExcerpt || '';
+          if (!template) template = sc.template || 'broll_placeholder';
+          if (!sceneId && sc.props?.sceneId) sceneId = sc.props.sceneId;
+          if (!Object.keys(props).length && sc.props && typeof sc.props === 'object') props = sc.props;
+        }
+      }
+    }
+
+    const result = recordSceneFeedback({
+      type,
+      sceneText,
+      template,
+      sceneId,
+      props,
+      reasonCode,
+      userNote,
+      projectId: baseTrackId,
+      sceneIndex,
+      lang,
+    });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/v2/director-memory/rules', (req, res) => {
+  try {
+    const text = String(req.body?.text || '').trim();
+    const reasonCode = String(req.body?.reasonCode || 'custom').trim();
+    if (text.length < 6) {
+      return res.status(400).json({ ok: false, error: 'Kural metni en az 6 karakter olmalıdır.' });
+    }
+    const result = addManualRule({ text, reasonCode });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/v2/director-memory/:collection/:id', (req, res) => {
+  try {
+    const collection = String(req.params.collection || '').trim();
+    const itemId = String(req.params.id || '').trim();
+    if (!['hardRules', 'corrections', 'goodExamples'].includes(collection)) {
+      return res.status(400).json({ ok: false, error: 'Gecersiz hafiza koleksiyonu.' });
+    }
+    const result = deleteMemoryItem({ collection, id: itemId });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/v2/director-memory/consolidate', (_req, res) => {
+  try {
+    const result = consolidateMemory();
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/v2/director-memory/reset', (_req, res) => {
+  try {
+    const memory = resetMemory();
+    res.json({ ok: true, memory });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }

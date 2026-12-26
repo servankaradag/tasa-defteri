@@ -10,6 +10,7 @@ node_modules/
 output/
 output/merged_audio/
 output/cleaned_audio/
+data/director-memory.json
 frames/
 tmp/
 cache/

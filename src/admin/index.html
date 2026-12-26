@@ -2543,6 +2543,226 @@
       white-space: nowrap;
     }
 
+    /* V5.1 Learning Director Memory UI */
+    .bt-mem-open-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: rgba(139, 92, 246, 0.14);
+      border: 1px solid rgba(167, 139, 250, 0.42);
+      color: #c4b5fd;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .bt-mem-open-btn:hover {
+      background: rgba(139, 92, 246, 0.26);
+      border-color: rgba(196, 181, 253, 0.72);
+      transform: translateY(-1px);
+    }
+
+    .bt-fb-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .bt-fb-btn:hover {
+      background: rgba(255, 255, 255, 0.10);
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .bt-fb-btn.like-active {
+      background: rgba(34, 197, 94, 0.18);
+      border-color: rgba(74, 222, 128, 0.65);
+      color: #86efac;
+    }
+
+    .bt-fb-btn.teach-active {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(248, 113, 113, 0.58);
+      color: #fca5a5;
+    }
+
+    .bt-teach-drawer {
+      display: none;
+      margin-top: 10px;
+      padding: 12px 13px;
+      border-radius: 10px;
+      background: rgba(18, 22, 31, 0.94);
+      border: 1px solid rgba(248, 113, 113, 0.34);
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bt-teach-drawer.open {
+      display: flex;
+    }
+
+    .bt-teach-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .bt-teach-chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .bt-teach-chip:hover {
+      border-color: rgba(248, 113, 113, 0.45);
+      color: var(--text);
+    }
+
+    .bt-teach-chip.selected {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(248, 113, 113, 0.72);
+      color: #fecaca;
+    }
+
+    .bt-teach-input-row input {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(10, 13, 19, 0.85);
+      color: var(--text);
+      font-size: 12.5px;
+    }
+
+    .bt-teach-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bt-mem-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10040;
+      background: rgba(6, 9, 14, 0.82);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .bt-mem-modal-backdrop.open {
+      display: flex;
+    }
+
+    .bt-mem-modal-card {
+      width: min(860px, 96vw);
+      max-height: 86vh;
+      background: #141923;
+      border: 1px solid rgba(167, 139, 250, 0.34);
+      border-radius: 14px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .bt-mem-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .bt-mem-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 10px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      flex-wrap: wrap;
+    }
+
+    .bt-mem-tab {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .bt-mem-tab.active {
+      background: rgba(139, 92, 246, 0.22);
+      border-color: rgba(167, 139, 250, 0.65);
+      color: #ddd6fe;
+    }
+
+    .bt-mem-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 280px;
+    }
+
+    .bt-mem-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .bt-mem-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: rgba(229, 169, 60, 0.14);
+      border: 1px solid rgba(229, 169, 60, 0.35);
+      color: var(--amber);
+    }
+
+    .bt-mem-stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 8px;
+    }
+
     .bt-scene-time-wrap {
       display: flex;
       align-items: center;
@@ -3730,6 +3950,9 @@
               </div>
               <div class="bt-director-bar">
                 <span id="btLibraryStatsBadge" class="bt-lib-badge" title="Active V2 Graphic Library (29 core templates + 56 modular custom scenes)">🎨 85 grafik · 56 özel sahne</span>
+                <button id="btDirectorMemoryBtn" class="bt-mem-open-btn" type="button" title="Öğrenen Yönetmen Hafızası: kurallar, düzeltmeler ve şablon karnesi">
+                  <span>🧠</span><span id="btMemoryBtnLabel">Hafıza</span> <strong id="btMemoryCountBadge">(0)</strong>
+                </button>
                 <span id="btSyncBadge" class="bt-sync-badge">Senkron: Tahmini</span>
                 <span id="btDirectorBadge" class="bt-director-badge">✨ AI Yönetmen · Yerel Motor</span>
                 <span id="btGraphicCountBadge" class="mini-pill" style="margin: 0;">0 sahne</span>
@@ -9799,6 +10022,22 @@ Fund Next Build | dollar | fund</textarea>
                 <div class="bt-scene-head-actions">
                   <button
                     type="button"
+                    class="bt-fb-btn bt-like-btn ${btLikedSceneKeys.has(`${proj.id}:${idx}`) ? 'like-active' : ''}"
+                    data-bt-like-idx="${idx}"
+                    title="${L('Mark as good example for Director Memory', 'İyi örnek olarak Yönetmen Hafızasına kaydet')}"
+                  >
+                    <span>👍</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="bt-fb-btn bt-teach-btn"
+                    data-bt-teach-idx="${idx}"
+                    title="${L('Teach AI Director what to fix on this scene', 'AI Yönetmene bu sahnede neyi düzeltmesi gerektiğini öğret')}"
+                  >
+                    <span>👎</span><span>${L('Teach', 'Öğret')}</span>
+                  </button>
+                  <button
+                    type="button"
                     class="bt-quick-edit-btn"
                     data-bt-edit-idx="${idx}"
                     title="${L('Quickly edit this scene text, numbers, or list items', 'Bu sahnenin başlık, rakam veya madde metinlerini hızlıca düzenle')}"
@@ -9818,6 +10057,7 @@ Fund Next Build | dollar | fund</textarea>
                   </select>
                 </div>
               </div>
+              <div class="bt-teach-drawer" data-bt-teach-drawer="${idx}"></div>
               <div class="bt-quick-edit-drawer" data-bt-edit-drawer="${idx}"></div>
               <div class="bt-scene-preview-box" data-bt-preview-box="${idx}">
                 <div class="bt-scene-preview-bar">
@@ -10923,11 +11163,23 @@ Fund Next Build | dollar | fund</textarea>
         const idx = Number(tplSel.dataset.btTplIdx);
         const sc = proj.scenes?.[idx];
         if (!sc) return;
-        sc.template = tplSel.value;
-        sc.props = createDefaultPropsForBtTemplate(sc.template, sc.scriptExcerpt);
+        const nextTpl = tplSel.value;
+        const nextProps = createDefaultPropsForBtTemplate(nextTpl, sc.scriptExcerpt);
+        sc.template = nextTpl;
+        sc.props = nextProps;
         sc.aiReason = 'Kullanıcı tarafından elle seçildi';
         renderBtProjectAndScenes();
-        scheduleBtScenesSave();
+        // V5.1 Implicit Learning: persist single scene change through PUT /scenes/:index so memory records template swap!
+        fetch(`/api/v2/basetracks/${encodeURIComponent(proj.id)}/scenes/${idx}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ template: nextTpl, props: nextProps }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d?.learnedFromEdit) loadDirectorMemorySummary();
+          })
+          .catch(() => scheduleBtScenesSave());
         return;
       }
 
@@ -11211,11 +11463,14 @@ Fund Next Build | dollar | fund</textarea>
         sc.props = { ...(sc.props || {}), ...patch };
         if (data.scene) proj.scenes[idx] = data.scene;
         if (statusEl) {
-          statusEl.textContent = L('✓ Saved', '✓ Kaydedildi');
+          statusEl.textContent = data.learnedFromEdit
+            ? L('✓ Saved · 🧠 Learned', '✓ Kaydedildi · 🧠 Hafızaya işlendi')
+            : L('✓ Saved', '✓ Kaydedildi');
           statusEl.style.color = '#86efac';
         }
+        if (data.learnedFromEdit) loadDirectorMemorySummary();
         const previewBox = btEls.sceneList.querySelector(`[data-bt-preview-box="${idx}"]`);
-        if (triggerPreview || (previewBox && previewBox.classList.contains('visible'))) {
+        if (triggerPreview || (previewBox && previewBox.classList.contains('open'))) {
           requestBtScenePreview(idx, { forceRefresh: true });
         }
       } catch (err) {
@@ -11228,7 +11483,521 @@ Fund Next Build | dollar | fund</textarea>
       }
     }
 
+    // ========================================================================
+    // V5.1 EPISODIC LEARNING DIRECTOR MEMORY UI (👍 / 👎 Öğret / 🧠 Hafıza Modal)
+    // ========================================================================
+    const btLikedSceneKeys = new Set();
+    let btDirectorMemoryData = { hardRules: [], corrections: [], goodExamples: [], templateStats: {} };
+    let btMemoryModalActiveTab = 'rules';
+
+    const BT_TEACH_CHIPS = [
+      { code: 'word_salad', tr: 'Kelime salatası', en: 'Word salad' },
+      { code: 'off_topic', tr: 'Konuyla alakasız', en: 'Off-topic' },
+      { code: 'fabricated_data', tr: 'Uydurma sayı/yüzde', en: 'Fabricated data' },
+      { code: 'truncated_text', tr: 'Yarım kesik başlık', en: 'Truncated title' },
+      { code: 'repetitive', tr: 'Aynı şablon tekrarı', en: 'Repetitive template' },
+      { code: 'wrong_language', tr: 'Yanlış dil / EN sızıntı', en: 'Wrong language' },
+    ];
+
+    function updateDirectorMemoryBadge() {
+      const countEl = document.getElementById('btMemoryCountBadge');
+      const labelEl = document.getElementById('btMemoryBtnLabel');
+      const total =
+        (btDirectorMemoryData?.hardRules?.length || 0) +
+        (btDirectorMemoryData?.corrections?.length || 0) +
+        (btDirectorMemoryData?.goodExamples?.length || 0);
+      if (countEl) countEl.textContent = `(${total})`;
+      if (labelEl) labelEl.textContent = L('Memory', 'Hafıza');
+    }
+
+    async function loadDirectorMemorySummary() {
+      try {
+        const res = await fetch('/api/v2/director-memory');
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data?.ok && data.memory) {
+          btDirectorMemoryData = data.memory;
+          updateDirectorMemoryBadge();
+          const modal = document.getElementById('btMemoryModal');
+          if (modal && modal.classList.contains('open')) {
+            renderBtDirectorMemoryModal();
+          }
+          return data.memory;
+        }
+      } catch {
+        // Non-blocking background sync
+      }
+      return null;
+    }
+
+    async function sendBtSceneLike(idx, btnEl) {
+      const proj = getActiveBtProject();
+      const sc = proj?.scenes?.[idx];
+      if (!proj || !sc) return;
+      if (btnEl) btnEl.disabled = true;
+      try {
+        const res = await fetch('/api/v2/director-memory/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'like',
+            baseTrackId: proj.id,
+            sceneIndex: idx,
+            sceneText: sc.scriptExcerpt || '',
+            template: sc.template || 'broll_placeholder',
+            sceneId: sc.props?.sceneId || '',
+            props: sc.props || {},
+            lang: currentLang === 'en' ? 'en' : 'tr',
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          btLikedSceneKeys.add(`${proj.id}:${idx}`);
+          if (btnEl) btnEl.classList.add('like-active');
+          if (data.memory) {
+            btDirectorMemoryData = data.memory;
+            updateDirectorMemoryBadge();
+          }
+          appendConsoleLine(
+            L(`[Memory] Scene #${idx + 1} saved as good example.`, `[Hafıza] Sahne #${idx + 1} iyi örnek olarak kaydedildi.`),
+            'info'
+          );
+        }
+      } catch (err) {
+        appendConsoleLine(`[Memory Error] ${err.message}`, 'error');
+      } finally {
+        if (btnEl) btnEl.disabled = false;
+      }
+    }
+
+    function openOrToggleBtTeachDrawer(idx) {
+      const proj = getActiveBtProject();
+      const sc = proj?.scenes?.[idx];
+      const drawer = btEls.sceneList.querySelector(`[data-bt-teach-drawer="${idx}"]`);
+      const btn = btEls.sceneList.querySelector(`[data-bt-teach-idx="${idx}"]`);
+      if (!proj || !sc || !drawer) return;
+      if (drawer.classList.contains('open')) {
+        drawer.classList.remove('open');
+        btn?.classList.remove('teach-active');
+        return;
+      }
+      const chipsHtml = BT_TEACH_CHIPS.map(
+        (c, ci) =>
+          `<button type="button" class="bt-teach-chip ${ci === 0 ? 'selected' : ''}" data-teach-chip="${c.code}" data-teach-idx="${idx}">${escapeHtml(L(c.en, c.tr))}</button>`
+      ).join('');
+      drawer.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <strong style="font-size:12px;color:#fca5a5;">🧠 ${L('Teach AI Director (Scene #' + (idx + 1) + ')', 'AI Yönetmene Öğret (Sahne #' + (idx + 1) + ')')}</strong>
+          <button type="button" class="btn bt-teach-close-btn" data-teach-close-idx="${idx}" style="padding:3px 8px;font-size:11px;">✕</button>
+        </div>
+        <div class="bt-teach-chips">${chipsHtml}</div>
+        <div class="bt-teach-input-row">
+          <input type="text" data-teach-note-idx="${idx}" placeholder="${escapeHtml(L('Optional rule (e.g. Never use bar_chart without real numbers here...)', 'Opsiyonel kısa talimat (örn. Bu cümlede akış diyagramı kullan, kelime bölme...)'))}" />
+        </div>
+        <div class="bt-teach-footer">
+          <span class="card-sub" data-teach-status="${idx}"></span>
+          <div style="display:inline-flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn bt-teach-save-btn" data-teach-save-idx="${idx}" style="padding:6px 12px;font-size:12px;border-color:rgba(167,139,250,0.5);color:#ddd6fe;">
+              🧠 ${L('Teach Only', 'Sadece Öğret')}
+            </button>
+            <button type="button" class="btn bt-teach-replan-btn" data-teach-replan-idx="${idx}" style="padding:6px 12px;font-size:12px;border-color:rgba(229,169,60,0.6);color:var(--amber);">
+              ✨ ${L('Teach & Replan This Scene', 'Öğret & Bu Sahneyi Yeniden Planla')}
+            </button>
+          </div>
+        </div>
+      `;
+      drawer.classList.add('open');
+      btn?.classList.add('teach-active');
+    }
+
+    async function submitBtTeachAction(idx, { replan = false } = {}) {
+      const proj = getActiveBtProject();
+      const sc = proj?.scenes?.[idx];
+      const drawer = btEls.sceneList.querySelector(`[data-bt-teach-drawer="${idx}"]`);
+      if (!proj || !sc || !drawer) return;
+
+      const selectedChip = drawer.querySelector('.bt-teach-chip.selected');
+      const reasonCode = selectedChip?.dataset?.teachChip || 'custom';
+      const noteInput = drawer.querySelector(`[data-teach-note-idx="${idx}"]`);
+      const userNote = String(noteInput?.value || '').trim();
+      const statusEl = drawer.querySelector(`[data-teach-status="${idx}"]`);
+      const actionBtns = drawer.querySelectorAll('.bt-teach-save-btn, .bt-teach-replan-btn');
+
+      actionBtns.forEach((b) => { b.disabled = true; });
+      if (statusEl) {
+        statusEl.textContent = replan
+          ? L('Teaching & replanning scene...', 'Öğretiliyor ve sahne yeniden planlanıyor...')
+          : L('Saving rule to Director Memory...', 'Yönetmen hafızasına kaydediliyor...');
+        statusEl.style.color = 'var(--amber)';
+      }
+
+      try {
+        if (!replan) {
+          const res = await fetch('/api/v2/director-memory/feedback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              type: 'dislike',
+              baseTrackId: proj.id,
+              sceneIndex: idx,
+              sceneText: sc.scriptExcerpt || '',
+              template: sc.template || 'broll_placeholder',
+              sceneId: sc.props?.sceneId || '',
+              props: sc.props || {},
+              reasonCode,
+              userNote,
+              lang: currentLang === 'en' ? 'en' : 'tr',
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || 'Feedback error');
+          if (data.memory) {
+            btDirectorMemoryData = data.memory;
+            updateDirectorMemoryBadge();
+          }
+          if (statusEl) {
+            statusEl.textContent = L('✓ Saved to Director Memory!', '✓ Yönetmen hafızasına kaydedildi!');
+            statusEl.style.color = '#86efac';
+          }
+          setTimeout(() => {
+            drawer.classList.remove('open');
+            btEls.sceneList.querySelector(`[data-bt-teach-idx="${idx}"]`)?.classList.remove('teach-active');
+          }, 900);
+        } else {
+          const res = await fetch(`/api/v2/basetracks/${encodeURIComponent(proj.id)}/scenes/${idx}/replan`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              reasonCode,
+              userNote,
+              saveFeedback: true,
+              lang: currentLang === 'en' ? 'en' : 'tr',
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || 'Replan error');
+          if (data.scene) proj.scenes[idx] = data.scene;
+          if (data.memory) {
+            btDirectorMemoryData = data.memory;
+            updateDirectorMemoryBadge();
+          }
+          renderBtProjectAndScenes();
+          appendConsoleLine(
+            L(
+              `[Memory] Scene #${idx + 1} replanned (${data.engine}): ${data.scene?.template || ''}`,
+              `[Hafıza] Sahne #${idx + 1} yeniden planlandı (${data.engine}): ${data.scene?.template || ''}`
+            ),
+            'info'
+          );
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.textContent = `⚠ ${err.message}`;
+          statusEl.style.color = '#fca5a5';
+        }
+      } finally {
+        actionBtns.forEach((b) => { b.disabled = false; });
+      }
+    }
+
+    function ensureBtDirectorMemoryModal() {
+      let modal = document.getElementById('btMemoryModal');
+      if (modal) return modal;
+      modal = document.createElement('div');
+      modal.id = 'btMemoryModal';
+      modal.className = 'bt-mem-modal-backdrop';
+      modal.innerHTML = `
+        <div class="bt-mem-modal-card" role="dialog" aria-modal="true" aria-label="Director Memory">
+          <div class="bt-mem-modal-head">
+            <div>
+              <strong id="btMemModalTitle" style="font-size:15px;color:#ddd6fe;">🧠 Öğrenen Yönetmen Hafızası</strong>
+              <div id="btMemModalSub" class="card-sub" style="margin-top:2px;">Kurallar ve düzeltmeler bir sonraki AI Yönetmen planlamasına otomatik enjekte edilir.</div>
+            </div>
+            <button type="button" id="btMemModalClose" class="btn" style="padding:5px 12px;font-size:12px;">✕ ${L('Close', 'Kapat')}</button>
+          </div>
+          <div class="bt-mem-tabs" id="btMemTabs">
+            <button type="button" class="bt-mem-tab active" data-mem-tab="rules">📜 ${L('Active Rules', 'Aktif Kurallar')}</button>
+            <button type="button" class="bt-mem-tab" data-mem-tab="corrections">🔁 ${L('Bad → Good Corrections', 'Kötü → İyi Düzeltmeler')}</button>
+            <button type="button" class="bt-mem-tab" data-mem-tab="stats">📊 ${L('Template Scorecard & Maintenance', 'Şablon Karnesi & Bakım')}</button>
+          </div>
+          <div class="bt-mem-body" id="btMemModalBody"></div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      modal.addEventListener('click', async (ev) => {
+        if (ev.target === modal || ev.target.closest('#btMemModalClose')) {
+          modal.classList.remove('open');
+          return;
+        }
+        const tabBtn = ev.target.closest('[data-mem-tab]');
+        if (tabBtn) {
+          btMemoryModalActiveTab = tabBtn.dataset.memTab;
+          renderBtDirectorMemoryModal();
+          return;
+        }
+        const delBtn = ev.target.closest('[data-mem-del-id]');
+        if (delBtn) {
+          const col = delBtn.dataset.memDelCol;
+          const id = delBtn.dataset.memDelId;
+          delBtn.disabled = true;
+          try {
+            const res = await fetch(`/api/v2/director-memory/${encodeURIComponent(col)}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            const d = await res.json();
+            if (res.ok && d.ok && d.memory) {
+              btDirectorMemoryData = d.memory;
+              updateDirectorMemoryBadge();
+              renderBtDirectorMemoryModal();
+            }
+          } finally {
+            delBtn.disabled = false;
+          }
+          return;
+        }
+        if (ev.target.closest('#btMemAddRuleBtn')) {
+          const inp = modal.querySelector('#btMemNewRuleInput');
+          const txt = String(inp?.value || '').trim();
+          if (txt.length < 6) {
+            const errEl = modal.querySelector('#btMemRuleStatus');
+            if (errEl) {
+              errEl.textContent = L('Please enter at least 6 characters.', 'En az 6 karakterlik net bir kural yaz.');
+              errEl.style.color = '#fca5a5';
+            }
+            return;
+          }
+          const res = await fetch('/api/v2/director-memory/rules', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: txt, reasonCode: 'custom' }),
+          });
+          const d = await res.json();
+          if (res.ok && d.ok && d.memory) {
+            btDirectorMemoryData = d.memory;
+            updateDirectorMemoryBadge();
+            renderBtDirectorMemoryModal();
+          }
+          return;
+        }
+        if (ev.target.closest('#btMemConsolidateBtn')) {
+          const res = await fetch('/api/v2/director-memory/consolidate', { method: 'POST' });
+          const d = await res.json();
+          if (res.ok && d.ok && d.memory) {
+            btDirectorMemoryData = d.memory;
+            updateDirectorMemoryBadge();
+            renderBtDirectorMemoryModal();
+            const st = modal.querySelector('#btMemMaintStatus');
+            if (st) {
+              st.textContent = L('✓ Consolidated duplicates cleanly.', '✓ Tekrarlayan kurallar ve kayıtlar sadeleştirildi.');
+              st.style.color = '#86efac';
+            }
+          }
+          return;
+        }
+        if (ev.target.closest('#btMemResetBtn')) {
+          const ok = window.confirm(
+            L('Reset all Director Memory rules, corrections, and stats?', 'Tüm Yönetmen Hafızası kurallarını, düzeltmelerini ve şablon karnesini sıfırlamak istiyor musun?')
+          );
+          if (!ok) return;
+          const res = await fetch('/api/v2/director-memory/reset', { method: 'POST' });
+          const d = await res.json();
+          if (res.ok && d.ok && d.memory) {
+            btDirectorMemoryData = d.memory;
+            btLikedSceneKeys.clear();
+            updateDirectorMemoryBadge();
+            renderBtDirectorMemoryModal();
+          }
+        }
+      });
+
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && modal.classList.contains('open')) {
+          modal.classList.remove('open');
+        }
+      });
+      return modal;
+    }
+
+    function renderBtDirectorMemoryModal() {
+      const modal = ensureBtDirectorMemoryModal();
+      const body = modal.querySelector('#btMemModalBody');
+      const mem = btDirectorMemoryData || { hardRules: [], corrections: [], goodExamples: [], templateStats: {} };
+      const titleEl = modal.querySelector('#btMemModalTitle');
+      const subEl = modal.querySelector('#btMemModalSub');
+      if (titleEl) titleEl.textContent = `🧠 ${L('Learning Director Memory', 'Öğrenen Yönetmen Hafızası')}`;
+      if (subEl) {
+        subEl.textContent = L(
+          'Rules, corrections, and manual edits are automatically injected into the next AI Director plan.',
+          'Kurallar, düzeltmeler ve elle düzenlemeler bir sonraki AI Yönetmen planlamasına otomatik enjekte edilir.'
+        );
+      }
+
+      modal.querySelectorAll('[data-mem-tab]').forEach((t) => {
+        const tabKey = t.dataset.memTab;
+        t.classList.toggle('active', tabKey === btMemoryModalActiveTab);
+        if (tabKey === 'rules') t.textContent = `📜 ${L('Active Rules', 'Aktif Kurallar')} (${mem.hardRules?.length || 0})`;
+        if (tabKey === 'corrections') t.textContent = `🔁 ${L('Corrections', 'Kötü → İyi Düzeltmeler')} (${mem.corrections?.length || 0})`;
+        if (tabKey === 'stats') t.textContent = `📊 ${L('Scorecard & Maintenance', 'Şablon Karnesi & Bakım')}`;
+      });
+
+      if (btMemoryModalActiveTab === 'rules') {
+        const rulesHtml = (mem.hardRules || []).length
+          ? mem.hardRules
+              .map(
+                (r) => `
+              <div class="bt-mem-item">
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <div style="font-size:13px;color:var(--text);line-height:1.45;">${escapeHtml(r.text)}</div>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    <span class="bt-mem-pill">x${Number(r.weight) || 1}</span>
+                    <span class="card-sub">${escapeHtml(r.reasonCode || 'custom')} · ${escapeHtml(r.source || 'feedback')}</span>
+                  </div>
+                </div>
+                <button type="button" class="btn" data-mem-del-col="hardRules" data-mem-del-id="${escapeHtml(r.id)}" style="padding:4px 8px;font-size:11px;color:#fca5a5;">🗑️</button>
+              </div>
+            `
+              )
+              .join('')
+          : `<div class="card-sub" style="padding:12px 4px;">${L('No learned rules yet. Use 👎 Teach on any scene or add a permanent rule below.', 'Henüz öğrenilmiş kural yok. Herhangi bir sahnede 👎 Öğret kullanabilir veya aşağıdan kalıcı kural ekleyebilirsin.')}</div>`;
+
+        body.innerHTML = `
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="btMemNewRuleInput" type="text" placeholder="${escapeHtml(L('Add permanent director rule (e.g. Avoid evidence_board on short transitions)...', 'Kalıcı yönetmen kuralı ekle (örn. Kısa geçişlerde evidence_board kullanma)...'))}" style="flex:1;padding:9px 12px;border-radius:9px;border:1px solid rgba(255,255,255,0.14);background:rgba(10,13,19,0.85);color:var(--text);font-size:12.5px;" />
+            <button type="button" id="btMemAddRuleBtn" class="btn" style="padding:8px 14px;font-size:12.5px;border-color:rgba(167,139,250,0.55);color:#ddd6fe;">+ ${L('Add Rule', 'Kural Ekle')}</button>
+          </div>
+          <div id="btMemRuleStatus" class="card-sub"></div>
+          ${rulesHtml}
+        `;
+      } else if (btMemoryModalActiveTab === 'corrections') {
+        const corHtml = (mem.corrections || []).length
+          ? mem.corrections
+              .map(
+                (c) => `
+              <div class="bt-mem-item">
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <div style="font-size:12.5px;color:var(--text);">
+                    <strong style="color:#fca5a5;">${escapeHtml(c.badTemplate || '—')}</strong>
+                    ${c.goodTemplate ? ` → <strong style="color:#86efac;">${escapeHtml(c.goodTemplate)}</strong>` : ''}
+                    <span class="bt-mem-pill" style="margin-left:6px;">${escapeHtml(c.source === 'manual_edit' ? L('Manual Edit', 'Elle Düzenleme') : L('Teach', 'Öğret'))}</span>
+                  </div>
+                  ${c.sceneText ? `<div class="card-sub" style="font-style:italic;">"${escapeHtml(c.sceneText)}"</div>` : ''}
+                  ${c.userNote ? `<div class="card-sub" style="color:#cbd5e1;">${escapeHtml(c.userNote)}</div>` : ''}
+                </div>
+                <button type="button" class="btn" data-mem-del-col="corrections" data-mem-del-id="${escapeHtml(c.id)}" style="padding:4px 8px;font-size:11px;color:#fca5a5;">🗑️</button>
+              </div>
+            `
+              )
+              .join('')
+          : `<div class="card-sub" style="padding:12px 4px;">${L('No corrections recorded yet. Edits via ✏️ Edit and 👎 Teach appear here automatically.', 'Henüz düzeltme kaydı yok. ✏️ Düzenle değişikliklerin ve 👎 Öğret kayıtların burada görünür.')}</div>`;
+
+        const goodHtml = (mem.goodExamples || []).length
+          ? `
+            <div style="margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
+              <strong style="font-size:12.5px;color:#86efac;">👍 ${L('Liked Good Examples', 'Beğenilen İyi Örnekler')} (${mem.goodExamples.length})</strong>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+                ${mem.goodExamples
+                  .map(
+                    (g) => `
+                  <div class="bt-mem-item">
+                    <div>
+                      <div style="font-size:12.5px;color:#86efac;font-weight:700;">${escapeHtml(g.template)}</div>
+                      <div class="card-sub">"${escapeHtml(g.sceneText || '')}"</div>
+                    </div>
+                    <button type="button" class="btn" data-mem-del-col="goodExamples" data-mem-del-id="${escapeHtml(g.id)}" style="padding:4px 8px;font-size:11px;color:#fca5a5;">🗑️</button>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+          `
+          : '';
+
+        body.innerHTML = `${corHtml}${goodHtml}`;
+      } else {
+        const statsEntries = Object.entries(mem.templateStats || {}).sort((a, b) => {
+          const scoreA = (a[1].likes || 0) + (a[1].chosenManually || 0) + (a[1].dislikes || 0) + (a[1].editedAway || 0);
+          const scoreB = (b[1].likes || 0) + (b[1].chosenManually || 0) + (b[1].dislikes || 0) + (b[1].editedAway || 0);
+          return scoreB - scoreA;
+        });
+        const cardsHtml = statsEntries.length
+          ? `<div class="bt-mem-stat-grid">${statsEntries
+              .map(
+                ([tpl, st]) => `
+              <div class="bt-mem-item" style="flex-direction:column;gap:5px;">
+                <strong style="font-size:12px;color:var(--text);word-break:break-word;">${escapeHtml(tpl)}</strong>
+                <div class="card-sub" style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <span style="color:#86efac;">👍 ${st.likes || 0}</span>
+                  <span style="color:#93c5fd;">✏️+ ${st.chosenManually || 0}</span>
+                  <span style="color:#fca5a5;">👎 ${st.dislikes || 0}</span>
+                  <span style="color:#fdba74;">↩ ${st.editedAway || 0}</span>
+                </div>
+              </div>
+            `
+              )
+              .join('')}</div>`
+          : `<div class="card-sub" style="padding:8px 2px;">${L('No template statistics collected yet.', 'Henüz şablon istatistiği oluşmadı.')}</div>`;
+
+        body.innerHTML = `
+          ${cardsHtml}
+          <div style="margin-top:8px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <span id="btMemMaintStatus" class="card-sub">${mem.updatedAt ? `${L('Last updated', 'Son güncelleme')}: ${new Date(mem.updatedAt).toLocaleString()}` : ''}</span>
+            <div style="display:inline-flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btMemConsolidateBtn" class="btn" style="padding:7px 12px;font-size:12px;border-color:rgba(229,169,60,0.5);color:var(--amber);">✨ ${L('Consolidate Memory', 'Hafızayı Sadeleştir')}</button>
+              <button type="button" id="btMemResetBtn" class="btn" style="padding:7px 12px;font-size:12px;border-color:rgba(239,68,68,0.5);color:#fca5a5;">🗑️ ${L('Reset Memory', 'Sıfırla')}</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    async function openBtDirectorMemoryModal() {
+      const modal = ensureBtDirectorMemoryModal();
+      modal.classList.add('open');
+      await loadDirectorMemorySummary();
+      renderBtDirectorMemoryModal();
+    }
+
+    const btMemoryBtn = document.getElementById('btDirectorMemoryBtn');
+    if (btMemoryBtn) {
+      btMemoryBtn.addEventListener('click', () => openBtDirectorMemoryModal());
+    }
+
     btEls.sceneList.addEventListener('click', (e) => {
+      const likeBtn = e.target.closest('.bt-like-btn');
+      if (likeBtn) {
+        sendBtSceneLike(Number(likeBtn.dataset.btLikeIdx), likeBtn);
+        return;
+      }
+      const teachBtn = e.target.closest('.bt-teach-btn');
+      if (teachBtn) {
+        openOrToggleBtTeachDrawer(Number(teachBtn.dataset.btTeachIdx));
+        return;
+      }
+      const teachCloseBtn = e.target.closest('.bt-teach-close-btn');
+      if (teachCloseBtn) {
+        const idx = Number(teachCloseBtn.dataset.teachCloseIdx);
+        btEls.sceneList.querySelector(`[data-bt-teach-drawer="${idx}"]`)?.classList.remove('open');
+        btEls.sceneList.querySelector(`[data-bt-teach-idx="${idx}"]`)?.classList.remove('teach-active');
+        return;
+      }
+      const teachChip = e.target.closest('.bt-teach-chip');
+      if (teachChip) {
+        const idx = Number(teachChip.dataset.teachIdx);
+        const drawer = btEls.sceneList.querySelector(`[data-bt-teach-drawer="${idx}"]`);
+        drawer?.querySelectorAll('.bt-teach-chip').forEach((c) => c.classList.remove('selected'));
+        teachChip.classList.add('selected');
+        return;
+      }
+      const teachSaveBtn = e.target.closest('.bt-teach-save-btn');
+      if (teachSaveBtn) {
+        submitBtTeachAction(Number(teachSaveBtn.dataset.teachSaveIdx), { replan: false });
+        return;
+      }
+      const teachReplanBtn = e.target.closest('.bt-teach-replan-btn');
+      if (teachReplanBtn) {
+        submitBtTeachAction(Number(teachReplanBtn.dataset.teachReplanIdx), { replan: true });
+        return;
+      }
       const editBtn = e.target.closest('.bt-quick-edit-btn');
       if (editBtn) {
         openOrToggleBtQuickEdit(Number(editBtn.dataset.btEditIdx));
@@ -11728,6 +12497,7 @@ Fund Next Build | dollar | fund</textarea>
         if (isDesktopMode) {
           document.title = 'Tasa Defteri Stüdyo';
         }
+        loadDirectorMemorySummary();
         fetch('/api/health')
           .then((r) => (r.ok ? r.json() : null))
           .then((info) => {

@@ -2881,18 +2881,20 @@ function drawBarChart(props, currentMs, durationMs) {
   ctx.save();
   ctx.globalAlpha = intro;
 
-  if (props.kicker) {
-    drawEditorialKicker(props.kicker, th, intro, 94);
+  const showKicker = Boolean(props.showTopBadges === true && props.kicker);
+  if (showKicker) {
+    drawEditorialKicker(localizeLabel(props.kicker, props), th, intro, 94);
   }
 
-  if (props.title) {
-    const titleY = props.kicker ? 158 : 165;
+  const localizedTitle = props.title ? localizeLabel(props.title, props) : '';
+  if (localizedTitle) {
+    const titleY = showKicker ? 158 : 165;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = th.text;
-    const fSize = fitFontSize(String(props.title), 1460, 52, 32, 700, 'display');
+    const fSize = fitFontSize(localizedTitle, 1460, 52, 32, 700, 'display');
     ctx.font = fontSpec('display', fSize, 800);
-    ctx.fillText(String(props.title), WIDTH / 2, titleY);
+    ctx.fillText(localizedTitle, WIDTH / 2, titleY);
     drawRoundedRect(WIDTH / 2 - 70, titleY + 44, 140, 5, 3);
     ctx.fillStyle = th.accent;
     ctx.fill();
@@ -2926,8 +2928,10 @@ function drawBarChart(props, currentMs, durationMs) {
       const y = cy - barH / 2;
       const isHighlight = Boolean(bar.highlight);
 
-      const rawBarLbl = cleanDisplayText(bar.label || '');
-      const lbl = /^(usd|eur|gbp|\$|€|£|%|unit|units)$/i.test(rawBarLbl) ? `ITEM ${idx + 1}` : rawBarLbl;
+      const rawBarLbl = localizeLabel(bar.label || '', props);
+      const lbl = /^(usd|eur|gbp|\$|€|£|%|unit|units)$/i.test(rawBarLbl)
+        ? (_activeLang === 'tr' ? `KALEM ${idx + 1}` : `ITEM ${idx + 1}`)
+        : rawBarLbl;
       const lblFont = fitFontSize(lbl, 310, 30, 20, isHighlight ? 800 : 700, 'body');
       ctx.font = fontSpec('body', lblFont, isHighlight ? 800 : 700);
       ctx.fillStyle = isHighlight ? th.text : th.muted;
@@ -3112,8 +3116,10 @@ function drawBarChart(props, currentMs, durationMs) {
         );
       }
 
-      const rawLblStr = cleanDisplayText(bar.label || '');
-      const lblStr = /^(usd|eur|gbp|\$|€|£|%|unit|units)$/i.test(rawLblStr) ? `ITEM ${idx + 1}` : rawLblStr;
+      const rawLblStr = localizeLabel(bar.label || '', props);
+      const lblStr = /^(usd|eur|gbp|\$|€|£|%|unit|units)$/i.test(rawLblStr)
+        ? (_activeLang === 'tr' ? `KALEM ${idx + 1}` : `ITEM ${idx + 1}`)
+        : rawLblStr;
       const lblFont = fitFontSize(lblStr, Math.max(120, slotW - 18), 30, 18, 700, 'body');
       ctx.fillStyle = isHighlight ? th.text : th.muted;
       ctx.font = fontSpec('body', lblFont, 700);

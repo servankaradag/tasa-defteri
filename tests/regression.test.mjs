@@ -59,7 +59,19 @@ import {
   isTruncatedTurkishClause,
   planBaseTrackWithDirector,
   auditAndRepairDirectorPlan,
+  replanSingleSceneWithDirector,
 } from '../src/v2/auto-director.js';
+import {
+  addManualRule,
+  buildMemoryPromptBlock,
+  consolidateMemory,
+  deleteMemoryItem,
+  loadDirectorMemory,
+  recordManualEdit,
+  recordReplanOutcome,
+  recordSceneFeedback,
+  resetMemory,
+} from '../src/director/director-memory.js';
 import * as realisticUiKit from '../src/v2/template/realistic-ui-kit.js';
 import { applyAntiFreezePass, buildProportionalScenes, groupIntoIdeaBlocks, smartSplitSentences, startsWithTransitionSignal } from '../src/v2/audio-aligner.js';
 import {
@@ -2705,8 +2717,282 @@ async function runAll() {
     assert.notEqual(Buffer.compare(kbEarly.buffer, kbLate.buffer), 0, 'kinetic_beat Whisper spotlight must stay alive across scene!');
   });
 
+  // ---------------------------------------------------------------------------
+  // TEST 21: V5.1 Learning Director Memory + 2.5 Leak Fixes (Strictly Isolated!)
+  // ---------------------------------------------------------------------------
+  await test('21. V5.1 evidence_board echo lock, TR bar labels, colon split, Director Memory & single-scene replan', async () => {
+    // 21a) evidence_board rejects single-word title echoes & truncated Turkish phrases
+    const badBoard1 = validateSceneSemantics(
+      {
+        template: 'evidence_board',
+        props: {
+          title: 'Kendi Hesabını Kullanırsa',
+          nodes: [
+            { id: 'n1', label: 'Hesabını' },
+            { id: 'n2', label: 'Kullanırsa' },
+            { id: 'n3', label: 'Kendi' },
+          ],
+        },
+      },
+      'Eğer kendi hesabını kullanırsa polis beş dakikada kapısına dayanır.',
+      [],
+      0,
+      { lang: 'tr' }
+    );
+    assert.equal(badBoard1.ok, false, 'evidence_board single-word title echoes must be rejected');
+    assert.ok(badBoard1.codes.includes('NO_WORD_SALAD'), `Expected NO_WORD_SALAD, got ${JSON.stringify(badBoard1)}`);
+
+    const badBoard2 = validateSceneSemantics(
+      {
+        template: 'evidence_board',
+        props: {
+          title: 'Kendi Kimliğini Ve Kendi',
+          nodes: [
+            { id: 'n1', label: 'Kendi adını satmak' },
+            { id: 'n2', label: 'Kendi Kimliğini Ve Kendi' },
+          ],
+        },
+      },
+      'Kendi adını, kendi kimliğini ve kendi geleceğini birkaç bin liraya satıyor.',
+      [],
+      0,
+      { lang: 'tr' }
+    );
+    assert.equal(badBoard2.ok, false, 'evidence_board truncated Turkish clause must be rejected');
+    assert.ok(badBoard2.codes.includes('NO_TRUNCATED_CLAUSE'), `Expected NO_TRUNCATED_CLAUSE, got ${JSON.stringify(badBoard2)}`);
+
+    // Short 4-word sentence must NOT produce single-word echoes in buildGroundedEvidenceBoard
+    const shortBoard = buildGroundedEvidenceBoard('Kendi hesabını kullanırsa yakalanır.', 'tr');
+    assert.equal(shortBoard.nodes.length, 0, 'Short sentence must not invent single-word echo nodes on evidence_board');
+
+    // 21b) TR bar_chart has ZERO English DATA BREAKDOWN / BEFORE / AFTER / COMPARISON leaks
+    const barPlan = await planBaseTrackWithDirector({
+      scenes: [
+        {
+          id: 'scene_01',
+          startSec: 0,
+          endSec: 5.0,
+          durationSec: 5.0,
+          scriptExcerpt: 'Başlangıçta 150 TL olan masraf bir ay sonra 45.000 TL seviyesine fırlıyor.',
+        },
+      ],
+      lang: 'tr',
+      density: 'full',
+      tone: 'documentary',
+      forceLocal: true,
+    });
+    const barScene = barPlan.scenes[0];
+    const barJson = JSON.stringify(barScene.props || {});
+    assert.ok(!/\bDATA BREAKDOWN\b|\bCOMPARISON\b|\bBEFORE\b|\bAFTER\b/i.test(barJson), `English bar chart leak in TR: ${barJson}`);
+
+    // 21c) Colon (":") split never strands "Kendi adını" at the tail of the first scene
+    const colonScript =
+      'Bu yüzden sistemin çalışması için tek bir şeye ihtiyaçları var: Kendi adını, kendi kimliğini ve kendi geleceğini birkaç bin liraya satacak sıradan bir vatandaş.';
+    const colonParts = smartSplitSentences(colonScript);
+    assert.ok(colonParts.length >= 2, `Expected colon script to split into >= 2 parts, got ${JSON.stringify(colonParts)}`);
+    assert.ok(colonParts[0].trim().endsWith(':'), `First part should end cleanly at colon, got "${colonParts[0]}"`);
+    assert.ok(/^Kendi adını/i.test(colonParts[1].trim()), `Second part should start cleanly with "Kendi adını...", got "${colonParts[1]}"`);
+    const colonScenes = buildProportionalScenes(colonParts, 10.0, { groupIdeas: true });
+    assert.ok(colonScenes.length >= 2, 'groupIntoIdeaBlocks must preserve colon reveal split');
+    assert.ok(/^Kendi adını/i.test(colonScenes[1].scriptExcerpt.trim()), `Second scene lost clean colon start: "${colonScenes[1].scriptExcerpt}"`);
+
+    // 21d) Isolated Episodic Director Memory (temp file in cache/, NEVER touches data/director-memory.json!)
+    const tempMemPath = path.join(ROOT, 'cache', `test_v51_memory_${Date.now()}.json`);
+    try {
+      // Fresh memory returns empty prompt block (zero prompt bloat)
+      assert.equal(buildMemoryPromptBlock({ sceneTexts: ['Test'], lang: 'tr', memoryPath: tempMemPath }), '');
+
+      // Like + Dislike + Duplicate weight bump + Manual Rule + Consolidation
+      recordSceneFeedback({
+        type: 'like',
+        sceneText: 'Çalınan para dört ayrı aracı hesaptan geçip kriptoya akıyor.',
+        template: 'custom_scene',
+        sceneId: 'money_layering_web',
+        props: { sceneId: 'money_layering_web', sourceLabel: 'Çalınan Para' },
+        projectId: 'proj_test',
+        sceneIndex: 2,
+        lang: 'tr',
+        memoryPath: tempMemPath,
+      });
+      recordSceneFeedback({
+        type: 'dislike',
+        sceneText: 'Kendi hesabını kullanırsa polis beş dakikada bulur.',
+        template: 'evidence_board',
+        props: { title: 'Kendi Hesabını', nodes: [{ label: 'Hesabını' }] },
+        reasonCode: 'word_salad',
+        userNote: 'evidence_board içinde asla tek kelimelik başlık tekrarı yapma.',
+        projectId: 'proj_test',
+        sceneIndex: 3,
+        lang: 'tr',
+        memoryPath: tempMemPath,
+      });
+      // Repeat same dislike -> must increment weight instead of duplicating!
+      const dupRes = recordSceneFeedback({
+        type: 'dislike',
+        sceneText: 'Kendi hesabını kullanırsa polis beş dakikada bulur.',
+        template: 'evidence_board',
+        props: { title: 'Kendi Hesabını', nodes: [{ label: 'Hesabını' }] },
+        reasonCode: 'word_salad',
+        userNote: 'evidence_board içinde asla tek kelimelik başlık tekrarı yapma.',
+        projectId: 'proj_test',
+        sceneIndex: 3,
+        lang: 'tr',
+        memoryPath: tempMemPath,
+      });
+      assert.equal(dupRes.memory.hardRules.length, 1, 'Duplicate feedback rule must deduplicate and increment weight');
+      assert.equal(dupRes.memory.hardRules[0].weight, 2, 'Expected weight=2 after repeated dislike');
+      assert.equal(dupRes.memory.templateStats.evidence_board.dislikes, 2);
+      assert.equal(dupRes.memory.templateStats['custom_scene:money_layering_web'].likes, 1);
+
+      // Manual rule + Implicit manual edit learning
+      const ruleRes = addManualRule({
+        text: 'Türkçe grafiklerde asla İngilizce DATA BREAKDOWN veya BEFORE/AFTER etiketi kullanma.',
+        memoryPath: tempMemPath,
+      });
+      assert.equal(ruleRes.memory.hardRules.length, 2);
+
+      const editRes1 = recordManualEdit({
+        sceneText: 'Savcılık dosyası bir anda 14 ayrı ile dağılıyor.',
+        oldTemplate: 'kinetic_beat',
+        oldProps: { text: 'Savcılık dosyası dağılıyor' },
+        newTemplate: 'custom_scene',
+        newProps: { sceneId: 'case_file_explosion', fileCount: 14 },
+        projectId: 'proj_test',
+        sceneIndex: 5,
+        memoryPath: tempMemPath,
+      });
+      assert.equal(editRes1.recorded, true);
+      assert.equal(editRes1.memory.templateStats.kinetic_beat.editedAway, 1);
+      assert.equal(editRes1.memory.templateStats['custom_scene:case_file_explosion'].chosenManually, 1);
+
+      // Repeated edit on same project+sceneIndex updates in place instead of spamming duplicates
+      const corCountBefore = editRes1.memory.corrections.length;
+      const editRes2 = recordManualEdit({
+        sceneText: 'Savcılık dosyası bir anda 14 ayrı ile dağılıyor.',
+        oldTemplate: 'custom_scene',
+        oldProps: { sceneId: 'case_file_explosion', fileCount: 14 },
+        newTemplate: 'custom_scene',
+        newProps: { sceneId: 'case_file_explosion', fileCount: 14, lawCode: 'TCK 158' },
+        projectId: 'proj_test',
+        sceneIndex: 5,
+        memoryPath: tempMemPath,
+      });
+      assert.equal(editRes2.memory.corrections.length, corCountBefore, 'Consecutive manual edits on same scene must update in place');
+
+      // Prompt injection verification (bounded & includes learned rules, corrections & good examples)
+      const chunkPrompt = buildGeminiChunkPrompt({
+        chunkScenes: [
+          {
+            sceneIndex: 0,
+            id: 'scene_01',
+            startSec: 0,
+            endSec: 5,
+            scriptExcerpt: 'Kendi hesabını kullanırsa polis beş dakikada bulur ve savcılık dosyası açılır.',
+          },
+        ],
+        allScenes: [
+          {
+            sceneIndex: 0,
+            id: 'scene_01',
+            startSec: 0,
+            endSec: 5,
+            scriptExcerpt: 'Kendi hesabını kullanırsa polis beş dakikada bulur ve savcılık dosyası açılır.',
+          },
+        ],
+        familyAssignments: [{ sceneIndex: 0, family: 'editorial', candidates: ['kinetic_beat', 'custom_scene'] }],
+        videoSummary: 'IBAN kiralama analizi',
+        previousLast3Templates: [],
+        availableLogos: [],
+        lang: 'tr',
+        density: 'full',
+        tone: 'documentary',
+        illustrativeMix: 'balanced',
+        autoMascot: false,
+        chunkNumber: 1,
+        totalChunks: 1,
+        memoryPath: tempMemPath,
+      });
+      assert.ok(chunkPrompt.includes('ÖĞRENİLMİŞ YÖNETMEN HAFIZASI'), 'Chunk prompt missing Director Memory section');
+      assert.ok(chunkPrompt.includes('evidence_board içinde asla tek kelimelik başlık tekrarı yapma'), 'Chunk prompt missing learned hardRule');
+      assert.ok(chunkPrompt.includes('case_file_explosion'), 'Chunk prompt missing implicit manual_edit correction');
+      assert.ok(chunkPrompt.includes('FREQUENTLY REJECTED TEMPLATES') && chunkPrompt.includes('evidence_board'), 'Chunk prompt missing rejected template caution');
+
+      // 21e) Single-Scene Replan touches ONLY target sceneIndex & injects memory into replan prompt!
+      const threeScenes = [
+        { id: 'scene_01', startSec: 0, endSec: 4, durationSec: 4, scriptExcerpt: 'İlk sahne tamamen sabit kalmalıdır.', template: 'kinetic_beat', props: { text: 'İlk sahne sabit', theme: 'dark_slate' } },
+        { id: 'scene_02', startSec: 4, endSec: 9, durationSec: 5, scriptExcerpt: 'Kendi hesabını kullanırsa polis beş dakikada adresine ulaşır.', template: 'evidence_board', props: { title: 'Kendi Hesabını', nodes: [{ label: 'Hesabını' }], theme: 'dark_slate' } },
+        { id: 'scene_03', startSec: 9, endSec: 13, durationSec: 4, scriptExcerpt: 'Üçüncü sahne de hiç değişmemelidir.', template: 'quote_card', props: { quote: 'Üçüncü sahne sabit', theme: 'dark_slate' } },
+      ];
+      let sawMemoryInReplan = false;
+      const replanRes = await replanSingleSceneWithDirector({
+        scenes: threeScenes,
+        sceneIndex: 1,
+        lang: 'tr',
+        tone: 'documentary',
+        userInstruction: 'Bunu keskin bir uyarı kuralı kartına çevir.',
+        reasonCode: 'word_salad',
+        memoryPath: tempMemPath,
+        _mockSingleCaller: async (prompt) => {
+          sawMemoryInReplan = prompt.includes('ÖĞRENİLMİŞ YÖNETMEN HAFIZASI') && prompt.includes('keskin bir uyarı kuralı kartına çevir');
+          return {
+            model: 'gemini-mock',
+            scenes: [
+              {
+                sceneIndex: 1,
+                id: 'scene_02',
+                template: 'custom_scene',
+                props: {
+                  sceneId: 'warning_rule_callout',
+                  headline: 'Kendi Hesabı → 5 Dakikada Tespit',
+                  subtext: 'Resmi kimlik kaydı doğrudan hesap sahibine çıkar.',
+                },
+                aiReason: 'Öğrenilen kural ile uyarı kartına çevrildi',
+              },
+            ],
+          };
+        },
+      });
+      assert.equal(sawMemoryInReplan, true, 'Single-scene replan prompt must include memory block + user instruction');
+      assert.equal(replanRes.sceneIndex, 1);
+      assert.equal(replanRes.scene.template, 'custom_scene');
+      assert.equal(replanRes.scene.props.sceneId, 'warning_rule_callout');
+      // Verify neighbors untouched
+      assert.equal(threeScenes[0].template, 'kinetic_beat');
+      assert.equal(threeScenes[2].template, 'quote_card');
+
+      // Record replan outcome + consolidate + delete + reset
+      const afterReplanMem = recordReplanOutcome({
+        projectId: 'proj_test',
+        sceneIndex: 3,
+        sceneText: 'Kendi hesabını kullanırsa polis beş dakikada bulur.',
+        badTemplate: 'evidence_board',
+        badProps: { title: 'Kendi Hesabını' },
+        goodTemplate: 'custom_scene',
+        goodProps: { sceneId: 'warning_rule_callout', headline: 'Kendi Hesabı → 5 Dakikada Tespit' },
+        memoryPath: tempMemPath,
+      });
+      assert.ok(
+        afterReplanMem.corrections.some((c) => c.badTemplate === 'evidence_board' && c.goodTemplate === 'custom_scene:warning_rule_callout'),
+        'recordReplanOutcome must attach goodTemplate to correction pair'
+      );
+
+      const consRes = consolidateMemory({ memoryPath: tempMemPath });
+      assert.ok(consRes.memory.hardRules.length >= 2);
+
+      const delRes = deleteMemoryItem({ collection: 'hardRules', id: ruleRes.rule.id, memoryPath: tempMemPath });
+      assert.equal(delRes.deleted, true);
+
+      const resetRes = resetMemory({ memoryPath: tempMemPath });
+      assert.equal(resetRes.hardRules.length, 0);
+      assert.equal(resetRes.corrections.length, 0);
+      assert.equal(loadDirectorMemory({ memoryPath: tempMemPath }).goodExamples.length, 0);
+    } finally {
+      await fs.rm(tempMemPath, { force: true }).catch(() => {});
+    }
+  });
+
   await closePreviewRunner();
-  console.log(`\nALL ${passed} V5.0.1 REGRESSION TESTS PASSED!\n`);
+  console.log(`\nALL ${passed} V5.1 REGRESSION TESTS PASSED!\n`);
 }
 
 runAll().catch(async (err) => {
