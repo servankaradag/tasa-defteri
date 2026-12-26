@@ -7528,6 +7528,8 @@ V5.0 CONCEPTUAL QUALITY — BAD vs. GOOD EXAMPLES (STRICTLY ENFORCED BY validate
 - BAD (REJECTED NO_DUPLICATE_SIDES): before === after ("ÖNCE: İşin en tehlikeli kısmı -> SONRA: İşin en tehlikeli kısmı").
 - GOOD: two genuinely contrasting states ("ÖNCE: Temiz adli sicil ve aktif hesap -> SONRA: Bloke hesaplar ve ağır ceza dosyası").
 - BAD (REJECTED NO_EMPTY_SLOTS): leaving empty or number-only cards ("02", "03", "04"). Every slot MUST carry a concise conceptual phrase.
+- BAD (REJECTED NO_TRUNCATED_CLAUSE): clipping half-clauses into boxes -> "Birinci bölümde 15 TL'lik", "Modern siber suçların", "Kendi hesabını kullanırsa polis", "Kendi adını", "Kendi geleceğini birkaç bin liraya", "Çalınan parayı yakalanmadan nakde".
+- GOOD (2-5 WORD COMPLETE CONCEPTUAL HEADLINES): synthesize punchy self-contained titles -> "En Zayıf Halka: Nakde Çevirmek", "Kendi Hesabı → 5 Dk'da Tespit", "15 TL Sembolik Yem", "Kiralık IBAN Tuzağı", "Temiz Sicil → Ağır Ceza".
 
 STRICT V5.0 PRECISION RULES:
 1. EXACT sceneIndex LOCK & STRICT SCENE ISOLATION (ZERO FORWARD SPOILERS!): Return ONE object for EVERY sceneIndex in SCENES below. Copy "sceneIndex" and "id" EXACTLY. Write every title, node, quote, bullet, and number EXCLUSIVELY from THAT scene's own "text" field! NEVER borrow, preview, or spoil quotes, punchlines, verdicts, or farewells ("görüşmek üzere", "bir sonraki otopsi", "abone") from later scenes!
@@ -7913,15 +7915,108 @@ function extractSlotLabelList(template, props = {}) {
   return { sid, labels: list };
 }
 
+const DANGLING_TR_DATIVE_END_RX =
+  /\b(?:nakde|liraya|paraya|hesaba|hesabına|kartına|adresine|ekrana|karakola|savcılığa|tuzağa|bankaya|cüzdanına|borsaya|adrese|sisteme|ağa|suça|cezaya|mahkemeye|polise)$/iu;
+
+const DANGLING_TR_TAIL_WORDS = new Set([
+  'olan', 'eden', 'yapan', 'alan', 'veren', 'gelen', 'giden', 'kalan', 'dönen', 'akan', 'çıkan', 'giren',
+  'için', 'ile', 'gibi', 'kadar', 'doğru', 'karşı', 'üzere', 'göre', 'rağmen',
+  've', 'veya', 'ya', 'ama', 'fakat', 'ancak', 'oysa', 'çünkü', 'bir', 'bu', 'şu', 'o', 'her', 'tüm', 'bütün',
+  'günlük', 'aylık', 'yıllık', 'haftalık', 'saatlik', 'dakikalık', 'anlık', 'kiralık', 'sahte', 'yeni', 'eski', 'küçük', 'büyük', 'ağır', 'gizli', 'sözde',
+]);
+
+const SAFE_GENITIVE_LOOKALIKES = new Set([
+  'yarın', 'kadın', 'yakın', 'kalın', 'altın', 'basın', 'yayın', 'sakın', 'akın',
+  'beyin', 'zemin', 'metin', 'derin', 'serin', 'kesin', 'emin', 'uzun', 'oyun', 'bütün',
+  'tütün', 'bugün', 'düğün', 'ürün', 'milyon', 'trilyon', 'kanun', 'sorun', 'yogun', 'yoğun',
+]);
+
 /**
- * V5.0 Central Semantic Integrity Validator:
- * Enforces 6 hard gates on EVERY scene before render:
+ * V5.0.1 NO_TRUNCATED_CLAUSE detector:
+ * Catches Turkish graphic card titles / subtitles cut mid-phrase (dangling -lik/-ların/-ını/dative/conditional subject)
+ * while allowing complete conceptual 2-5 word headlines ("En Zayıf Halka: Nakde Çevirmek", "Kendi Hesabı → 5 Dk'da Tespit").
+ */
+export function isTruncatedTurkishClause(text = '') {
+  const raw = String(text || '').trim().replace(/[.!?…,"'”’)\]]+$/g, '').trim();
+  if (!raw) return false;
+  const words = raw.split(/\s+/).filter(Boolean);
+  if (words.length < 2) return false;
+  const lastRaw = words[words.length - 1];
+  const lastNorm = lastRaw.toLocaleLowerCase('tr-TR').replace(/^["'“(]+|["'”),.;:!?…]+$/g, '');
+  if (!lastNorm) return false;
+
+  // 1) Dangling numeric/apostrophe -lik/-lık/-luk/-lük adjective modifier (e.g. "15 TL'lik", "3 yıllık")
+  if (/(?:'|’|\d+)(?:lık|lik|luk|lük)$/iu.test(lastNorm)) return true;
+
+  // 2) Dangling participle / postposition / bare modifier tail
+  if (DANGLING_TR_TAIL_WORDS.has(lastNorm)) return true;
+
+  // 3) Dangling genitive tamlayan (-ların/-lerin/-nın/-nin/-nun/-nün) waiting for its possessed noun ("Modern siber suçların")
+  if (!SAFE_GENITIVE_LOOKALIKES.has(lastNorm) && /[a-zçğıöşü]{2,}(?:ların|lerin|nın|nin|nun|nün)$/iu.test(lastNorm)) {
+    return true;
+  }
+
+  // 4) Dangling possessive+accusative direct object (-ını/-ini/-unu/-ünü/-sını/-sini) waiting for a verb ("Kendi adını", "Kendi hesabını")
+  if (/[a-zçğıöşü]{2,}(?:ını|ini|unu|ünü|sını|sini|sunu|sünü)$/iu.test(lastNorm)) {
+    return true;
+  }
+
+  // 5) Dangling unfinished dative target ("...birkaç bin liraya", "...yakalanmadan nakde")
+  if (DANGLING_TR_DATIVE_END_RX.test(lastNorm)) return true;
+
+  // 6) Unfinished conditional clause ending on a bare subject with no verb/outcome ("Kendi hesabını kullanırsa polis")
+  if (!/[→:–—]/.test(raw)) {
+    const condIdx = words.findIndex((w, i) =>
+      i < words.length - 1 &&
+      /[a-zçğıöşü]{3,}(?:arsa|erse|ırsa|irse|ursa|ürse|yorsa|yörse|masa|mese)$/iu.test(
+        w.toLocaleLowerCase('tr-TR').replace(/[^a-zçğıöşü]/gi, '')
+      )
+    );
+    if (condIdx >= 0) {
+      const afterCond = words.slice(condIdx + 1).join(' ').toLocaleLowerCase('tr-TR');
+      const hasOutcomeOrVerb =
+        /(?:tespit|bloke|ceza|hapis|dava|risk|suç|kayıt|iz|sonuç|alarm|uyarı|iade|iptal)$/iu.test(lastNorm) ||
+        /[a-zçğıöşü]{3,}(?:ır|ir|ur|ür|ar|er|yor|dı|di|du|dü|tı|ti|tu|tü|mış|miş|muş|müş|mak|mek|ma|me|maz|mez|acak|ecek)$/iu.test(lastNorm) ||
+        afterCond.split(/\s+/).length >= 4;
+      if (!hasOutcomeOrVerb) return true;
+    }
+  }
+
+  return false;
+}
+
+function collectBoxTextsForTruncationCheck(template, props = {}) {
+  const p = props && typeof props === 'object' ? props : {};
+  const texts = [];
+  const add = (v) => {
+    if (typeof v === 'string' && v.trim().length >= 3) texts.push(v.trim());
+  };
+  const { labels } = extractSlotLabelList(template, p);
+  labels.forEach(add);
+  // Also check explicit card titles/sides on structured infographics (not raw verbatim quotes/kinetic text)
+  if (template === 'custom_scene') {
+    [
+      p.title, p.beforeTitle, p.afterTitle, p.lightLabel, p.heavyLabel,
+      p.gainLabel, p.costLabel, p.centerTitle, p.exposedTarget, p.topActor, p.bottomTarget,
+      p.situation, p.wrongDetail, p.rightDetail, p.surfaceLabel, p.headline,
+      p.trigger?.title, p.hub?.title,
+    ].forEach(add);
+    if (Array.isArray(p.mythPoints)) p.mythPoints.forEach(add);
+    if (Array.isArray(p.factPoints)) p.factPoints.forEach(add);
+  }
+  return texts;
+}
+
+/**
+ * V5.0.1 Central Semantic Integrity Validator:
+ * Enforces 7 hard gates on EVERY scene before render:
  *  1. NO_WORD_SALAD: rejects word-by-word chopped sentence slots & bare TR inflection suffixes/particles
  *  2. NO_DUPLICATE_SIDES: rejects >=65% overlapping left/right comparison or before/after cards
  *  3. NO_FABRICATED_METRICS: rejects fabricated percentages on donut/psych gauges & unlabeled/fuzzy counters
  *  4. NO_EMPTY_SLOTS: rejects empty or number-only ("02", "03", "04") multi-slot cards
- *  5. NO_TOPIC_LEAK: rejects cross-topic cargo/15 TL leaks, forbidden placeholders & TR English labels
- *  6. NO_FORWARD_SPOILER: rejects premature future-scene quote/farewell leaks
+ *  5. NO_TRUNCATED_CLAUSE: rejects dangling half-cut Turkish phrases inside graphic card boxes
+ *  6. NO_TOPIC_LEAK: rejects cross-topic cargo/15 TL leaks, forbidden placeholders & TR English labels
+ *  7. NO_FORWARD_SPOILER: rejects premature future-scene quote/farewell leaks
  */
 export function validateSceneSemantics(
   scene,
@@ -8074,7 +8169,18 @@ export function validateSceneSemantics(
     }
   }
 
-  // 4) NO_TOPIC_LEAK (cargo/15 TL leaks, forbidden placeholders, TR English labels)
+  // 4) NO_TRUNCATED_CLAUSE (V5.0.1: reject dangling half-cut Turkish phrases in graphic boxes!)
+  if (lang === 'tr' && tpl !== 'kinetic_beat' && tpl !== 'quote_card' && tpl !== 'callout_zoom' && tpl !== 'headline_card') {
+    const boxTexts = collectBoxTextsForTruncationCheck(tpl, p);
+    for (const bt of boxTexts) {
+      if (isTruncatedTurkishClause(bt)) {
+        addFail('NO_TRUNCATED_CLAUSE', `Truncated mid-phrase box title in ${sid}: "${bt}"`);
+        break;
+      }
+    }
+  }
+
+  // 5) NO_TOPIC_LEAK (cargo/15 TL leaks, forbidden placeholders, TR English labels)
   const leakContext = fullScript || ex;
   const leakHit = hasForbiddenPlaceholderInProps(p, leakContext, lang);
   if (leakHit) {
@@ -8276,6 +8382,7 @@ STRICT SEMANTIC RULES:
 - NO_DUPLICATE_SIDES: left and right sides MUST be genuinely different (<65% overlap).
 - NO_FABRICATED_METRICS: NEVER invent percentages on percentage_donut_gauge or random-word bars on psych_trigger_meter.
 - NO_EMPTY_SLOTS: EVERY slot must have a meaningful phrase (never "02", "03", "04").
+- NO_TRUNCATED_CLAUSE: NEVER put half-cut Turkish fragments ("Modern siber suçların", "Kendi adını", "15 TL'lik", "...nakde", "...kullanırsa polis") in card titles — write complete 2-5 word conceptual headlines ("En Zayıf Halka: Nakde Çevirmek", "Kendi Hesabı → 5 Dk'da Tespit").
 - NO_TOPIC_LEAK & NO_FORWARD_SPOILER: NEVER use "KARGO BİLGİ", "15 TL işlem", "KEY TAKEAWAY", "Bağlantılı İz", or future-scene quotes.
 - If a scene is too short for a multi-slot infographic, use "warning_rule_callout", "quote_verdict_spotlight", "legal_article_card", or "kinetic_beat".
 

@@ -368,19 +368,30 @@ const CLOSING_OUTRO_SCENE_RX =
 const NUMBERED_STEP_OPENER_RX =
   /^(?:[1-9]\s*[.,:\-–)]|(?:bir|iki|üç|dört|beş|birinci|ikinci|üçüncü|first|second|third)\s*[:,.\-–])\s*/iu;
 
+// V5.0.1 Mandatory transition-signal opener break: NEVER glue these onto the previous scene's tail!
+const TRANSITION_SIGNAL_OPENER_RX =
+  /^(?:(?:ve\s+)?şimdi|peki|çünkü|bu\s+yüzden|oysa|işte\s+tam|dakika\s+(?:sıfır|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|\d+)|(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|\d+)\s+(?:dakika|saniye|saat|gün|hafta|ay|yıl)\s+sonra|ertesi\s+gün|now|because|so\s+why|here(?:'s|\s+is))(?=$|[^\p{L}\p{N}])/iu;
+
 export function isChronoStampText(text) {
   const clean = String(text || '').trim();
   if (!clean) return false;
   return CHRONO_STAMP_SCENE_RX.test(clean);
 }
 
+export function startsWithTransitionSignal(text) {
+  const clean = String(text || '').trim().toLocaleLowerCase('tr-TR');
+  if (!clean) return false;
+  return TRANSITION_SIGNAL_OPENER_RX.test(clean);
+}
+
 /**
- * V5.0 Idea-Level Grouping:
- * Merges consecutive tiny/fragmented scenes (< 3.5s or < 9 words) into rich 5.0-9.0s (~12-26 word)
- * complete-thought blocks while preserving exact Whisper word timestamps (`words: [{ w, t }]`).
+ * V5.0.1 Snappy Idea-Level Grouping:
+ * Merges consecutive tiny/fragmented scenes (< 2.8s or < 8 words) into snappy 3.2-5.5s (~8-16 word)
+ * complete-thought blocks with a strict 6.5s ceiling while preserving exact Whisper word timestamps (`words: [{ w, t }]`).
  * Strictly preserves:
  *  - Standalone chronological chapter stamps ("Dakika sıfır.", "Üç ay sonra.", "Ve şimdi bugüne gelelim.")
- *  - Opening hook (first scene <= 6.0s) & final closing farewell scene
+ *  - Mandatory transition-signal openers ("Şimdi...", "Peki...", "Çünkü...", "Bu yüzden...") at exact speech onset!
+ *  - Opening hook (first scene <= 5.0s) & final closing farewell scene
  *  - Rhetorical Q -> A breaks (never merges a "?" question with its answer)
  *  - Numbered step openers ("1, / 2, / 3." / "Bir: / İki: / Üç:")
  *  - Explicit paragraph boundaries (when `_paraIdx` metadata is attached)
@@ -389,12 +400,12 @@ export function groupIntoIdeaBlocks(
   scenes,
   totalDurationSec = null,
   {
-    minDurSec = 3.5,
-    minWords = 9,
-    targetMinSec = 5.0,
-    maxDurSec = 9.0,
-    maxWords = 26,
-    hookMaxSec = 6.0,
+    minDurSec = 2.8,
+    minWords = 8,
+    targetMinSec = 3.8,
+    maxDurSec = 6.5,
+    maxWords = 18,
+    hookMaxSec = 5.0,
   } = {}
 ) {
   if (!Array.isArray(scenes) || scenes.length <= 1) return Array.isArray(scenes) ? scenes : [];
@@ -438,6 +449,8 @@ export function groupIntoIdeaBlocks(
     if (!a || !b) return false;
     // Never merge into or out of a chronological chapter stamp or final closing farewell
     if (isLockedStandalone(a, aIdx, arr) || isLockedStandalone(b, bIdx, arr)) return false;
+    // V5.0.1: Mandatory transition-signal cut — NEVER glue "Şimdi...", "Peki...", "Çünkü...", "Bu yüzden..." onto previous scene!
+    if (startsWithTransitionSignal(b.scriptExcerpt)) return false;
     // Never cross explicit paragraph boundaries unless one side is a tiny broken fragment (<= 4 words)
     const aWords = countWords(a.scriptExcerpt);
     const bWords = countWords(b.scriptExcerpt);
@@ -460,9 +473,9 @@ export function groupIntoIdeaBlocks(
     const combDur = aDur + bDur;
     const combWords = aWords + bWords;
 
-    // Opening hook (first scene): keep crisp in 3.5-6.0s band
+    // Opening hook (first scene): keep crisp in 3.2-5.0s band
     if (aIdx === 0) {
-      return (aDur < minDurSec || aWords < minWords) && combDur <= hookMaxSec && combWords <= 20;
+      return (aDur < minDurSec || aWords < minWords) && combDur <= hookMaxSec && combWords <= 16;
     }
 
     // Never exceed idea-block max ceiling
@@ -568,7 +581,7 @@ export function buildProportionalScenes(sentences, totalDurationSec, { paragraph
     cursor = end;
   }
 
-  const splitScenes = applyAntiFreezePass(scenes, [], total, { maxSceneSec: groupIdeas ? 9.2 : 7.5 });
+  const splitScenes = applyAntiFreezePass(scenes, [], total, { maxSceneSec: groupIdeas ? 6.5 : 7.5 });
   return groupIdeas ? groupIntoIdeaBlocks(splitScenes, total) : splitScenes;
 }
 
@@ -1107,7 +1120,7 @@ export function alignSentencesToWhisperWords(sentences, whisperWords, totalDurat
     };
   });
 
-  const splitScenes = applyAntiFreezePass(scenes, whisperWords, total, { maxSceneSec: 9.2 });
+  const splitScenes = applyAntiFreezePass(scenes, whisperWords, total, { maxSceneSec: 6.5 });
   const finalScenes = groupIntoIdeaBlocks(splitScenes, total);
   return { scenes: finalScenes, matchedRatio, lowConfidence: false };
 }
@@ -1263,9 +1276,9 @@ export function applyAntiFreezePass(
         }
       }
 
-      // Priority C (V4.0.1 Anti-Freeze Hard Cap): if scene is still very long (> 9.2s) with zero punctuation/conjunctions,
-      // split cleanly at the midpoint word boundary so no 11-12s scene ever freezes on screen!
-      if (strongIdx === -1 && dur > 9.2) {
+      // Priority C (V5.0.1 Anti-Freeze Hard Cap): if scene still exceeds maxSceneSec with zero punctuation/conjunctions,
+      // split cleanly at the midpoint word boundary (modifier-noun safe!) so NO scene ever exceeds the 6.5s ceiling!
+      if (strongIdx === -1 && dur > maxSceneSec) {
         strongIdx = Math.max(minI, Math.min(maxI, Math.round(approxMid)));
       }
 
@@ -1302,6 +1315,15 @@ export function applyAntiFreezePass(
         if (candidateCut - startSec >= minSubSceneSec && endSec - candidateCut >= minSubSceneSec) {
           bestCutSec = candidateCut;
           splitWordIdx = strongIdx;
+        }
+      }
+      // If Priority A/B boundary fell too close to start/end (< minSubSceneSec), fall back cleanly to midpoint!
+      if (bestCutSec === null && dur > maxSceneSec) {
+        const midWordIdx = Math.max(minI, Math.min(maxI, Math.round(approxMid)));
+        const midCut = round3(startSec + dur * (midWordIdx / textWords.length));
+        if (midCut - startSec >= minSubSceneSec && endSec - midCut >= minSubSceneSec) {
+          bestCutSec = midCut;
+          splitWordIdx = midWordIdx;
         }
       }
     }

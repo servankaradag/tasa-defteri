@@ -5670,11 +5670,37 @@ function drawKineticBeat(props, currentMs, durationMs) {
   let hlBox = null;
   let hlDelay = 480;
 
+  // V5.0.1 Living Canvas: Whisper live spoken-word spotlighting so kinetic_beat stays alive across the full duration!
+  const tSecNow = currentMs / 1000;
+  const durSecNow = Math.max(0.4, durationMs / 1000);
+  const sceneWordsArr = Array.isArray(props._sceneWords) && props._sceneWords.length > 0
+    ? props._sceneWords
+    : Array.isArray(props.words) && props.words.length > 0
+      ? props.words
+      : [];
+  let activeSpokenWord = '';
+  if (sceneWordsArr.length > 0) {
+    for (let wi = 0; wi < sceneWordsArr.length; wi++) {
+      const wt = Number(sceneWordsArr[wi]?.t);
+      if (Number.isFinite(wt) && tSecNow >= wt - 0.06) {
+        activeSpokenWord = String(sceneWordsArr[wi]?.w || '').trim();
+      }
+    }
+  } else {
+    // Proportional reading cursor fallback when Whisper words[] are absent
+    const allTokens = fullText.split(/\s+/).filter(Boolean);
+    if (allTokens.length > 1) {
+      const activeIdx = Math.min(allTokens.length - 1, Math.floor(clamp01(tSecNow / (durSecNow * 0.88)) * allTokens.length));
+      activeSpokenWord = allTokens[activeIdx] || '';
+    }
+  }
+  const activeSpokenNorm = activeSpokenWord.replace(/^[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ]+|[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ]+$/g, '').toLocaleLowerCase('tr-TR');
+
   displayLines.forEach((line, idx) => {
-    const delayMs = 120 + idx * 170;
-    const t = clamp01((currentMs - delayMs) / 360);
+    const delayMs = 90 + idx * Math.min(260, Math.round((durationMs * 0.24) / Math.max(1, displayLines.length)));
+    const t = clamp01((currentMs - delayMs) / 340);
     const alpha = easeOutCubic(t);
-    const slideY = lerp(26, 0, easeOutCubic(t));
+    const slideY = lerp(24, 0, easeOutCubic(t));
     if (alpha <= 0.01) return;
 
     const ly = startY + idx * lineHeight + slideY;
@@ -5728,6 +5754,25 @@ function drawKineticBeat(props, currentMs, durationMs) {
         if (!th.isLight) {
           useGlassTextColor = mood === 'warning' ? '#FFE4E6' : '#FFD166';
         }
+      }
+    } else if (activeSpokenNorm.length >= 3) {
+      // Subtle live Whisper spoken-word glow pill moving with narration
+      const lineWords = line.split(/\s+/).filter(Boolean);
+      let cursorX = lineLeft;
+      for (const lw of lineWords) {
+        const lwW = ctx.measureText(lw).width;
+        const spW = ctx.measureText(' ').width;
+        const lwNorm = lw.replace(/^[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ]+|[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ]+$/g, '').toLocaleLowerCase('tr-TR');
+        if (lwNorm && lwNorm === activeSpokenNorm) {
+          ctx.save();
+          ctx.fillStyle = th.isLight ? 'rgba(217, 119, 6, 0.14)' : 'rgba(255, 209, 102, 0.14)';
+          ctx.beginPath();
+          ctx.roundRect(cursorX - 8, ly - fontSize * 0.46, lwW + 16, fontSize * 0.92, 10);
+          ctx.fill();
+          ctx.restore();
+          break;
+        }
+        cursorX += lwW + spW;
       }
     }
 
@@ -9450,18 +9495,18 @@ window.renderGraphic = function renderGraphic(template, props, currentMs, durati
   );
   // Guarantee Frame 0 (0ms) never flashes a blank empty grid before entrance ramps in!
   const effectiveMs = template !== 'broll_placeholder' && !p.seamlessLoop ? Math.max(55, currentMs) : currentMs;
+  realisticUiKit.setUiFrameTime(effectiveMs / 1000, Math.max(0.4, durationMs / 1000));
   const isChroma = Boolean(p.chromaGreen || p.backgroundMode === 'chroma_green');
   const isTransparent = !isChroma && Boolean(p.transparent || p.backgroundMode === 'capcut_overlay');
   const progress = clamp01(effectiveMs / Math.max(1, durationMs));
   const motionP = p.seamlessLoop ? 0.5 - 0.5 * Math.cos(progress * Math.PI * 2) : cinematicCameraEase(progress);
 
-  // 2.5D Fake Parallax camera rig: continuous smooth Ken Burns push-in (1.00 -> 1.045) or pull-out (1.042 -> 1.00)
-  // Zero frozen frames across long 6-10s scenes; alternating deterministically by scene index/seed.
+  // V5.0.1 Living Canvas subtle documentary camera zoom (1.00 -> 1.028 ease-in-out)
   const defaultCamMove =
     (Number(p._sceneIndex ?? _activeSceneSeed) || 0) % 2 === 1 ? 'zoom_out' : 'zoom_in';
   const camMove = String(p.cameraMove || defaultCamMove).trim().toLowerCase();
   const skipGlobalZoom = template === 'brand_alert_cards' || template === 'brand_alert_trio';
-  const defaultZoomSpan = isTransparent ? 1.028 : 1.045;
+  const defaultZoomSpan = 1.028;
 
   let bgScale = 1.0;
   let bgPanX = 0;

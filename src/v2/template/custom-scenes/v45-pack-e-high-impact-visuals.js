@@ -146,14 +146,39 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
       if (steps.length < 2) return;
 
       const n = steps.length;
-      const lineY = 396;
+      const gap = 28;
+      const totalCardW = 1640;
+      const cardW = Math.floor((totalCardW - gap * (n - 1)) / n);
+
+      // V5.0.1 Compact Dynamic Box Height: measure wrapped lines so cards NEVER leave 60%+ empty void!
+      let maxCardInnerH = 0;
+      const measuredSteps = steps.map((st) => {
+        const tFs = h.fitFontSize(st.title, cardW - 52, 34, 23, 700, 'display');
+        ctx.font = h.fontSpec('display', tFs, 700);
+        const tLines = wrapLines(ctx, st.title, cardW - 52, 3);
+        const tLineH = Math.round(tFs * 1.22);
+        let nLines = [];
+        let innerH = 34 + tLines.length * tLineH;
+        if (st.note) {
+          ctx.font = h.fontSpec('body', 23, 500);
+          nLines = wrapLines(ctx, st.note, cardW - 52, 3);
+          innerH += 34 + nLines.length * 32;
+        }
+        innerH += 34;
+        if (innerH > maxCardInnerH) maxCardInnerH = innerH;
+        return { ...st, tFs, tLines, tLineH, nLines };
+      });
+      const cardH = Math.max(172, Math.min(286, maxCardInnerH));
+      const lineY = Math.round((1080 - (cardH + 92)) / 2 + 24);
       const leftX = 180;
       const rightX = 1740;
-      const lineP = h.clamp01((t - 0.04) / 0.62);
+      // V5.0.1 Duration-Paced Stagger across 0% -> 62% of dur!
+      const paceWin = Math.max(1.2, dur * 0.62);
+      const lineP = h.clamp01((t - 0.03) / paceWin);
 
       // Glowing horizontal track rail
       ctx.save();
-      ctx.strokeStyle = th.isLight ? 'rgba(20,20,20,0.12)' : 'rgba(255,255,255,0.10)';
+      ctx.strokeStyle = th.isLight ? 'rgba(20,20,20,0.12)' : 'rgba(255,255,255,0.12)';
       ctx.lineWidth = 4;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -175,17 +200,24 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
       ctx.moveTo(leftX, lineY);
       ctx.lineTo(leftX + (rightX - leftX) * lineP, lineY);
       ctx.stroke();
+
+      // Continuous traveling energy pulse dot along rail after line finishes
+      if (lineP > 0.3) {
+        const pU = ((t * 0.38) % 1 + 1) % 1;
+        const pxDot = leftX + (rightX - leftX) * Math.min(lineP, pU);
+        ctx.beginPath();
+        ctx.arc(pxDot, lineY, 6, 0, Math.PI * 2);
+        ctx.fillStyle = th.isLight ? '#D97706' : '#FFF7E0';
+        ctx.fill();
+      }
       ctx.restore();
 
-      const gap = 28;
-      const totalCardW = 1640;
-      const cardW = Math.floor((totalCardW - gap * (n - 1)) / n);
-      const cardH = 340;
       const startX = Math.round((1920 - (cardW * n + gap * (n - 1))) / 2);
 
-      steps.forEach((st, idx) => {
+      measuredSteps.forEach((st, idx) => {
         const cx = Math.round(startX + idx * (cardW + gap) + cardW / 2);
-        const enter = h.enterBlock(t, 0.08 + idx * 0.14, 0.34, 20);
+        const delay = idx === 0 ? 0.02 : (idx / Math.max(1, n - 1)) * paceWin * 0.86;
+        const enter = h.enterBlock(t, delay, 0.36, 20);
         if (enter.alpha <= 0.01) return;
         const isLast = idx === n - 1;
         const accentCol = isLast ? (th.isLight ? '#DC2626' : '#FF6B6B') : (th.isLight ? '#D97706' : '#FFD166');
@@ -203,7 +235,7 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
         ctx.fill();
         ctx.beginPath();
         ctx.arc(cx, lineY, 5.5, 0, Math.PI * 2);
-        ctx.fillStyle = th.isLight ? '#FFFFFF' : '#10141C';
+        ctx.fillStyle = th.isLight ? '#FFFFFF' : '#10151E';
         ctx.fill();
         ctx.restore();
 
@@ -216,34 +248,30 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
         ctx.textBaseline = 'bottom';
         ctx.fillText(st.tag, cx, lineY - 28);
 
-        // Card below rail
+        // Compact Elevated Glass Card below rail
         const bx = Math.round(cx - cardW / 2);
-        const by = lineY + 46 + enter.y;
+        const by = lineY + 42 + enter.y;
         drawElevatedSurface(ctx, bx, by, cardW, cardH, {
           theme: th.isLight,
           radius: 22,
-          shadowStrength: 1.0,
+          shadowStrength: 1.05,
           accentVariant: isLast ? 'danger' : idx === n - 2 ? 'amber' : 'none',
-          borderWidth: isLast || idx === n - 2 ? 1.9 : 1.25,
+          borderWidth: isLast || idx === n - 2 ? 2.0 : 1.55,
         });
 
-        const tFs = h.fitFontSize(st.title, cardW - 52, 34, 23, 700, 'display');
-        ctx.font = h.fontSpec('display', tFs, 700);
+        ctx.font = h.fontSpec('display', st.tFs, 700);
         ctx.fillStyle = ui.text;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        const tLines = wrapLines(ctx, st.title, cardW - 52, 3);
-        const tLineH = Math.round(tFs * 1.22);
-        tLines.forEach((ln, li) => ctx.fillText(ln, bx + 26, by + 38 + li * tLineH));
+        st.tLines.forEach((ln, li) => ctx.fillText(ln, bx + 26, by + 34 + li * st.tLineH));
 
-        if (st.note) {
-          const ny = by + 38 + tLines.length * tLineH + 18;
-          ctx.fillStyle = th.isLight ? 'rgba(20,20,20,0.08)' : 'rgba(255,255,255,0.08)';
+        if (st.nLines.length > 0) {
+          const ny = by + 34 + st.tLines.length * st.tLineH + 14;
+          ctx.fillStyle = th.isLight ? 'rgba(20,20,20,0.08)' : 'rgba(255,255,255,0.10)';
           ctx.fillRect(bx + 26, ny, cardW - 52, 1.5);
           ctx.font = h.fontSpec('body', 23, 500);
           ctx.fillStyle = ui.muted;
-          const nLines = wrapLines(ctx, st.note, cardW - 52, 3);
-          nLines.forEach((ln, li) => ctx.fillText(ln, bx + 26, ny + 18 + li * 32));
+          st.nLines.forEach((ln, li) => ctx.fillText(ln, bx + 26, ny + 16 + li * 32));
         }
         ctx.restore();
       });
@@ -381,9 +409,14 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
       const heavyValue = fmt(props.heavyValue || '', h);
       if (!lightLabel && !heavyLabel && !lightValue && !heavyValue) return;
 
-      const intro = h.enterBlock(t, 0.03, 0.34, 18);
-      const tiltP = 1 - Math.pow(1 - h.clamp01((t - 0.14) / 0.65), 3);
-      const tiltRad = 0.165 * tiltP; // Tips heavily toward right side
+      // V5.0.1 Duration-Paced Scale: left card enters at 0s, right heavy card drops in at ~32% dur, beam tilts smoothly through 62% dur + live subtle breath!
+      const intro = h.enterBlock(t, 0.02, 0.34, 18);
+      const rightDelay = Math.max(0.45, dur * 0.28);
+      const rIn = h.enterBlock(t, rightDelay, 0.38, 26);
+      const tiltDur = Math.max(0.7, dur * 0.36);
+      const tiltP = 1 - Math.pow(1 - h.clamp01((t - rightDelay) / tiltDur), 3);
+      const liveBreath = tiltP > 0.9 ? Math.sin((t - rightDelay) * 2.1) * 0.008 : 0;
+      const tiltRad = 0.165 * tiltP + liveBreath; // Tips heavily toward right side
       const pivotX = 960;
       const pivotY = 580;
       const armLen = 470;
@@ -465,31 +498,36 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
         ls.forEach((ln, li) => ctx.fillText(ln, lxEnd, lCardY + (lightValue ? 168 : 112) + li * 34));
       }
 
-      // Right Heavy Card (weighed down, glowing red border)
+      // Right Heavy Card (weighed down, glowing red border, duration-paced entrance)
       const rCardW = 580;
       const rCardH = 286;
       const rCardX = Math.round(rxEnd - rCardW / 2);
-      const rCardY = Math.round(ryEnd - rCardH - 36);
-      drawElevatedSurface(ctx, rCardX, rCardY, rCardW, rCardH, {
-        theme: th.isLight,
-        radius: 26,
-        shadowStrength: 1.25,
-        accentVariant: 'danger',
-        borderWidth: 2.2,
-      });
+      const rCardY = Math.round(ryEnd - rCardH - 36 + rIn.y);
+      if (rIn.alpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = intro.alpha * rIn.alpha;
+        drawElevatedSurface(ctx, rCardX, rCardY, rCardW, rCardH, {
+          theme: th.isLight,
+          radius: 26,
+          shadowStrength: 1.25,
+          accentVariant: 'danger',
+          borderWidth: 2.2,
+        });
 
-      if (heavyValue) {
-        const hvFs = h.fitFontSize(heavyValue, rCardW - 64, 68, 36, 700, 'mono');
-        ctx.font = h.fontSpec('mono', hvFs, 700);
-        ctx.fillStyle = th.isLight ? '#DC2626' : '#FF6B6B';
-        ctx.fillText(heavyValue, rxEnd, rCardY + 106);
-      }
-      if (heavyLabel) {
-        const hlFs = h.fitFontSize(heavyLabel, rCardW - 64, 32, 22, 700, 'display');
-        ctx.font = h.fontSpec('display', hlFs, 700);
-        ctx.fillStyle = ui.text;
-        const hls = wrapLines(ctx, heavyLabel, rCardW - 64, 2);
-        hls.forEach((ln, li) => ctx.fillText(ln, rxEnd, rCardY + (heavyValue ? 186 : 126) + li * 38));
+        if (heavyValue) {
+          const hvFs = h.fitFontSize(heavyValue, rCardW - 64, 68, 36, 700, 'mono');
+          ctx.font = h.fontSpec('mono', hvFs, 700);
+          ctx.fillStyle = th.isLight ? '#DC2626' : '#FF6B6B';
+          ctx.fillText(heavyValue, rxEnd, rCardY + 106);
+        }
+        if (heavyLabel) {
+          const hlFs = h.fitFontSize(heavyLabel, rCardW - 64, 32, 22, 700, 'display');
+          ctx.font = h.fontSpec('display', hlFs, 700);
+          ctx.fillStyle = ui.text;
+          const hls = wrapLines(ctx, heavyLabel, rCardW - 64, 2);
+          hls.forEach((ln, li) => ctx.fillText(ln, rxEnd, rCardY + (heavyValue ? 186 : 126) + li * 38));
+        }
+        ctx.restore();
       }
 
       ctx.restore();
@@ -681,8 +719,10 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
         borderWidth: 2.0,
       });
 
+      const rowSpan = Math.max(0.9, dur * 0.44);
       rows.forEach((row, idx) => {
-        const rIn = h.enterBlock(t, 0.10 + idx * 0.12, 0.30, 14);
+        const rDelay = 0.06 + (idx / Math.max(1, rows.length)) * rowSpan;
+        const rIn = h.enterBlock(t, rDelay, 0.34, 16);
         if (rIn.alpha <= 0.01) return;
         const ry = cy + 68 + idx * (rowH + 18) + rIn.y;
         ctx.save();
@@ -690,8 +730,9 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
         drawElevatedSurface(ctx, cx + 44, ry, cw - 88, rowH, {
           theme: th.isLight,
           radius: 16,
-          elevated: false,
-          borderColor: idx === rows.length - 1 ? 'rgba(255,90,90,0.42)' : undefined,
+          shadowStrength: 0.55,
+          accentVariant: idx === rows.length - 1 ? 'danger' : 'none',
+          borderWidth: idx === rows.length - 1 ? 1.9 : 1.4,
         });
 
         const lFs = h.fitFontSize(row.label, cw - 420, 30, 22, 600, 'body');
@@ -716,9 +757,10 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
         ctx.restore();
       });
 
-      // Dynamic animated stamp landing cleanly in bottom-right clearance zone (zero row text overlap)
-      if (stampLabel && t >= 0.36) {
-        const pop = h.popEmphasis(t, 0.36, 0.30);
+      // Dynamic animated stamp landing cleanly in bottom-right clearance zone (duration-paced at ~54% dur!)
+      const stampStart = Math.max(0.55, dur * 0.54);
+      if (stampLabel && t >= stampStart) {
+        const pop = h.popEmphasis(t, stampStart, 0.32);
         ctx.save();
         ctx.translate(cx + cw - 230, cy + ch - 62);
         ctx.rotate(-0.07);
@@ -1206,8 +1248,10 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
       const startX = Math.round((1920 - totalW) / 2);
       const baseY = Math.round((1080 - cardH) / 2);
 
+      const statSpan = Math.max(0.9, dur * 0.52);
       stats.forEach((st, idx) => {
-        const enter = h.enterBlock(t, 0.05 + idx * 0.14, 0.34, 20);
+        const delay = idx === 0 ? 0.02 : (idx / Math.max(1, n - 1)) * statSpan;
+        const enter = h.enterBlock(t, delay, 0.36, 22);
         if (enter.alpha <= 0.01) return;
         const x = startX + idx * (cardW + gap);
         const y = baseY + enter.y;
@@ -1224,10 +1268,19 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
         drawElevatedSurface(ctx, x, y, cardW, cardH, {
           theme: th.isLight,
           radius: 26,
-          shadowStrength: 1.05,
+          shadowStrength: 1.1,
           accentVariant: isDanger ? 'danger' : isAmber ? 'amber' : 'none',
-          borderWidth: isDanger || isAmber ? 2.0 : 1.25,
+          borderWidth: isDanger || isAmber ? 2.0 : 1.55,
         });
+
+        // Subtle luminous bottom accent bar even on neutral silver-ice cards
+        const botBarW = Math.round(cardW * 0.42);
+        const botBarGrad = ctx.createLinearGradient(x + (cardW - botBarW) / 2, y + cardH - 5, x + (cardW + botBarW) / 2, y + cardH - 5);
+        botBarGrad.addColorStop(0, 'rgba(255,190,66,0)');
+        botBarGrad.addColorStop(0.5, isDanger ? '#FF6B6B' : '#FFD166');
+        botBarGrad.addColorStop(1, 'rgba(255,190,66,0)');
+        ctx.fillStyle = botBarGrad;
+        ctx.fillRect(x + (cardW - botBarW) / 2, y + cardH - 4, botBarW, 3);
 
         const vFs = h.fitFontSize(st.value, cardW - 64, 82, 42, 700, 'mono');
         ctx.font = h.fontSpec('mono', vFs, 700);
@@ -1698,9 +1751,10 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
       const bottomTarget = fmt(props.bottomTarget || '', h);
       if (!topActor && !bottomTarget) return;
 
-      const tIn = h.enterBlock(t, 0.04, 0.32, 16);
-      const mIn = h.enterBlock(t, 0.18, 0.32, 16);
-      const bIn = h.enterBlock(t, 0.32, 0.34, 16);
+      // V5.0.1 Duration-Paced 3-Tier Stagger (0% -> 54% of dur) + Live Flowing Signal Pulses
+      const tIn = h.enterBlock(t, 0.02, 0.34, 16);
+      const mIn = h.enterBlock(t, Math.max(0.38, dur * 0.24), 0.34, 16);
+      const bIn = h.enterBlock(t, Math.max(0.72, dur * 0.48), 0.36, 18);
 
       // Top hidden organizer card
       ctx.save();
@@ -1738,6 +1792,15 @@ export const V45_PACK_E_HIGH_IMPACT_VISUALS = [
           ctx.moveTo(mx + mw / 2, my + 132);
           ctx.lineTo(960, 738);
           ctx.stroke();
+
+          // Live traveling pulse dot down hierarchy branches
+          const ph = ((t * 0.72 + idx * 0.26) % 1 + 1) % 1;
+          const p1x = 960 + (mx + mw / 2 - 960) * ph;
+          const p1y = 302 + (my - 6 - 302) * ph;
+          ctx.beginPath();
+          ctx.arc(p1x, p1y, 5, 0, Math.PI * 2);
+          ctx.fillStyle = th.isLight ? '#D97706' : '#FFD166';
+          ctx.fill();
 
           drawElevatedSurface(ctx, mx, my, mw, 130, {
             theme: th.isLight,

@@ -56,11 +56,12 @@ import {
   buildGeminiChunkPrompt,
   detectForwardSpoilerLeak,
   validateSceneSemantics,
+  isTruncatedTurkishClause,
   planBaseTrackWithDirector,
   auditAndRepairDirectorPlan,
 } from '../src/v2/auto-director.js';
 import * as realisticUiKit from '../src/v2/template/realistic-ui-kit.js';
-import { applyAntiFreezePass, buildProportionalScenes, groupIntoIdeaBlocks, smartSplitSentences } from '../src/v2/audio-aligner.js';
+import { applyAntiFreezePass, buildProportionalScenes, groupIntoIdeaBlocks, smartSplitSentences, startsWithTransitionSignal } from '../src/v2/audio-aligner.js';
 import {
   renderSinglePreviewFrame,
   renderBaseTrackVideo,
@@ -2513,8 +2514,199 @@ async function runAll() {
     assert.ok(smsPreview.buffer.length > 8000, 'Cleaned sms_thread_spoof failed to render!');
   });
 
+  await test('20. V5.0.1 Snappy Pacing (<=6.5s & transition cuts), NO_TRUNCATED_CLAUSE, Living Canvas (t=0.45 vs t=0.85) & 5 smoke PNG pairs', async () => {
+    // 20a) Snappy Pacing <= 6.5s & Mandatory Transition-Signal Cut ("Şimdi kronometreyi başlatıyoruz")
+    assert.equal(startsWithTransitionSignal('Şimdi kronometreyi başlatıyoruz.'), true);
+    assert.equal(startsWithTransitionSignal('Peki neden bu kadar zahmete giriyorlar?'), true);
+    assert.equal(startsWithTransitionSignal('Çünkü kendi kimliklerini gizlemek istiyorlar.'), true);
+    assert.equal(startsWithTransitionSignal('Bu yüzden tüm fatura hesap sahibine kesiliyor.'), true);
+
+    const pacingScenes = [
+      { id: 'p1', startSec: 0, endSec: 2.2, durationSec: 2.2, scriptExcerpt: 'Kendi adına açtığın banka hesabı bir günde değişebilir.', words: [{ w: 'Kendi', t: 0.1 }, { w: 'değişebilir.', t: 1.9 }] },
+      { id: 'p2', startSec: 2.2, endSec: 4.3, durationSec: 2.1, scriptExcerpt: 'Şimdi kronometreyi başlatıyoruz ve akışı izliyoruz.', words: [{ w: 'Şimdi', t: 0.05 }, { w: 'izliyoruz.', t: 1.8 }] },
+      { id: 'p3', startSec: 4.3, endSec: 6.4, durationSec: 2.1, scriptExcerpt: 'Peki bu para neden doğrudan kendi hesaplarına gitmiyor?', words: [{ w: 'Peki', t: 0.05 }, { w: 'gitmiyor?', t: 1.8 }] },
+      { id: 'p4', startSec: 6.4, endSec: 8.6, durationSec: 2.2, scriptExcerpt: 'Çünkü banka izleri dakikalar içinde kimliği ortaya çıkarır.', words: [{ w: 'Çünkü', t: 0.05 }, { w: 'çıkarır.', t: 1.9 }] },
+      { id: 'p5', startSec: 8.6, endSec: 11.2, durationSec: 2.6, scriptExcerpt: 'Ara hesaplar üzerinden para parçalara bölünür.', words: [{ w: 'Ara', t: 0.1 }, { w: 'bölünür.', t: 2.1 }] },
+      { id: 'p6', startSec: 11.2, endSec: 13.8, durationSec: 2.6, scriptExcerpt: 'Kripto borsası üzerinden soğuk cüzdana aktarılır.', words: [{ w: 'Kripto', t: 0.1 }, { w: 'aktarılır.', t: 2.1 }] },
+    ];
+    const snappy = groupIntoIdeaBlocks(pacingScenes, 13.8);
+    assert.ok(snappy.every((s) => s.durationSec <= 6.55), `Found scene exceeding 6.5s ceiling: ${JSON.stringify(snappy.map((s) => s.durationSec))}`);
+    const simdiScene = snappy.find((s) => s.scriptExcerpt.startsWith('Şimdi kronometreyi'));
+    assert.ok(simdiScene, '"Şimdi kronometreyi..." was glued onto previous scene instead of cutting cleanly at its own start!');
+    assert.equal(simdiScene.startSec, 2.2, `Expected "Şimdi kronometreyi..." to start at exact 2.2s, got ${simdiScene.startSec}s`);
+    assert.ok(snappy.some((s) => s.scriptExcerpt.startsWith('Peki bu para')), '"Peki..." must start its own scene!');
+    assert.ok(snappy.some((s) => s.scriptExcerpt.startsWith('Çünkü banka izleri')), '"Çünkü..." must start its own scene!');
+
+    // Also test long paragraph proportional pacing keeps all scenes <= 6.5s
+    const longScript = [
+      'Kendi adına açtığın tek bir banka hesabı, günlük komisyon vaadiyle paylaşıldığında birkaç dakika içinde uluslararası bir para aklama zincirinin en görünür halkasına dönüşüyor.',
+      'Şimdi kronometreyi başlatıyoruz.',
+      'İlk dakika içinde farklı şehirlerden gelen transferler hesabına düşüyor ve aracıların yönlendirmesiyle ön ödemeli cüzdanlara dağıtılıyor.',
+      'Bu yüzden savcılık soruşturması başladığında sistemde yalnızca senin resmi kimlik bilgilerin ve ıslak imzan görünüyor.',
+    ].join(' ');
+    const propScenes = buildProportionalScenes(smartSplitSentences(longScript, { maxWordsPerScene: 24 }), 26);
+    assert.ok(propScenes.every((s) => s.durationSec <= 6.6), `Proportional scene exceeded 6.5s ceiling: ${JSON.stringify(propScenes.map((s) => ({ d: s.durationSec, t: s.scriptExcerpt })))}`);
+
+    // 20b) NO_TRUNCATED_CLAUSE Unit Tests
+    const badFragments = [
+      "Birinci bölümde 15 TL'lik",
+      'Modern siber suçların',
+      'Kendi hesabını kullanırsa polis',
+      'Kendi adını',
+      'Kendi geleceğini birkaç bin liraya',
+      'Çalınan parayı yakalanmadan nakde',
+    ];
+    for (const frag of badFragments) {
+      assert.equal(isTruncatedTurkishClause(frag), true, `isTruncatedTurkishClause failed to reject: "${frag}"`);
+      const semRes = validateSceneSemantics(
+        { template: 'custom_scene', props: { sceneId: 'warning_rule_callout', headline: frag } },
+        'Bu süreçte tüm risk hesap sahibine kalır.',
+        [],
+        0,
+        { lang: 'tr' }
+      );
+      assert.equal(semRes.ok, false, `validateSceneSemantics failed to reject truncated clause: "${frag}"`);
+      assert.ok(semRes.codes.includes('NO_TRUNCATED_CLAUSE'), `Expected NO_TRUNCATED_CLAUSE for "${frag}", got ${JSON.stringify(semRes)}`);
+    }
+
+    const goodConceptualHeadlines = [
+      'En Zayıf Halka: Nakde Çevirmek',
+      "Kendi Hesabı → 5 Dk'da Tespit",
+      '15 TL Sembolik Yem',
+      'Kiralık IBAN Tuzağı',
+      'Temiz Sicil → Ağır Ceza',
+      'Ara Hesaplar',
+      'Soğuk Cüzdan Çıkışı',
+      '4 – 10 Yıl Hapis',
+    ];
+    for (const good of goodConceptualHeadlines) {
+      assert.equal(isTruncatedTurkishClause(good), false, `Valid conceptual headline wrongly flagged as truncated: "${good}"`);
+    }
+
+    // 20c) Living Canvas (t=0.45 vs t=0.85 MUST NOT be identical static frames!) + Save 5 smoke PNG pairs in cache/v501_polish_smoke/
+    const V501_SMOKE = path.join(ROOT, 'cache', 'v501_polish_smoke');
+    await fs.mkdir(V501_SMOKE, { recursive: true });
+
+    const smokeSpecs = [
+      {
+        name: 'versus_balance_scale',
+        props: {
+          sceneId: 'versus_balance_scale',
+          theme: 'dark_slate',
+          lang: 'tr',
+          lightLabel: 'Günlük komisyon vaadi',
+          lightValue: '2.500 TL',
+          heavyLabel: 'Nitelikli dolandırıcılık cezası',
+          heavyValue: '10 YIL HAPİS',
+        },
+      },
+      {
+        name: 'bank_ledger_freeze',
+        props: {
+          sceneId: 'bank_ledger_freeze',
+          theme: 'dark_slate',
+          lang: 'tr',
+          rows: [
+            { label: '14:02 · Gelen FAST Transferi', amount: '+48.500 TL', status: 'GİRİŞ' },
+            { label: '14:05 · Kripto Çıkışı', amount: '-46.000 TL', status: 'AKTARIM' },
+            { label: '14:09 · MASAK Tedbiri', amount: 'TEDBİR', status: 'İNCELEMEDE' },
+          ],
+          stampLabel: 'BLOKE EDİLDİ',
+        },
+      },
+      {
+        name: 'timeline_horizontal_steps',
+        props: {
+          sceneId: 'timeline_horizontal_steps',
+          theme: 'dark_slate',
+          lang: 'tr',
+          steps: [
+            { tag: '01', title: 'İlan Tuzağı', note: 'Kolay gelir vaadi' },
+            { tag: '02', title: 'Kiralık IBAN', note: 'Hesap paylaşımı' },
+            { tag: '03', title: 'Kripto Çıkışı', note: 'Hızlı katmanlama' },
+            { tag: '04', title: 'Bloke & Dava', note: 'Savcılık dosyası' },
+          ],
+        },
+      },
+      {
+        name: 'stat_trio_strip',
+        props: {
+          sceneId: 'stat_trio_strip',
+          theme: 'dark_slate',
+          lang: 'tr',
+          stats: [
+            { value: '500 TL', label: 'VERİLEN KOMİSYON', accent: 'none' },
+            { value: '14 DOSYA', label: 'AÇILAN SORUŞTURMA', accent: 'amber' },
+            { value: '10 YIL', label: 'ÜST SINIR CEZA', accent: 'danger' },
+          ],
+        },
+      },
+      {
+        name: 'consequence_cascade',
+        props: {
+          sceneId: 'consequence_cascade',
+          theme: 'dark_slate',
+          lang: 'tr',
+          trigger: { title: 'Tek IBAN Paylaşımı', detail: 'Kendi adına kayıtlı hesap' },
+          effects: [
+            { title: 'Tüm Banka Hesaplarına Bloke' },
+            { title: 'Bankacılık Kara Listesi' },
+            { title: 'TCK 158 Ağır Ceza Dosyaları' },
+          ],
+        },
+      },
+    ];
+
+    for (const sp of smokeSpecs) {
+      const midOut = await renderSinglePreviewFrame({
+        template: 'custom_scene',
+        props: sp.props,
+        durationSec: 5.0,
+        timeRatio: 0.45,
+        format: 'png',
+        lang: 'tr',
+      });
+      const lateOut = await renderSinglePreviewFrame({
+        template: 'custom_scene',
+        props: sp.props,
+        durationSec: 5.0,
+        timeRatio: 0.85,
+        format: 'png',
+        lang: 'tr',
+      });
+      assert.ok(midOut.buffer.length > 10000, `Mid smoke render empty for ${sp.name}`);
+      assert.ok(lateOut.buffer.length > 10000, `Late smoke render empty for ${sp.name}`);
+      assert.notEqual(
+        Buffer.compare(midOut.buffer, lateOut.buffer),
+        0,
+        `Living Canvas FAILED: ${sp.name} was frozen identical between t=0.45 and t=0.85!`
+      );
+      await fs.writeFile(path.join(V501_SMOKE, `${sp.name}_t45.png`), midOut.buffer);
+      await fs.writeFile(path.join(V501_SMOKE, `${sp.name}_t85.png`), lateOut.buffer);
+    }
+
+    // Verify kinetic_beat live Whisper word spotlighting also animates between t=0.25 and t=0.80
+    const kbProps = {
+      text: 'Kendi adına kayıtlı hesap doğrudan seni gösterir.',
+      words: [
+        { w: 'Kendi', t: 0.1 },
+        { w: 'adına', t: 0.6 },
+        { w: 'kayıtlı', t: 1.2 },
+        { w: 'hesap', t: 1.9 },
+        { w: 'doğrudan', t: 2.6 },
+        { w: 'seni', t: 3.3 },
+        { w: 'gösterir.', t: 3.9 },
+      ],
+      theme: 'dark_slate',
+      lang: 'tr',
+    };
+    const kbEarly = await renderSinglePreviewFrame({ template: 'kinetic_beat', props: kbProps, durationSec: 4.5, timeRatio: 0.30, format: 'png', lang: 'tr' });
+    const kbLate = await renderSinglePreviewFrame({ template: 'kinetic_beat', props: kbProps, durationSec: 4.5, timeRatio: 0.82, format: 'png', lang: 'tr' });
+    assert.notEqual(Buffer.compare(kbEarly.buffer, kbLate.buffer), 0, 'kinetic_beat Whisper spotlight must stay alive across scene!');
+  });
+
   await closePreviewRunner();
-  console.log(`\nALL ${passed} V5.0 REGRESSION TESTS PASSED!\n`);
+  console.log(`\nALL ${passed} V5.0.1 REGRESSION TESTS PASSED!\n`);
 }
 
 runAll().catch(async (err) => {

@@ -696,10 +696,12 @@ export const V42_PACK_C_CHRONOLOGY_FINANCE = [
         }
       }
 
-      // Top-right escalating summary readout (replaces any artificial pill badge!)
+      // Top-right escalating summary readout (V5.0.1 duration-paced across 12% -> 64% of dur!)
+      const explodeStart = Math.max(0.18, dur * 0.12);
+      const explodeWin = Math.max(1.2, dur * 0.52);
       const visibleCount = Math.min(
         fileCount,
-        Math.max(1, Math.floor(h.clamp01((t - 0.22) / Math.min(1.6, dur * 0.48)) * fileCount) + 1)
+        Math.max(1, Math.floor(h.clamp01((t - explodeStart) / explodeWin) * fileCount) + 1)
       );
       const gridX = 668;
       const gridY = 266;
@@ -726,10 +728,10 @@ export const V42_PACK_C_CHRONOLOGY_FINANCE = [
       ctx.fillStyle = pal.muted;
       ctx.fillText(penaltyTag, gridX + gridW, 188);
 
-      // Fan/Grid of criminal dossier cards popping in sequentially
-      const stepDelay = Math.min(0.11, (dur * 0.42) / fileCount);
+      // Fan/Grid of criminal dossier cards popping in sequentially across 12% -> 64% of dur
+      const stepDelay = explodeWin / Math.max(1, fileCount);
       for (let i = 0; i < fileCount; i++) {
-        const cIn = h.enterBlock(t, 0.22 + i * stepDelay, 0.26, 18);
+        const cIn = h.enterBlock(t, explodeStart + i * stepDelay, 0.28, 18);
         if (cIn.alpha <= 0.01) continue;
         const col = i % cols;
         const row = Math.floor(i / cols);

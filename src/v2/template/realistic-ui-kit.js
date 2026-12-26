@@ -14,13 +14,13 @@ export const UI_PALETTE = {
     bg: '#0E1115',
     surface: '#161C25',
     surface2: '#1F2632',
-    surfaceTop: '#1C232E',
-    surfaceBottom: '#10141C',
+    surfaceTop: '#1E2633',
+    surfaceBottom: '#10151E',
     chromeBar: '#12161C',
     chromeInput: '#0B0E13',
-    border: 'rgba(255, 255, 255, 0.09)',
-    borderStrong: 'rgba(255, 255, 255, 0.16)',
-    sheen: 'rgba(255, 255, 255, 0.10)',
+    border: 'rgba(255, 255, 255, 0.14)',
+    borderStrong: 'rgba(255, 255, 255, 0.22)',
+    sheen: 'rgba(255, 255, 255, 0.14)',
     text: '#F3F4F6',
     muted: '#8E97A4',
     subtle: 'rgba(255, 255, 255, 0.06)',
@@ -65,6 +65,14 @@ export const UI_PALETTE = {
     slateSoft: 'rgba(100, 116, 139, 0.18)',
   },
 };
+
+let _uiFrameTime = 0;
+let _uiFrameDur = 4.5;
+
+export function setUiFrameTime(tSec = 0, durSec = 4.5) {
+  _uiFrameTime = Math.max(0, Number(tSec) || 0);
+  _uiFrameDur = Math.max(0.4, Number(durSec) || 4.5);
+}
 
 export function getUiTheme(thOrIsLight) {
   const isLight = typeof thOrIsLight === 'boolean' ? thOrIsLight : Boolean(thOrIsLight?.isLight);
@@ -163,7 +171,7 @@ export function detectAccentBorderVariant(borderColor, explicitVariant = '') {
  */
 export function drawAccentGradientBorder(ctx, x, y, w, h, r, variant, opts = {}) {
   const isLight = Boolean(opts.isLight);
-  const lineWidth = opts.borderWidth ?? 1.9;
+  const lineWidth = opts.borderWidth ?? 2.0;
   const grad = ctx.createLinearGradient(x, y, x + w, y + h);
   let glowColor = 'transparent';
 
@@ -174,7 +182,7 @@ export function drawAccentGradientBorder(ctx, x, y, w, h, r, variant, opts = {})
       grad.addColorStop(1, '#B45309');
     } else {
       grad.addColorStop(0, '#FFD166');
-      grad.addColorStop(0.36, '#FFBE42');
+      grad.addColorStop(0.4, '#FFBE42');
       grad.addColorStop(1, '#D97706');
       glowColor = 'rgba(255, 190, 66, 0.28)';
     }
@@ -185,7 +193,7 @@ export function drawAccentGradientBorder(ctx, x, y, w, h, r, variant, opts = {})
       grad.addColorStop(1, '#B91C1C');
     } else {
       grad.addColorStop(0, '#FF6B6B');
-      grad.addColorStop(0.42, '#EF4444');
+      grad.addColorStop(0.45, '#EF4444');
       grad.addColorStop(1, '#DC2626');
       glowColor = 'rgba(255, 90, 90, 0.26)';
     }
@@ -205,6 +213,25 @@ export function drawAccentGradientBorder(ctx, x, y, w, h, r, variant, opts = {})
   ctx.strokeStyle = grad;
   ctx.lineWidth = lineWidth;
   ctx.stroke();
+
+  // V5.0.1 Living Canvas: deterministic gliding border sheen highlight along the gradient perimeter
+  if (!isLight) {
+    const tNorm = ((_uiFrameTime * 0.26) % 1 + 1) % 1;
+    const sheenPos = -0.15 + tNorm * 1.3;
+    const sGrad = ctx.createLinearGradient(x, y, x + w, y + h);
+    const p0 = Math.max(0, Math.min(1, sheenPos - 0.14));
+    const p1 = Math.max(0, Math.min(1, sheenPos));
+    const p2 = Math.max(0, Math.min(1, sheenPos + 0.14));
+    sGrad.addColorStop(p0, 'rgba(255, 255, 255, 0)');
+    sGrad.addColorStop(p1, variant === 'amber' ? 'rgba(255, 248, 220, 0.72)' : 'rgba(255, 228, 230, 0.62)');
+    sGrad.addColorStop(p2, 'rgba(255, 255, 255, 0)');
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.roundRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, r);
+    ctx.strokeStyle = sGrad;
+    ctx.lineWidth = Math.max(1.8, lineWidth);
+    ctx.stroke();
+  }
   ctx.restore();
   return true;
 }
@@ -271,16 +298,19 @@ export function drawElevatedSurface(ctx, x, y, w, h, opts = {}) {
   ctx.fillStyle = topSheen;
   ctx.fillRect(x, y, w, 4);
 
-  // Razor-crisp 1px glass edge along top inner rim
+  // Razor-crisp 1px glass edge along top inner rim (V5.0.1: 0.14 dark highlight + gliding specular sheen)
   const rimGrad = ctx.createLinearGradient(x, y + 1, x + w, y + 1);
   if (ui.isLight) {
     rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
     rimGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.92)');
     rimGrad.addColorStop(1, 'rgba(255, 255, 255, 0.25)');
   } else {
-    rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.03)');
-    rimGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
-    rimGrad.addColorStop(1, 'rgba(255, 255, 255, 0.03)');
+    const glide = 0.18 + (((_uiFrameTime * 0.22) % 1 + 1) % 1) * 0.64;
+    rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0.05)');
+    rimGrad.addColorStop(Math.max(0.05, glide - 0.16), 'rgba(255, 255, 255, 0.14)');
+    rimGrad.addColorStop(glide, 'rgba(255, 255, 255, 0.30)');
+    rimGrad.addColorStop(Math.min(0.95, glide + 0.16), 'rgba(255, 255, 255, 0.14)');
+    rimGrad.addColorStop(1, 'rgba(255, 255, 255, 0.05)');
   }
   ctx.fillStyle = rimGrad;
   ctx.fillRect(x + 2, y + 1, Math.max(0, w - 4), 1);
@@ -307,19 +337,29 @@ export function drawElevatedSurface(ctx, x, y, w, h, opts = {}) {
   }
   ctx.restore();
 
-  // Pass 5: Luminous gradient border (amber/danger) OR crisp neutral 1px perimeter border
+  // Pass 5: Luminous gradient border (amber/danger) OR silver-ice top-lit glass perimeter (V5.0.1)
   if (accentVariant) {
     drawAccentGradientBorder(ctx, x, y, w, h, r, accentVariant, {
       isLight: ui.isLight,
-      borderWidth: opts.borderWidth ?? 1.85,
+      borderWidth: opts.borderWidth ?? 2.0,
       glow: opts.glow !== false,
       glowBlur: opts.glowBlur ?? 18,
     });
+  } else if (!ui.isLight && !opts.borderColor) {
+    const iceGrad = ctx.createLinearGradient(x, y, x, y + h);
+    iceGrad.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+    iceGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.11)');
+    iceGrad.addColorStop(1, 'rgba(255, 255, 255, 0.06)');
+    ctx.beginPath();
+    ctx.roundRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, r);
+    ctx.strokeStyle = iceGrad;
+    ctx.lineWidth = opts.borderWidth ?? 1.55;
+    ctx.stroke();
   } else {
     ctx.beginPath();
     ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, r);
     ctx.strokeStyle = opts.borderColor || ui.border;
-    ctx.lineWidth = opts.borderWidth ?? 1.2;
+    ctx.lineWidth = opts.borderWidth ?? 1.35;
     ctx.stroke();
   }
 

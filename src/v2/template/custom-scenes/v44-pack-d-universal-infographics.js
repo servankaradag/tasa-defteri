@@ -204,11 +204,30 @@ export const V44_PACK_D_UNIVERSAL_INFOGRAPHICS = [
       const startX = Math.round((1920 - totalW) / 2);
       const baseY = Math.round((1080 - cardH) / 2);
 
+      // V5.0.1 Duration-Paced Stagger (0% -> 58% of dur) + Compact Dynamic Card Height
+      const paceWin = Math.max(1.2, dur * 0.58);
+      let maxContentH = 0;
+      steps.forEach((st) => {
+        const tFs = h.fitFontSize(st.title, cardW - 72, 38, 26, 700, 'display');
+        ctx.font = h.fontSpec('display', tFs, 700);
+        const tLs = wrapLines(ctx, st.title, cardW - 72, 3);
+        let hEst = 112 + tLs.length * Math.round(tFs * 1.24);
+        if (st.detail) {
+          ctx.font = h.fontSpec('body', 25, 500);
+          const dLs = wrapLines(ctx, st.detail, cardW - 72, 3);
+          hEst += 42 + dLs.length * 36;
+        }
+        if (hEst > maxContentH) maxContentH = hEst;
+      });
+      const dynCardH = Math.max(248, Math.min(410, maxContentH + 44));
+      const dynBaseY = Math.round((1080 - dynCardH) / 2);
+
       steps.forEach((st, idx) => {
-        const enter = h.enterBlock(t, 0.04 + idx * 0.16, 0.36, 22);
+        const delay = idx === 0 ? 0.02 : (idx / Math.max(1, count - 1)) * paceWin * 0.82;
+        const enter = h.enterBlock(t, delay, 0.36, 22);
         if (enter.alpha <= 0.01) return;
         const x = startX + idx * (cardW + gap);
-        const y = baseY + enter.y;
+        const y = dynBaseY + enter.y;
         const isLast = idx === count - 1;
         const isMid = idx === 1 && count === 3;
         const accentVariant = isLast ? 'danger' : isMid ? 'amber' : 'none';
@@ -219,7 +238,7 @@ export const V44_PACK_D_UNIVERSAL_INFOGRAPHICS = [
         ctx.save();
         ctx.globalAlpha = enter.alpha;
 
-        drawElevatedSurface(ctx, x, y, cardW, cardH, {
+        drawElevatedSurface(ctx, x, y, cardW, dynCardH, {
           theme: th.isLight,
           radius: 24,
           shadowStrength: 1.05,
@@ -263,12 +282,13 @@ export const V44_PACK_D_UNIVERSAL_INFOGRAPHICS = [
 
         ctx.restore();
 
-        // Connecting arrow to next card
+        // Connecting arrow to next card (duration-paced)
         if (idx < count - 1) {
-          const arrP = h.clamp01((t - (0.18 + idx * 0.16)) / 0.30);
+          const arrDelay = ((idx + 0.45) / Math.max(1, count - 1)) * paceWin * 0.82;
+          const arrP = h.clamp01((t - arrDelay) / 0.34);
           const ax1 = x + cardW + 14;
           const ax2 = x + cardW + gap - 14;
-          const ay = baseY + cardH / 2;
+          const ay = dynBaseY + dynCardH / 2;
           drawFlowingArrow(
             ctx,
             ax1,
@@ -426,10 +446,20 @@ export const V44_PACK_D_UNIVERSAL_INFOGRAPHICS = [
         .slice(0, 4);
       if (!isMeaningfulSlotText(triggerObj.title) || effects.length < 2) return;
 
-      const trigIn = h.enterBlock(t, 0.03, 0.34, 20);
+      // V5.0.1 Dynamic Compact Card Height (ZERO 60%+ empty box!) + Duration-Paced Stagger (0% -> 62% of dur)
+      const trigIn = h.enterBlock(t, 0.02, 0.34, 20);
       const lx = 122;
       const lw = 480;
-      const lh = 416;
+      const tFs = h.fitFontSize(triggerObj.title, lw - 84, 40, 26, 700, 'display');
+      ctx.font = h.fontSpec('display', tFs, 700);
+      const tLines = wrapLines(ctx, triggerObj.title, lw - 84, 3);
+      let dLines = [];
+      if (triggerObj.detail) {
+        ctx.font = h.fontSpec('body', 24, 500);
+        dLines = wrapLines(ctx, triggerObj.detail, lw - 84, 3);
+      }
+      const trigContentH = 132 + tLines.length * Math.round(tFs * 1.24) + (dLines.length ? 22 + dLines.length * 34 : 0) + 42;
+      const lh = Math.max(246, Math.min(396, trigContentH));
       const ly = Math.round((1080 - lh) / 2) + trigIn.y;
 
       // Left Trigger Card
@@ -445,37 +475,36 @@ export const V44_PACK_D_UNIVERSAL_INFOGRAPHICS = [
         accentBarWidth: 6,
       });
 
-      drawGlyphBadge(ctx, lx + 68, ly + 74, 28, 'alert', th.isLight);
+      drawGlyphBadge(ctx, lx + 68, ly + 68, 28, 'alert', th.isLight);
 
-      const tFs = h.fitFontSize(triggerObj.title, lw - 84, 40, 26, 700, 'display');
       ctx.font = h.fontSpec('display', tFs, 700);
       ctx.fillStyle = ui.text;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      const tLines = wrapLines(ctx, triggerObj.title, lw - 84, 3);
-      tLines.forEach((ln, li) => ctx.fillText(ln, lx + 44, ly + 132 + li * Math.round(tFs * 1.24)));
+      tLines.forEach((ln, li) => ctx.fillText(ln, lx + 44, ly + 124 + li * Math.round(tFs * 1.24)));
 
-      if (triggerObj.detail) {
+      if (dLines.length > 0) {
         ctx.font = h.fontSpec('body', 24, 500);
         ctx.fillStyle = ui.muted;
-        const dLines = wrapLines(ctx, triggerObj.detail, lw - 84, 3);
-        const dyStart = ly + 132 + tLines.length * Math.round(tFs * 1.24) + 22;
+        const dyStart = ly + 124 + tLines.length * Math.round(tFs * 1.24) + 20;
         dLines.forEach((ln, li) => ctx.fillText(ln, lx + 44, dyStart + li * 34));
       }
       ctx.restore();
 
-      // Right Cascading Effect Cards (3-4 stacked rows with curved glowing branches)
+      // Right Cascading Effect Cards (compact height sized to actual content!)
       const n = Math.max(1, effects.length);
       const rx = 748;
       const rw = 1050;
-      const rowGap = 24;
-      const rowH = n >= 4 ? 168 : 196;
+      const hasAnyDetail = effects.some((e) => Boolean(e.detail));
+      const rowGap = 22;
+      const rowH = hasAnyDetail ? (n >= 4 ? 140 : 156) : (n >= 4 ? 112 : 128);
       const totalH = n * rowH + (n - 1) * rowGap;
       const startY = Math.round((1080 - totalH) / 2);
+      const cascadeWin = Math.max(1.1, dur * 0.60);
 
       effects.forEach((ef, idx) => {
-        const delay = 0.16 + idx * 0.14;
-        const cIn = h.enterBlock(t, delay, 0.32, 18);
+        const delay = 0.14 + (idx / Math.max(1, n)) * cascadeWin;
+        const cIn = h.enterBlock(t, delay, 0.34, 18);
         if (cIn.alpha <= 0.01) return;
         const ry = startY + idx * (rowH + rowGap) + cIn.y;
         const isEscalated = idx >= n - 2;

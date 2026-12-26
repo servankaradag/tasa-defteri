@@ -122,7 +122,7 @@ function hashSegment(seg, width, height, fps) {
     .createHash('sha256')
     .update(
       JSON.stringify({
-        engineRev: 'v5.0.0-semantic-idea-director',
+        engineRev: 'v5.0.1-snappy-pacing-living-canvas',
         template: seg.template,
         props: seg.props,
         transparent: isTransparentSegment(seg),
